@@ -25,6 +25,21 @@ packages are listed at
   switch gives them only with its counter polling on: some boards start
   that way, on others it is `option ar8xxx_mib_poll_interval '500'` in
   the switch's section of `/etc/config/network`.
+- **Theme: log and text boxes are fixed-width on every device** (#186,
+  [@VIKINGYFY](https://github.com/VIKINGYFY)). The theme asked the
+  system for a fixed-width font, and a system whose own "monospace" is
+  not fixed-width showed the system and kernel logs, the scheduled
+  tasks, Diagnostics and every other such box in its ordinary font. The
+  theme now carries one: JetBrains Mono (SIL Open Font License), 25 kB
+  in the package for Latin and Cyrillic, without its code ligatures, so
+  `->` in a log stays two characters. The router serves it, as it does
+  the stylesheet; nothing comes from another host. Addresses and
+  counters on the dashboard use it too under this theme.
+- **Theme: buttons in a field's description are no longer cut in half**
+  (#184, [@Sia7ash](https://github.com/Sia7ash)). The theme folds a long
+  help text under a field to one line; an app that puts controls where the
+  help goes (Passwall2's "Check update" rows, before its 26.11.11) had
+  them folded too. A description that holds a control now stays whole.
 - **Dashboard: wired devices on a router whose networks have no bridge**
   (#178, [@Omoinemie](https://github.com/Omoinemie)). The wired list came
   only from what the bridges had learned, so a router with `lan` set

@@ -1,0 +1,104 @@
+'use strict';
+/* The theme's fixed-width font (#186). The files in the package are the
+   ones dev/fonts/build.sh makes; the stylesheet names exactly them, with
+   the script's ranges, and asks for the font first wherever text is
+   fixed-width; no stylesheet of a package fetches from another host; the
+   font's licence goes into the package with it. */
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const root = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const theme = 'luci-theme-vantage/htdocs/luci-static/vantage';
+const css = read(theme + '/vantage.css');
+const script = read('dev/fonts/build.sh');
+const bytes = f => fs.readFileSync(path.join(root, theme, 'fonts', f));
+
+/* as dev/fonts/build.sh prints them: a change of a file is a change here */
+const FILES = {
+	'jetbrains-mono-latin.woff2': '1e8e7ab7800dba0c5292a48114c9bbf4fd482c67e7040d268ea5a7af4e2843ab',
+	'jetbrains-mono-cyrillic.woff2': 'cb074ca3af8bd0a846e91a0fb7aa7418ad11ba1265674460bc82247641f43a02',
+	'OFL.txt': '30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad',
+};
+const BUDGET = 32 * 1024;        // both font files together: the theme stays small
+
+const faces = [ ...css.matchAll(/@font-face\s*\{([^}]*)\}/g) ].map(m => {
+	const decl = Object.create(null);
+	for (const d of m[1].split(';')) {
+		const i = d.indexOf(':');
+		if (i > 0) decl[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+	}
+	return decl;
+});
+const range = name => new RegExp('^' + name + "='([^']+)'$", 'm').exec(script)[1];
+
+test('fonts: the package holds what build.sh makes, and no more', () => {
+	assert.deepEqual(fs.readdirSync(path.join(root, theme, 'fonts')).sort(), Object.keys(FILES).sort());
+	let size = 0;
+	for (const f of Object.keys(FILES)) {
+		const b = bytes(f);
+		assert.equal(crypto.createHash('sha256').update(b).digest('hex'), FILES[f], f);
+		if (/\.woff2$/.test(f)) {
+			assert.equal(b.subarray(0, 4).toString('latin1'), 'wOF2', f + ' is a WOFF2 file');
+			size += b.length;
+		}
+	}
+	assert.ok(size <= BUDGET, 'the font files are ' + size + ' bytes, over the ' + BUDGET + ' the theme allows itself');
+});
+
+test('fonts: the stylesheet\'s faces are those files, with the script\'s ranges', () => {
+	assert.equal(faces.length, 2);
+	const want = { 'jetbrains-mono-latin.woff2': range('latin'), 'jetbrains-mono-cyrillic.woff2': range('cyrillic') };
+	const seen = [];
+	for (const f of faces) {
+		assert.deepEqual(Object.keys(f).sort(), [ 'font-display', 'font-family', 'font-style', 'font-weight', 'src', 'unicode-range' ]);
+		assert.equal(f['font-family'], '"JetBrains Mono"');
+		assert.equal(f['font-style'], 'normal');
+		assert.equal(f['font-weight'], '400 700', 'the weights build.sh keeps');
+		assert.equal(f['font-display'], 'swap', 'text shows at once, in the system\'s font until the file is there');
+		const m = /^url\("fonts\/([a-z0-9-]+\.woff2)\?h=([0-9a-f]{8})"\) format\("woff2"\)$/.exec(f.src);
+		assert.ok(m, 'one file of the package, by a relative address: ' + f.src);
+		assert.equal(m[2], FILES[m[1]].slice(0, 8), 'h is the start of the file\'s hash, so a changed file is fetched again');
+		assert.equal(f['unicode-range'], want[m[1]], m[1]);
+		seen.push(m[1]);
+	}
+	assert.deepEqual(seen.sort(), Object.keys(want).sort());
+	assert.match(script, /^fonttools varLib\.instancer .* wght=400:700 /m);
+	assert.match(script, /--layout-features=zero /, 'no code ligatures: "->" in a log stays two characters');
+});
+
+test('fonts: fixed-width text asks for the packaged font first, and the system\'s after it', () => {
+	const mono = /^\t--mono: ([^;]+);$/m.exec(css)[1].split(',').map(s => s.trim());
+	assert.equal(mono[0], '"JetBrains Mono"');
+	assert.equal(mono[mono.length - 1], 'monospace');
+	assert.match(css, /^\t--v-mono: var\(--mono\);$/m, 'the dashboard\'s too, under this theme');
+	/* text is the system's: the theme carries no font for it */
+	assert.match(/^\t--font: ([^;]+);$/m.exec(css)[1], /^system-ui, /);
+});
+
+test('fonts: no stylesheet of a package fetches from another host', () => {
+	const sheets = [ theme + '/vantage.css', theme + '/icons.css', 'luci-app-vantage/htdocs/luci-static/resources/vantage/app.css' ];
+	for (const f of sheets) {
+		const text = read(f).replace(/\/\*[\s\S]*?\*\//g, '');
+		assert.doesNotMatch(text, /@import/i, f);
+		for (const m of text.matchAll(/url\(\s*(["']?)([^)"']*)\1\s*\)/g))
+			assert.match(m[2], /^(#[\w-]+|data:image\/svg\+xml[;,].*|(icons\/(light|dark)\/[a-z0-9_-]+\.svg|fonts\/[a-z0-9-]+\.woff2)\?h=[0-9a-f]{8})$/, f + ': ' + m[2].slice(0, 80));
+	}
+});
+
+test('fonts: the licence goes with the font', () => {
+	const ofl = bytes('OFL.txt').toString('utf8');
+	assert.match(ofl, /^Copyright 2020 The JetBrains Mono Project Authors \(https:\/\/github\.com\/JetBrains\/JetBrainsMono\)\n/);
+	assert.match(ofl, /SIL OPEN FONT LICENSE Version 1\.1/);
+	assert.doesNotMatch(ofl.split('\n')[0], /Reserved Font Name/i, 'the copyright line reserves no font name: a cut-down file may keep the name');
+	assert.match(read('luci-theme-vantage/Makefile'), /^PKG_LICENSE:=GPL-3\.0-or-later OFL-1\.1$/m);
+	assert.match(read('luci-theme-vantage/NOTICE'), /JetBrains\s+Mono 2\.304, Copyright 2020 The JetBrains Mono Project Authors/);
+	/* the files keep the font's own copyright and licence lines (name table):
+	   build.sh names the records, and the release it reads is pinned */
+	assert.match(script, /--name-IDs=0,1,2,3,4,5,6,7,13,14 /);
+	assert.match(script, /^want=6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf$/m);
+});

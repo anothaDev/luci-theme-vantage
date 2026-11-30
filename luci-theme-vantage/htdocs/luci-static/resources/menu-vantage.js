@@ -2787,8 +2787,11 @@ return baseclass.extend({
 	   with one of those never folds.
 	   Field help: the button sits in the label column, after the field,
 	   because LuCI's label click handler finds the widget through
-	   nextElementSibling. */
+	   nextElementSibling. A description that holds a control is part of
+	   the form, not help (an app's "Check update" buttons, #184): it stays
+	   as it is. */
 	addFieldHelp(desc) {
+		if (desc.querySelector('input, select, textarea, button, .btn, .cbi-button')) return;
 		const row = desc.parentNode.parentNode;
 		const title = row.querySelector(':scope > .cbi-value-title');
 		row.appendChild(this.helpToggle(desc, row, _('Show full help: %s').format(title.textContent.trim())));

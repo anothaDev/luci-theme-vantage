@@ -602,11 +602,11 @@ msgstr[0] "Показать ещё %d правило"
 msgstr[1] "Показать ещё %d правила"
 msgstr[2] "Показать ещё %d правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2805
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2808
 msgid "Show full description"
 msgstr "Показать полное описание"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2794
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2797
 msgid "Show full help: %s"
 msgstr "Показать полную справку: %s"
 

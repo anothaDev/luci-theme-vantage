@@ -589,11 +589,11 @@ msgid "Show %d more rule"
 msgid_plural "Show %d more rules"
 msgstr[0] "再显示 %d 条规则"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2805
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2808
 msgid "Show full description"
 msgstr "显示完整描述"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2794
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2797
 msgid "Show full help: %s"
 msgstr "显示完整帮助：%s"
 

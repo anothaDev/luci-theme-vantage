@@ -89,6 +89,9 @@ test('form chrome: never stands between LuCI nodes, never changes their text', (
 	   through nextElementSibling */
 	assert.deepEqual(field.match(placing), [ 'appendChild' ]);
 	assert.match(field, /row\.appendChild\(this\.helpToggle\(/);
+	/* a description with a control in it is no help text: folded to one
+	   line, its buttons were cut in half (#184) */
+	assert.match(field, /^\t\tif \(desc\.querySelector\('input, select, textarea, button, \.btn, \.cbi-button'\)\) return;\n\t\tconst row = /m);
 	/* intro help goes inside the description, never beside it: ui.tabs finds
 	   a tab menu as its pane group's previous sibling */
 	assert.deepEqual(intro.match(placing), [ 'insertBefore' ]);
