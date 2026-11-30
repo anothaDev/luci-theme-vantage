@@ -94,7 +94,9 @@ test('form chrome: never stands between LuCI nodes, never changes their text', (
 	   input alone (a form's bookkeeping) does not make it one */
 	assert.ok(src.includes("\nconst HELP_NOT = 'input:not([type=\"hidden\"]), select, textarea, button, .btn, .cbi-button, .cbi-dropdown, .cbi-dynlist';\n"));
 	assert.ok(field.includes("\t\tif (desc.querySelector(HELP_NOT)) return;\n\t\tconst row = "));
-	assert.ok(intro.includes("\t\tif (desc.closest('.vt-app') || !desc.textContent.trim() || desc.querySelector(HELP_NOT)) return;\n\t\tdesc.insertBefore("), 'a page or section intro too');
+	/* a page or section intro too; one folded before a view put a control
+	   into it loses the fold's marks, or it would stay cut with no button */
+	assert.ok(intro.includes("\t\tif (desc.querySelector(HELP_NOT)) {\n\t\t\tdesc.removeAttribute('data-v-help');\n\t\t\tdesc.removeAttribute('data-v-end');\n\t\t\treturn;\n\t\t}\n\t\tdesc.insertBefore("));
 	/* intro help goes inside the description, never beside it: ui.tabs finds
 	   a tab menu as its pane group's previous sibling */
 	assert.deepEqual(intro.match(placing), [ 'insertBefore' ]);
@@ -1597,21 +1599,39 @@ test('daily update check: a page left open, or loaded out of view, checks when i
 
 test('scripts: no regular expression looks behind (Safari before 16.4 cannot read a file that has one)', () => {
 	/* docs/INSTALL.md names Safari 16.2 as the oldest: one lookbehind and
-	   the whole file is a syntax error there, the menu with it */
-	const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+	   the whole file is a syntax error there, the menu with it. Every
+	   packaged script and the theme's templates (their inline scripts);
+	   the two characters are refused in a comment too */
+	const root = path.join(__dirname, '..');
 	const files = [];
+	const walk = (dir, ext) => {
+		for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+			if (e.isDirectory()) walk(dir + '/' + e.name, ext);
+			else if (ext.test(e.name)) files.push(dir + '/' + e.name);
+		}
+	};
 	for (const pkg of fs.readdirSync(root).filter(d => /^luci-(theme|app)-vantage/.test(d) && fs.existsSync(path.join(root, d, 'htdocs'))))
-		(function walk(dir) {
-			for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-				if (e.isDirectory()) walk(dir + '/' + e.name);
-				else if (/\.js$/.test(e.name)) files.push(dir + '/' + e.name);
-			}
-		})(pkg + '/htdocs');
-	assert.ok(files.length >= 10 && files.includes('luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js'));
+		walk(pkg + '/htdocs', /\.js$/);
+	walk('luci-theme-vantage/ucode/template', /\.ut$/);
+	assert.ok(files.length >= 13 && files.includes('luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js') &&
+		files.includes('luci-theme-vantage/ucode/template/themes/vantage/sysauth.ut'));
 	for (const f of files)
 		assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /\(\?<[=!]/, f);
-	/* the one pattern that had one takes the character before a unit with
-	   it, and technical() puts it back */
-	assert.match(src, /^const UNITS = \/\(\^\|\[\^A-Za-z\]\)\(\?:/m);
-	assert.ok(src.includes("\tconst rest = t.replace(UNITS, '$1');\n"));
+});
+
+test('technical(): a cell of addresses, counters, rates or durations, units and all', () => {
+	/* the pattern takes the character before a unit with it (no
+	   lookbehind) and technical() puts it back */
+	const start = src.indexOf('const UNITS = '), end = src.indexOf('\n}\n', src.indexOf('function technical(text) {')) + 3;
+	assert.ok(start > 0 && end > start);
+	const code = src.slice(start, end);
+	assert.match(code, /^const UNITS = \/\(\^\|\[\^A-Za-z\]\)\(\?:/);
+	assert.ok(code.includes("\tconst rest = t.replace(UNITS, '$1');\n"));
+	const technical = new Function(code + '\nreturn technical;')();
+	for (const yes of [ '10 dBm', '-80 dBm', '12.5 Mbit/s', '1.2 MiB/s', '866.7 Mbit/s, 80 MHz', '5 GHz', '20 MHz', '1d 2h 3m 4s', '5m3s', '5ms', '15 ms',
+		'MCS 11 NSS 2', 'HE80', '3 pkts', '1024 bytes', '00:00:5e:00:53:01', '192.0.2.1/24', '2001:db8::1', '0x1f', '100%', '5 s 3 ms', '40 kB', '7 min' ])
+		assert.equal(technical(yes), true, yes);
+	/* a unit's letters inside a word are no unit, and words are no numbers */
+	for (const no of [ 'eth0', 'phy0-ap0', 'Harbor 5', '5 dBmx', 'ms', '', 'abc', 'Channel 36', 'WPA3', '5 seconds', 'x'.repeat(121) + '1' ])
+		assert.equal(technical(no), false, no);
 });

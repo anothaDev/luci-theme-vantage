@@ -340,7 +340,7 @@ theme carries, because a system's own "monospace" is not always
 fixed-width (#186): JetBrains Mono, SIL Open Font License 1.1, as two
 WOFF2 files the router serves from `luci-static/vantage/fonts/`, 25 kB
 together. `dev/fonts/build.sh` cuts them from the font's release: weights
-400 to 700, what the font has of Latin and Cyrillic (the second file is
+400 to 700, a selection of its Latin and Cyrillic (the second file is
 fetched only by a page that shows a character of its range), no layout
 features: no code ligatures, so `->` and `!=` in a log stay two
 characters, and one shape of zero. A character

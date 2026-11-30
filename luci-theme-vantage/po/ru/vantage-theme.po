@@ -602,7 +602,7 @@ msgstr[0] "Показать ещё %d правило"
 msgstr[1] "Показать ещё %d правила"
 msgstr[2] "Показать ещё %d правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2816
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2823
 msgid "Show full description"
 msgstr "Показать полное описание"
 

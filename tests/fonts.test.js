@@ -62,11 +62,11 @@ test('fonts: the stylesheet\'s faces are those files, with the script\'s ranges'
 		assert.equal(f['font-style'], 'normal');
 		assert.equal(f['font-weight'], '400 700', 'the weights build.sh keeps');
 		assert.equal(f['font-display'], 'swap', 'text shows at once, in the system\'s font until the file is there');
-		const m = /^url\("fonts\/([a-z0-9-]+\.woff2)\?h=([0-9a-f]{8})"\) format\("woff2"\)$/.exec(f.src);
+		const m = /^url\((["'])fonts\/([a-z0-9-]+\.woff2)\?h=([0-9a-f]{8})\1\) format\((["'])woff2\4\)$/.exec(f.src);
 		assert.ok(m, 'one file of the package, by a relative address: ' + f.src);
-		assert.equal(m[2], FILES[m[1]].slice(0, 8), 'h is the start of the file\'s hash, so a changed file is fetched again');
-		assert.equal(f['unicode-range'], want[m[1]], m[1]);
-		seen.push(m[1]);
+		assert.equal(m[3], FILES[m[2]].slice(0, 8), 'h is the start of the file\'s hash, so a changed file is fetched again');
+		assert.equal(f['unicode-range'], want[m[2]], m[2]);
+		seen.push(m[2]);
 	}
 	assert.deepEqual(seen.sort(), Object.keys(want).sort());
 	assert.match(script, /^fonttools varLib\.instancer .* wght=400:700 /m);
@@ -100,8 +100,15 @@ test('fonts: no stylesheet of a package fetches from another host', () => {
 	for (const f of sheets) {
 		const text = plain(read(f));
 		assert.doesNotMatch(text, /@import/i, f);
-		for (const m of text.matchAll(/url\(\s*(["']?)([^)"']*)\1\s*\)/gi))
-			assert.match(m[2], /^(#[\w-]+|data:image\/svg\+xml[;,].*|(icons\/(light|dark)\/[a-z0-9_-]+\.svg|fonts\/[a-z0-9-]+\.woff2)\?h=[0-9a-f]{8})$/, f + ': ' + m[2].slice(0, 80));
+		/* a host needs "//", in url(), image-set() or any other string: a
+		   sheet has none */
+		assert.doesNotMatch(text, /\/\//, f);
+		/* and what url() names is a part of the page or a file of the package */
+		for (const m of text.matchAll(/url\(([^)]*)\)/gi)) {
+			const arg = /^\s*(["']?)(.*)\1\s*$/.exec(m[1])[2];
+			assert.match(arg, /^(#[\w-]+|(icons\/(light|dark)\/[a-z0-9_-]+\.svg|fonts\/[a-z0-9-]+\.woff2)\?h=[0-9a-f]{8})$/, f + ': ' + arg.slice(0, 80));
+		}
+		assert.equal((text.match(/url\(/gi) || []).length, [ ...text.matchAll(/url\(([^)]*)\)/gi) ].length, f);
 	}
 });
 

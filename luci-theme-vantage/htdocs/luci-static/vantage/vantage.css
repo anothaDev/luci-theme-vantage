@@ -12,8 +12,8 @@
 
 /* The fixed-width font comes with the theme: JetBrains Mono (SIL Open Font
    License 1.1, fonts/OFL.txt), weights 400 to 700, without its code
-   ligatures, cut down by dev/fonts/build.sh to these ranges, which are
-   what the font has of Latin and Cyrillic. A system's own
+   ligatures, cut down by dev/fonts/build.sh to these ranges, a selection
+   of its Latin and Cyrillic. A system's own
    "monospace" is not always fixed-width (#186), and logs, addresses and
    counters should line up on every device. The router serves the files
    (?h= is the start of a file's SHA-256, as for the icons, so a changed

@@ -2812,7 +2812,14 @@ return baseclass.extend({
 	   the next pass adds the button again. The folded line opens the box on
 	   a click too, a bigger target on touch than the icon. */
 	addIntroHelp(desc) {
-		if (desc.closest('.vt-app') || !desc.textContent.trim() || desc.querySelector(HELP_NOT)) return;
+		if (desc.closest('.vt-app') || !desc.textContent.trim()) return;
+		/* no help text (HELP_NOT): and where a view put a control into an
+		   intro that was folded, the fold's marks go with the button it lost */
+		if (desc.querySelector(HELP_NOT)) {
+			desc.removeAttribute('data-v-help');
+			desc.removeAttribute('data-v-end');
+			return;
+		}
 		desc.insertBefore(this.helpToggle(desc, desc, _('Show full description')), desc.firstChild);
 		if (desc._vtIntroClick) return;
 		desc._vtIntroClick = true;
