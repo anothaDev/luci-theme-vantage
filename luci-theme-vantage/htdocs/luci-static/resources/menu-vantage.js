@@ -510,12 +510,19 @@ function paletteLayout(results) {
 	});
 }
 
-/* cells holding only addresses, counters, rates or durations get the mono stack */
-const UNITS = /(?<![A-Za-z])(?:[kKMGTP]?i?B(?:\/s)?|[kMG]?bit\/s|[kMG]?bps|dBm|dB|[kMG]?Hz|ms|us|MCS|NSS|EHT|HE|VHT|HT|pkts?|packets|bytes|min|d|h|m|s)(?![A-Za-z])/g;
+/* what makes a description part of the form and not help text: a control
+   or a LuCI widget in it (a hidden input alone is a form's bookkeeping) */
+const HELP_NOT = 'input:not([type="hidden"]), select, textarea, button, .btn, .cbi-button, .cbi-dropdown, .cbi-dynlist';
+
+/* cells holding only addresses, counters, rates or durations get the mono
+   stack. A unit starts the text or follows something that is no letter,
+   which the pattern takes with it and technical() puts back: a lookbehind
+   would say the same, and Safari before 16.4 cannot read this file with one */
+const UNITS = /(^|[^A-Za-z])(?:[kKMGTP]?i?B(?:\/s)?|[kMG]?bit\/s|[kMG]?bps|dBm|dB|[kMG]?Hz|ms|us|MCS|NSS|EHT|HE|VHT|HT|pkts?|packets|bytes|min|d|h|m|s)(?![A-Za-z])/g;
 function technical(text) {
 	const t = text.trim();
 	if (!t || t.length > 120 || !/\d/.test(t)) return false;
-	const rest = t.replace(UNITS, '');
+	const rest = t.replace(UNITS, '$1');
 	return /\d/.test(rest) && /^[\s0-9a-fA-F.:,\/%()+\-x[\]~=]*$/.test(rest);
 }
 
@@ -2787,11 +2794,12 @@ return baseclass.extend({
 	   with one of those never folds.
 	   Field help: the button sits in the label column, after the field,
 	   because LuCI's label click handler finds the widget through
-	   nextElementSibling. A description that holds a control is part of
-	   the form, not help (an app's "Check update" buttons, #184): it stays
-	   as it is. */
+	   nextElementSibling. A description that holds a control or one of
+	   LuCI's widgets (HELP_NOT) is part of the form, not help (an app's
+	   "Check update" buttons, #184): it stays as it is, an intro too. One
+	   that is folded already is not looked at again. */
 	addFieldHelp(desc) {
-		if (desc.querySelector('input, select, textarea, button, .btn, .cbi-button')) return;
+		if (desc.querySelector(HELP_NOT)) return;
 		const row = desc.parentNode.parentNode;
 		const title = row.querySelector(':scope > .cbi-value-title');
 		row.appendChild(this.helpToggle(desc, row, _('Show full help: %s').format(title.textContent.trim())));
@@ -2804,7 +2812,7 @@ return baseclass.extend({
 	   the next pass adds the button again. The folded line opens the box on
 	   a click too, a bigger target on touch than the icon. */
 	addIntroHelp(desc) {
-		if (desc.closest('.vt-app') || !desc.textContent.trim()) return;
+		if (desc.closest('.vt-app') || !desc.textContent.trim() || desc.querySelector(HELP_NOT)) return;
 		desc.insertBefore(this.helpToggle(desc, desc, _('Show full description')), desc.firstChild);
 		if (desc._vtIntroClick) return;
 		desc._vtIntroClick = true;

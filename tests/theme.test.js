@@ -89,9 +89,12 @@ test('form chrome: never stands between LuCI nodes, never changes their text', (
 	   through nextElementSibling */
 	assert.deepEqual(field.match(placing), [ 'appendChild' ]);
 	assert.match(field, /row\.appendChild\(this\.helpToggle\(/);
-	/* a description with a control in it is no help text: folded to one
-	   line, its buttons were cut in half (#184) */
-	assert.match(field, /^\t\tif \(desc\.querySelector\('input, select, textarea, button, \.btn, \.cbi-button'\)\) return;\n\t\tconst row = /m);
+	/* a description with a control or a LuCI widget in it is no help text:
+	   folded to one line, its buttons were cut in half (#184). A hidden
+	   input alone (a form's bookkeeping) does not make it one */
+	assert.ok(src.includes("\nconst HELP_NOT = 'input:not([type=\"hidden\"]), select, textarea, button, .btn, .cbi-button, .cbi-dropdown, .cbi-dynlist';\n"));
+	assert.ok(field.includes("\t\tif (desc.querySelector(HELP_NOT)) return;\n\t\tconst row = "));
+	assert.ok(intro.includes("\t\tif (desc.closest('.vt-app') || !desc.textContent.trim() || desc.querySelector(HELP_NOT)) return;\n\t\tdesc.insertBefore("), 'a page or section intro too');
 	/* intro help goes inside the description, never beside it: ui.tabs finds
 	   a tab menu as its pane group's previous sibling */
 	assert.deepEqual(intro.match(placing), [ 'insertBefore' ]);
@@ -1590,4 +1593,25 @@ test('daily update check: a page left open, or loaded out of view, checks when i
 	const l = await login.page();
 	await l.show(false); await l.show(true);
 	assert.equal(login.asked.length, 0);
+});
+
+test('scripts: no regular expression looks behind (Safari before 16.4 cannot read a file that has one)', () => {
+	/* docs/INSTALL.md names Safari 16.2 as the oldest: one lookbehind and
+	   the whole file is a syntax error there, the menu with it */
+	const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+	const files = [];
+	for (const pkg of fs.readdirSync(root).filter(d => /^luci-(theme|app)-vantage/.test(d) && fs.existsSync(path.join(root, d, 'htdocs'))))
+		(function walk(dir) {
+			for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+				if (e.isDirectory()) walk(dir + '/' + e.name);
+				else if (/\.js$/.test(e.name)) files.push(dir + '/' + e.name);
+			}
+		})(pkg + '/htdocs');
+	assert.ok(files.length >= 10 && files.includes('luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js'));
+	for (const f of files)
+		assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /\(\?<[=!]/, f);
+	/* the one pattern that had one takes the character before a unit with
+	   it, and technical() puts it back */
+	assert.match(src, /^const UNITS = \/\(\^\|\[\^A-Za-z\]\)\(\?:/m);
+	assert.ok(src.includes("\tconst rest = t.replace(UNITS, '$1');\n"));
 });

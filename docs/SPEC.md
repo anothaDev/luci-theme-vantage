@@ -340,9 +340,13 @@ theme carries, because a system's own "monospace" is not always
 fixed-width (#186): JetBrains Mono, SIL Open Font License 1.1, as two
 WOFF2 files the router serves from `luci-static/vantage/fonts/`, 25 kB
 together. `dev/fonts/build.sh` cuts them from the font's release: weights
-400 to 700, Latin and Cyrillic (the second file is fetched only by a page
-that has such letters), no code ligatures, so `->` and `!=` in a log stay
-two characters. Letters of other scripts come from the system's fonts.
+400 to 700, what the font has of Latin and Cyrillic (the second file is
+fetched only by a page that shows a character of its range), no layout
+features: no code ligatures, so `->` and `!=` in a log stay two
+characters, and one shape of zero. A character
+the files lack, and every other script, comes from the system's fonts.
+An inline `font-family: monospace` of a view (Diagnostics' output box,
+many an app's log) is set to the same font.
 The dashboard under another theme keeps the system's fixed-width font.
 
 One type scale for the theme and the dashboard: 10.5 / 12 / 13 / 14 /

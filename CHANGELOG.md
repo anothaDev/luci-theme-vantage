@@ -33,13 +33,20 @@ packages are listed at
   theme now carries one: JetBrains Mono (SIL Open Font License), 25 kB
   in the package for Latin and Cyrillic, without its code ligatures, so
   `->` in a log stays two characters. The router serves it, as it does
-  the stylesheet; nothing comes from another host. Addresses and
-  counters on the dashboard use it too under this theme.
+  the stylesheet; nothing comes from another host. A page that asks for
+  "monospace" itself (the output of Diagnostics) gets it as well, and so
+  do addresses and counters on the dashboard under this theme.
+- **Theme: Safari 16.2 and 16.3.** One pattern in the theme's script used
+  a regular-expression feature (lookbehind) that Safari has only since
+  16.4, and a browser without it reads none of the file: no menu. The
+  install notes have named 16.2 as the oldest Safari all along. The
+  pattern is rewritten without it; I have no such Safari to try it on.
 - **Theme: buttons in a field's description are no longer cut in half**
   (#184, [@Sia7ash](https://github.com/Sia7ash)). The theme folds a long
   help text under a field to one line; an app that puts controls where the
   help goes (Passwall2's "Check update" rows, before its 26.11.11) had
-  them folded too. A description that holds a control now stays whole.
+  them folded too. A description that holds a control or one of LuCI's
+  widgets now stays whole.
 - **Dashboard: wired devices on a router whose networks have no bridge**
   (#178, [@Omoinemie](https://github.com/Omoinemie)). The wired list came
   only from what the bridges had learned, so a router with `lan` set
