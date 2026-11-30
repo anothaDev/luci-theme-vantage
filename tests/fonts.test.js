@@ -103,10 +103,15 @@ test('fonts: no stylesheet of a package fetches from another host', () => {
 		/* a host needs "//", in url(), image-set() or any other string: a
 		   sheet has none */
 		assert.doesNotMatch(text, /\/\//, f);
-		/* and what url() names is a part of the page or a file of the package */
+		/* url() is the one way a sheet names a resource: the other functions
+		   that take an address as a string are not used */
+		assert.doesNotMatch(text, /image-set\s*\(|\bsrc\s*\(|\bimage\s*\(/i, f);
+		/* and what url() names is a part of the page, or a file the package has */
 		for (const m of text.matchAll(/url\(([^)]*)\)/gi)) {
-			const arg = /^\s*(["']?)(.*)\1\s*$/.exec(m[1])[2];
-			assert.match(arg, /^(#[\w-]+|(icons\/(light|dark)\/[a-z0-9_-]+\.svg|fonts\/[a-z0-9-]+\.woff2)\?h=[0-9a-f]{8})$/, f + ': ' + arg.slice(0, 80));
+			const arg = m[1].trim().replace(/^(["'])(.*)\1$/, '$2');
+			const file = /^((?:icons\/(?:light|dark)\/[a-z0-9_-]+\.svg|fonts\/[a-z0-9-]+\.woff2))\?h=[0-9a-f]{8}$/.exec(arg);
+			assert.ok(file || /^#[\w-]+$/.test(arg), f + ': ' + arg.slice(0, 80));
+			if (file) assert.ok(fs.existsSync(path.join(root, path.dirname(f), file[1])), f + ': no such file, ' + file[1]);
 		}
 		assert.equal((text.match(/url\(/gi) || []).length, [ ...text.matchAll(/url\(([^)]*)\)/gi) ].length, f);
 	}

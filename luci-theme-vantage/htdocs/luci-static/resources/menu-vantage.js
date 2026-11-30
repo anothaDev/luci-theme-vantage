@@ -2577,6 +2577,9 @@ return baseclass.extend({
 	},
 
 	decorateForms() {
+		/* a view that rewrote a description took its (i) with it: the box
+		   that button opened has nothing to belong to */
+		if (this.helpBtn && !this.helpBtn.isConnected) this.closeHelp(false);
 		document.querySelectorAll('.cbi-value > .cbi-value-title + .cbi-value-field > .cbi-value-description:not(.vt-help-text)')
 			.forEach(desc => this.addFieldHelp(desc));
 		document.querySelectorAll(':is(.cbi-map-descr, .cbi-section-descr):not(:has(> .vt-help))')
@@ -2812,10 +2815,11 @@ return baseclass.extend({
 	   the next pass adds the button again. The folded line opens the box on
 	   a click too, a bigger target on touch than the icon. */
 	addIntroHelp(desc) {
-		if (desc.closest('.vt-app') || !desc.textContent.trim()) return;
-		/* no help text (HELP_NOT): and where a view put a control into an
-		   intro that was folded, the fold's marks go with the button it lost */
-		if (desc.querySelector(HELP_NOT)) {
+		if (desc.closest('.vt-app')) return;
+		/* nothing to fold: no text, or a control in it (HELP_NOT). Where a
+		   view rewrote an intro that was folded, the fold's marks go with
+		   the button it lost */
+		if (!desc.textContent.trim() || desc.querySelector(HELP_NOT)) {
 			desc.removeAttribute('data-v-help');
 			desc.removeAttribute('data-v-end');
 			return;
@@ -2939,8 +2943,8 @@ return baseclass.extend({
 		/* a click on an intro's folded line toggles the box itself */
 		document.addEventListener('pointerdown', ev => {
 			if (!this.helpBtn || pop.contains(ev.target) || this.helpBtn.contains(ev.target)) return;
-			const intro = this.helpBtn.parentNode;
-			if (intro.matches('.cbi-map-descr, .cbi-section-descr') && intro.contains(ev.target)) return;
+			const intro = this.helpBtn.parentNode;      // none once a view removed the button
+			if (intro && intro.matches('.cbi-map-descr, .cbi-section-descr') && intro.contains(ev.target)) return;
 			this.closeHelp(false);
 		}, true);
 		window.addEventListener('resize', () => this.closeHelp(false));
@@ -2952,7 +2956,7 @@ return baseclass.extend({
 	hoverHelp(btn, desc) {
 		if (this.helpPinned) return;
 		window.clearTimeout(this.helpTimer);
-		this.helpTimer = window.setTimeout(() => this.openHelp(btn, desc, false, false), this.helpBtn ? 0 : 120);
+		this.helpTimer = window.setTimeout(() => { if (btn.isConnected) this.openHelp(btn, desc, false, false); }, this.helpBtn ? 0 : 120);
 	},
 
 	leaveHelp() {
