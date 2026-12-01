@@ -8,7 +8,7 @@ Nothing is forwarded anywhere; there is no upstream.
         [--theme-dir <pkg>/htdocs/luci-static/<name>] [--theme <name>] \
         [--templates <pkg>/ucode/template] [--rootfs <device rootfs dump>] \
         [--app-dir <luci-app package dir>]... [--keep-uniwrt] [--no-synthetic] \
-        [--demo] [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...
+        [--demo] [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--upnp] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...
 
 Open <http://127.0.0.1:8025/>. Any username/password logs in; the session
 lasts until the replay restarts (log in again after a restart).
@@ -336,6 +336,29 @@ so the dashboard asks for nothing; a recording or a `--fixtures` plugin
 that has the object answers as before (`addons.sh`). Keys are hashes of
 a label, addresses documentation values, names invented. Combine it with
 the other modes.
+
+## UPnP port maps (`--upnp`)
+
+Answers `luci.upnp get_status` as luci-app-upnp's rpcd plugin does on a
+router where clients asked miniupnpd for eight port maps, to work on the
+dashboard's UPnP tile (`upnp.js`): a game console (UDP and TCP 3074, an
+hour's lease), a NAS (TCP and UDP 51413 without an end, TCP 32400, and
+UDP 9308 that no lease line names, so without a description or an end),
+a VPN client through NAT-PMP and a camera on TCP 8443 to its port 443.
+The reply has the plugin's own form (`{ rules: [ ... ] }`, `expires` the
+lease's end less now, below zero for a map without one, `host_hint`
+where the host hints name the address). The first three devices are
+the replay's own hosts with a name and an address in the host hints, so
+that the dashboard names them as elsewhere (`--wired`, `--big`); without
+such hosts (the recording in `--demo`) documentation addresses no hint
+names. Leases run down and are renewed. The package's menu entry
+(Services → UPnP IGD & PCP) is added as installing it adds it, since the
+dashboard asks only where the login's menu has that page; the page's own
+view is not there (`addons.sh` has it). Without `--upnp` the object is
+absent and luci-app-upnp's group is not held, as on a device without the
+package, so the dashboard asks for nothing; a recording or a
+`--fixtures` plugin that has the object answers as before (`addons.sh`).
+Descriptions are invented. Combine it with the other modes.
 
 ## Provider tiles (`--tiles`)
 

@@ -66,6 +66,12 @@ var WG_CIDR = /^[0-9A-Fa-f.:]{2,45}[/]\d{1,3}$/;
    now, past it nothing has passed since */
 var WG_RECENT_S = 180;
 
+/* UPnP IGD and PCP/NAT-PMP port maps (luci.upnp get_status, LuCI's
+   own), cut to what a tile can hold: the page never trusts a reply to
+   be smaller. A protocol as the plugin writes it, upper case */
+var MAX_UPNP_MAPS = 256;
+var UPNP_PROTO = /^[A-Z]{2,8}$/;
+
 /* Provider tiles (#129): what another package's provider may hand the
    dashboard (model.tile), version 1 of the contract. Caps and forms the
    page holds every answer to, whatever the provider did */
@@ -1072,6 +1078,43 @@ return baseclass.extend({
 			out.push({ name: ifname, port: count(x.listen_port, 65535) || null, peers: peers });
 		});
 		return out;
+	},
+
+	/* ------------------------------------------------------------- UPnP */
+
+	/* luci.upnp get_status ({ rules: [ { num, proto, extport, intaddr,
+	   intport, descr, expires, host_hint } ] }, as luci-app-upnp's plugin
+	   reads miniupnpd's maps from nft (or iptables) and their lease
+	   file: descr is the client's own text, '' without a lease; expires
+	   the seconds from the answer to the lease's end, which for a map
+	   without one (its end 0) is below zero; host_hint the name the
+	   host hints give the address) -> the maps, checked here whatever
+	   the plugin did, at most MAX_UPNP_MAPS: [ { proto, extport, addr,
+	   intport, descr, hint, expires } ] by external port, then
+	   protocol, an external port and protocol once; expires null where
+	   the reply gives no end (none, or a plugin without the field). No
+	   reply in that form (no rules list): null, which is not "no maps" */
+	upnp: function(reply) {
+		var self = this, out = [], seen = Object.create(null);
+		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || !Array.isArray(reply.rules)) return null;
+		function port(v) {
+			if (typeof v === 'string' && /^\d{1,5}$/.test(v)) v = +v;
+			return finite(v) && v % 1 === 0 && v > 0 && v <= 65535 ? v : null;
+		}
+		reply.rules.slice(0, MAX_UPNP_MAPS).forEach(function(r) {
+			r = obj(r);
+			var proto = typeof r.proto === 'string' ? r.proto.toUpperCase() : '', ext = port(r.extport), to = port(r.intport);
+			var addr = typeof r.intaddr === 'string' && self.parseIPv4(r.intaddr) ? r.intaddr : null;
+			if (!UPNP_PROTO.test(proto) || !ext || !to || !addr || seen[proto + ' ' + ext]) return;
+			seen[proto + ' ' + ext] = true;
+			out.push({
+				proto: proto, extport: ext, addr: addr, intport: to,
+				descr: fmt.safeText(typeof r.descr === 'string' ? r.descr.trim() : '', 64),
+				hint: names.cleanHostname(r.host_hint),
+				expires: finite(r.expires) && r.expires > 0 && r.expires <= 0xffffffff ? Math.floor(r.expires) : null
+			});
+		});
+		return out.sort(function(a, b) { return a.extport - b.extport || (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0); });
 	},
 
 	/* --------------------------------------------------- provider tiles */

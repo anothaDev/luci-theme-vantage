@@ -267,6 +267,44 @@ test('replay server: --wg answers luci.wireguard getWgInstances with two tunnels
 	}
 });
 
+/* --upnp: LuCI's UPnP status and its page in the menu, for the session only; without it neither */
+test('replay server: --upnp answers luci.upnp get_status with eight maps and adds luci-app-upnp\'s page; without it, none', { skip, timeout: 60000 }, async () => {
+	for (const flag of [ '--upnp', null ]) {
+		const port = await freePort();
+		const srv = spawn(process.execPath, [ path.join(ROOT, 'dev/replay/server.js'), '--mirror', MIRROR, '--rootfs', ROOTFS, '--port', String(port),
+			'--app-dir', path.join(ROOT, 'luci-app-vantage'), '--demo', '--wired' ].concat(flag ? [ flag ] : []), { stdio: [ 'ignore', 'ignore', 'pipe' ] });
+		let log = '';
+		srv.stderr.on('data', d => { log += d; });
+		try {
+			for (let i = 0; i < 200 && !log.includes('[replay] http://'); i++) await new Promise(r => setTimeout(r, 50));
+			assert.match(log, /\[replay\] http:\/\//, log);
+			const login = await request(port, 'POST', '/cgi-bin/luci/', { headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: `http://127.0.0.1:${port}` }, body: 'luci_username=root&luci_password=x' });
+			const cookie = login.headers['set-cookie'][0].split(';')[0], sid = cookie.split('=')[1];
+			const call = async (s, object, method, args) => JSON.parse((await request(port, 'POST', '/ubus/', { headers: JSONH, body: rpc(s, object, method, args) })).body);
+			const menu = JSON.parse((await request(port, 'GET', '/cgi-bin/luci/admin/menu', { headers: { Cookie: cookie } })).body);
+			const page = ((((menu.children || {}).admin || {}).children || {}).services || {}).children || {};
+			const r = await call(sid, 'luci.upnp', 'get_status');
+			if (!flag) {
+				assert.equal(page.upnp, undefined, 'no page without the package');
+				assert.equal(r.error.code, -32000);
+				assert.deepEqual((await call(sid, 'session', 'access', { scope: 'access-group', object: 'luci-app-upnp', function: 'read' })).result, [ 0, { access: false } ]);
+				continue;
+			}
+			assert.deepEqual([ page.upnp.satisfied, page.upnp.title, page.upnp.depends.acl ], [ true, 'UPnP IGD & PCP', [ 'luci-app-upnp' ] ]);
+			assert.equal(r.result[0], 0);
+			assert.equal(r.result[1].rules.length, 8);
+			/* --wired's named hosts get the first maps, by the names its host hints give them */
+			assert.deepEqual([ ...new Set(r.result[1].rules.map(x => x.host_hint).filter(Boolean)) ], [ 'desktop', 'nas', 'printer' ]);
+			assert.equal((await call(ZERO, 'luci.upnp', 'get_status')).error.code, -32002, 'not without the login');
+			assert.doesNotMatch(log, /unknown call[^\n]*luci\.upnp/);
+		}
+		finally {
+			srv.kill('SIGTERM');
+			await new Promise(r => srv.once('exit', r));
+		}
+	}
+});
+
 /* --traffic: luci-app-vantage-traffic's counters for the wired hosts the replay lists, its group held */
 test('replay server: --traffic answers luci.vantage.traffic hosts for the wired hosts, one read every 5 s', { skip, timeout: 60000 }, async () => {
 	const port = await freePort();

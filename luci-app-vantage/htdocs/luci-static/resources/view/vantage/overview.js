@@ -118,6 +118,17 @@ var WG_RETRY_MS = 60 * 1000;
    object (the package is not installed) or method, or access denied */
 var WG_ABSENT = /ubus code [346]\b|error -3200[02]\b/;
 var WG_PEERS = 5;                     /* peers a tunnel lists before "+n more" */
+/* LuCI's UPnP status (luci.upnp get_status) has the router read the
+   maps' lease file, run `nft` and, through a shell, `iptables` to list
+   them, and then read the host hints: the first two inside rpcd, which
+   answers nothing else meanwhile. A map changes when a client asks for
+   one, not by the second, and its time left runs on in the browser:
+   asked with the slow poll at most every UPNP_MS, as the dashboard reads
+   the host hints itself, and after an answer that took over
+   UPNP_SLOW_MS ten times as late (slowWait) */
+var UPNP_MS = 30 * 1000;
+var UPNP_SLOW_MS = 1000;
+var UPNP_ROWS = 6;                    /* maps the tile lists before "+n more" */
 /* Provider tiles (#129): tiles another package fills with data, never
    with markup or script. A provider is the ubus object vantage.tile.<id>
    (id: a-z, 1-7 letters) of that package, with one method, status, which
@@ -191,6 +202,13 @@ var callSwitchCounters = rpc.declare({ object: 'luci.vantage.ports', method: 'co
    that holds that one is answered (askWireguard). A failed call is
    rejected: {} would read as no tunnels */
 var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true });
+/* LuCI's own (luci-app-upnp's rpcd plugin, its status page's call): the
+   port maps clients made through UPnP IGD and PCP/NAT-PMP; it takes no
+   argument and writes nothing (delete_rule, which removes one, is not
+   declared). No group of the dashboard grants it: the package's own
+   group does, so only a login that holds that one asks (askUpnp). A
+   failed call is rejected: {} would read as no maps */
+var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true });
 /* LuCI's own (its switch page's): link and speed of a switch's ports, in
    result. The whole reply, and a failed call rejected: a default [] would
    read as every port down */
@@ -398,7 +416,9 @@ var ICONS = {
 	left: [ 'M14.5 6l-6 6 6 6' ],
 	plus: [ 'M12 5.5v13M5.5 12h13' ],
 	minus: [ 'M5.5 12h13' ],
-	hide: [ 'M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z', 'M4.5 19.5l15-15' ]
+	hide: [ 'M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z', 'M4.5 19.5l15-15' ],
+	/* a way in from outside: an arrow into a box (UPnP's port maps) */
+	enter: [ 'M3.5 12h10', 'M10 8.5l3.5 3.5-3.5 3.5', 'M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h7.5A1.5 1.5 0 0 1 20 5v14a1.5 1.5 0 0 1-1.5 1.5H11A1.5 1.5 0 0 1 9.5 19v-2' ]
 };
 
 function svgRoot(cls, viewBox) {
@@ -785,6 +805,21 @@ var LUCI_DASHBOARD = [ 'admin', 'status', 'dashboard' ];
 var LUCI_OVERVIEW = [ 'admin', 'status', 'overview' ];
 /* luci-proto-wireguard's status page */
 var LUCI_WIREGUARD = [ 'admin', 'status', 'wireguard' ];
+/* luci-app-upnp's page: the maps, and the service's settings */
+var LUCI_UPNP = [ 'admin', 'services', 'upnp' ];
+/* Is that page in this login's menu (tree: ui.menu.load()'s), each step
+   satisfied? The firewall overview looks for the same entry to say that
+   UPnP is installed. Satisfied, LuCI lets this login open it: its menu.d
+   entry asks for the package's ACL group, the one that grants luci.upnp
+   get_status, and for its config */
+function upnpPage(tree) {
+	var n = tree;
+	for (var i = 0; n && i < LUCI_UPNP.length; i++) {
+		n = n.children && Object.prototype.hasOwnProperty.call(n.children, LUCI_UPNP[i]) ? n.children[LUCI_UPNP[i]] : null;
+		if (n && !n.satisfied) return false;
+	}
+	return !!n;
+}
 
 /* Is luci-theme-vantage installed? A HEAD for its menu script, a static
    file from the server this view came from: no ACL, nothing new on the
@@ -1329,6 +1364,46 @@ return view.extend({
 		});
 	},
 
+	/* LuCI's UPnP status for a slow poll, as askWireguard asks for its
+	   WireGuard status: { reply, at } (reply null: the call failed, and
+	   the tile cannot tell) or null, kept in this.upnpLast. Asked only
+	   where LuCI's menu, as it was loaded for this page, has the UPnP
+	   page for this login (upnpPage, looked up once: upnpMay): without
+	   the package, or for a login without its group, the dashboard
+	   makes no request for it at all, and none where the menu did not
+	   load. Where the first answer says the call is not there
+	   (WG_ABSENT) it is not asked again on this page (upnpOff); once it
+	   has answered, an object that went away is asked for again after
+	   WG_RETRY_MS. After an answer the
+	   next question waits UPNP_MS, longer after a slow one; until then a
+	   poll gets the last answer. A call that failed otherwise is asked
+	   again with the next slow poll: the last answer stands while it is
+	   under WG_RETRY_MS old, and after that the reply is none, which
+	   the tile says it cannot read, never "no maps" */
+	askUpnp: function() {
+		var self = this, now = Date.now(), w = this.upnpWait;
+		if (this.upnpOff) return Promise.resolve(null);
+		if (w && now >= w.from && now < w.until) return Promise.resolve(this.upnpLast || null);
+		if (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);
+		return this.upnpMay.then(function(may) {
+			if (may !== true) { self.upnpOff = true; return null; }
+			var asked = Date.now();
+			return callUpnp().then(function(v) {
+				return { reply: v && typeof v === 'object' && !Array.isArray(v) ? v : null };
+			}, function(e) {
+				return { absent: WG_ABSENT.test(String(e && e.message)) };
+			}).then(function(a) {
+				var at = Date.now(), took = at - asked, last = self.upnpLast;
+				if (a.absent && !self.upnpAnswered) { self.upnpOff = true; return null; }
+				if (a.reply) self.upnpAnswered = true;
+				self.upnpLast = a.reply ? { reply: a.reply, at: at } : !a.absent && last && last.reply && at - last.at < WG_RETRY_MS ? last : { reply: null, at: at };
+				var wait = a.absent ? WG_RETRY_MS : Math.max(slowWait(took, UPNP_SLOW_MS), a.reply ? UPNP_MS : 0);
+				self.upnpWait = wait ? { from: at, until: at + wait } : null;
+				return self.upnpLast;
+			});
+		});
+	},
+
 	/* The provider tiles' answers for a slow poll: { id: { data, at,
 	   failed } }, each model.tile's reading of the last answer (null for
 	   one it cannot read; at: when it came in, 0 before one). The answer
@@ -1453,6 +1528,8 @@ return view.extend({
 		/* and so does LuCI's WireGuard status, for a login that may ask
 		   (askWireguard): its last answer between slow polls */
 		var tunnels = slow ? this.askWireguard() : Promise.resolve(this.wgLast || null);
+		/* and LuCI's UPnP status (askUpnp), likewise */
+		var mapped = slow ? this.askUpnp() : Promise.resolve(this.upnpLast || null);
 		/* and so do the provider tiles (askTiles): their last answers between slow polls */
 		var provided = slow ? this.askTiles() : Promise.resolve(this.tileAnswers());
 		var traffic = this.takeTraffic(slow);
@@ -1629,9 +1706,9 @@ return view.extend({
 					/* no answer (an older plugin, a lookup not sent, a failed call)
 					   keeps the last one: no tunnel blinking off */
 					routes: r[8] && Array.isArray(r[8].routes) ? (self.kernelRoutes = r[8].routes) : (self.kernelRoutes || null),
-					collector: null, wg: null, provided: null, traffic: traffic,
+					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started };
-				return Promise.all([ collected, tunnels, provided, counted ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; return raw; });
+				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; raw.upnp = x[4]; return raw; });
 			});
 		});
 	},
@@ -1668,6 +1745,7 @@ return view.extend({
 			oui: null, ouiLoading: false,
 			wireless: null,
 			wg: [], wgSeen: false, wgPrev: null, wgRates: Object.create(null),
+			upnp: null, upnpSeen: false,
 			portsSeen: false,
 			traffic: null, trafficRates: null, trafficPrev: null, trafficSeen: 0, trafficNew: 0, trafficAt: null,
 			ext: Object.create(null),
@@ -1675,7 +1753,7 @@ return view.extend({
 			chip: null,
 			lastOk: 0, lastErr: null, paused: false
 		};
-		this.ui = { sorts: readSorts(), kind: 'wifi', filter: '', chip: 'all', drawer: null, editing: null, hover: null, wgOpen: Object.create(null) };
+		this.ui = { sorts: readSorts(), kind: 'wifi', filter: '', chip: 'all', drawer: null, editing: null, hover: null, wgOpen: Object.create(null), upnpOpen: false };
 		this.folds = readFolds();
 		this.foldEls = {};
 		this.foldBtns = {};
@@ -1745,6 +1823,7 @@ return view.extend({
 		this.markWired(m, raw);
 		this.noteTunnels(m, raw.wg, now);
 		this.notePorts(m);
+		this.noteUpnp(m, raw.upnp);
 		this.noteTiles(m, raw.provided, now);
 		if (m.device.memory) series.push(st.hist.mem, [ at, m.device.memory.usedPct ], WINDOW_MS, HIST_MAX);
 
@@ -1932,6 +2011,18 @@ return view.extend({
 		var r = model.rates(st.wgPrev, counters, wg ? wg.at : now);
 		st.wgPrev = r.next;
 		if (Object.keys(r.rates).length || !Object.keys(counters).length) st.wgRates = r.rates;
+	},
+
+	/* UPnP: the maps of the poll's answer (upnp: { reply, at } or null)
+	   and when it came in, or null where there is none to read (a failed
+	   call, a reply not in the plugin's form): not "no maps". The first
+	   one that can be read makes the tile, which then stays for the
+	   session (m.upnp), as a tunnel keeps the WireGuard tile */
+	noteUpnp: function(m, u) {
+		var st = this.st, maps = u && u.reply ? model.upnp(u.reply) : null;
+		st.upnp = maps ? { maps: maps, at: u.at } : null;
+		if (maps) st.upnpSeen = true;
+		m.upnp = st.upnpSeen === true;
 	},
 
 	/* The named devices in neither list (the model's offline), with what
@@ -2220,6 +2311,7 @@ return view.extend({
 		m.wg = st.wgSeen === true;
 		this.markOffline(m, raw, null);
 		this.notePorts(m);
+		m.upnp = st.upnpSeen === true;
 		/* the provider tiles from the poll's answers again: no new sample */
 		this.noteTiles(m, raw.provided, Date.now());
 		this.stickyGen(m);
@@ -2411,6 +2503,7 @@ return view.extend({
 		this.paintSsids();
 		this.paintWireguard();
 		this.paintPorts();
+		this.paintUpnp();
 		this.paintTiles();
 		this.paintDrawer();
 		this.paintLive();
@@ -2418,11 +2511,11 @@ return view.extend({
 		/* the tiles' ResizeObserver lays out again when a tile changes
 		   size, so a poll lays out only when the tile set may change (the
 		   first one, wired or not, a WireGuard tunnel or none, ports or
-		   none, the provider tiles); one that changes nothing measures
-		   nothing */
+		   none, the provider tiles, UPnP's status or none); one that
+		   changes nothing measures nothing */
 		var extra = (this.m.extra || []).join(' ');
-		if (this.laidWired !== !!this.m.wired || this.laidWg !== !!this.m.wg || this.laidPorts !== !!this.m.portsTile || this.laidExtra !== extra) {
-			this.laidWired = !!this.m.wired; this.laidWg = !!this.m.wg; this.laidPorts = !!this.m.portsTile; this.laidExtra = extra;
+		if (this.laidWired !== !!this.m.wired || this.laidWg !== !!this.m.wg || this.laidPorts !== !!this.m.portsTile || this.laidExtra !== extra || this.laidUpnp !== !!this.m.upnp) {
+			this.laidWired = !!this.m.wired; this.laidWg = !!this.m.wg; this.laidPorts = !!this.m.portsTile; this.laidExtra = extra; this.laidUpnp = !!this.m.upnp;
 			this.scheduleLayout();
 		}
 	},
@@ -2467,11 +2560,13 @@ return view.extend({
 		this.tiles = {
 			hero: this.buildHero(), chart: this.buildChart(), radios: this.buildRadios(), clients: this.buildClients(),
 			ports: this.buildPorts(),
+			upnp: this.buildUpnp(),
 			sys: this.buildSystem(), talk: this.buildTalkers(), ssids: this.buildSsids(), wg: this.buildWireguard()
 		};
 		this.tileNames = {
 			hero: _('Network path'), chart: _('Throughput', 'vantage'), radios: _('Radios'), clients: _('Clients'),
 			ports: _('Ports'),
+			upnp: _('UPnP'),
 			sys: _('System'), talk: _('Top talkers', 'vantage'), ssids: _('Wireless networks', 'vantage'), wg: _('WireGuard')
 		};
 		/* and one for each provider this login may ask (buildProvided) */
@@ -2488,10 +2583,11 @@ return view.extend({
 
 	/* the stored layout for this screen class, or the default; wg: with
 	   the WireGuard tile (a tunnel was seen); ports: with the Ports tile
-	   (two ports were); extra: with these provider tiles */
-	layoutFor: function(tier, wired, wg, ports, extra) {
+	   (two ports were); extra: with these provider tiles; upnp: with the
+	   UPnP tile (LuCI's UPnP status answered) */
+	layoutFor: function(tier, wired, wg, ports, extra, upnp) {
 		var k = layout.key(tier, wired);
-		return layout.normalize(this.layouts[k] || null, tier, wired, wg, ports, extra);
+		return layout.normalize(this.layouts[k] || null, tier, wired, wg, ports, extra, upnp);
 	},
 
 	scheduleLayout: function() {
@@ -2507,8 +2603,8 @@ return view.extend({
 		var self = this, grid = this.el.grid, tiles = this.tiles;
 		var width = grid.clientWidth;
 		if (!width || !this.m) return;
-		var tier = layout.tier(width), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra;
-		var list = this.drag ? this.drag.list : this.layoutFor(tier, wired, wg, ports, extra);
+		var tier = layout.tier(width), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra, upnp = !!this.m.upnp;
+		var list = this.drag ? this.drag.list : this.layoutFor(tier, wired, wg, ports, extra, upnp);
 		var gap = parseFloat(window.getComputedStyle(grid).getPropertyValue('--vt-gap')) || 14;
 		var shown = list.filter(function(e) { return !e.hide; });
 		var on = Object.create(null);
@@ -2564,7 +2660,7 @@ return view.extend({
 			ghost.style.setProperty('--y', g.top.toFixed(1) + 'px');
 			ghost.style.height = g.h.toFixed(1) + 'px';
 		}
-		this.lay = { tier: tier, cols: cols, wired: wired, wg: wg, ports: ports, extra: extra, list: list, rects: p.rects, gap: gap, width: width };
+		this.lay = { tier: tier, cols: cols, wired: wired, wg: wg, ports: ports, extra: extra, upnp: upnp, list: list, rects: p.rects, gap: gap, width: width };
 
 		/* reading and tab order follow the layout; not while dragging,
 		   moving the dragged tile would end the drag */
@@ -2589,7 +2685,7 @@ return view.extend({
 		var l = this.lay;
 		if (!l) return;
 		var k = layout.key(l.tier, l.wired);
-		if (layout.same(list, layout.defaults(l.tier, l.wired, l.wg, l.ports, l.extra))) this.clearLayout(k);
+		if (layout.same(list, layout.defaults(l.tier, l.wired, l.wg, l.ports, l.extra, l.upnp))) this.clearLayout(k);
 		else this.layouts[k] = layout.compact(this.keepAbsent(list, this.layouts[k]));
 		writeLayouts(this.layouts);
 		this.viewChanged(layout.option(k));
@@ -5314,6 +5410,77 @@ return view.extend({
 		if (this.held) delete this.held.wg;
 		this.paintWireguard();
 		var btn = Array.prototype.filter.call(this.el.wg.querySelectorAll('.vt-wg-more'), function(b) { return b.getAttribute('data-tunnel') === name; })[0];
+		if (btn) btn.focus();
+	},
+
+	/* ------------------------------------------------------------- UPnP */
+
+	/* a tile only where LuCI's UPnP status answered this login
+	   (vantage.layout); its link is luci-app-upnp's page, for a login
+	   that has it in its menu */
+	buildUpnp: function() {
+		var el = this.el;
+		el.upnpSum = E('span', { 'class': 'vt-hint vt-tn' });
+		el.upnp = E('div', { 'class': 'vt-upnp' });
+		return E('section', { 'class': 'vt-tile vt-upnp-tile', 'aria-label': _('UPnP') }, [
+			tileHead('enter', _('UPnP'), [ el.upnpSum, pageLink(LUCI_UPNP, _('Status')) ]),
+			el.upnp
+		]);
+	},
+
+	/* the port maps clients on the network asked this router for, as
+	   LuCI's status lists them, by external port: the device the map
+	   leads to, by the name the dashboard gives its address (the
+	   clients, the wired hosts, the named devices), else by the name
+	   LuCI's plugin found in the host hints, else by the address; the
+	   client's description of it, or the address and port; the
+	   protocol and the port opened outside, with the device's port
+	   where it is another; the time left by this browser's clock, where
+	   the map has an end. UPNP_ROWS of them until "+n more" is opened.
+	   Only read, and neutral: each map passed the router's own rules
+	   for them, and a port says nothing certain of what listens there.
+	   A reply that cannot be read, or none, says so in words, never
+	   that there are no maps */
+	paintUpnp: function() {
+		if (!this.m.upnp) return;
+		var self = this, u = this.st.upnp, el = this.el;
+		txt(el.upnpSum, u && u.maps.length ? fmt.N_(u.maps.length, '%d port map', '%d port maps').format(u.maps.length) : '');
+		if (!u || !u.maps.length) {
+			patch(el.upnp, [ E('p', { 'class': 'vt-empty-inline' }, [ u ? _('No port maps right now.') : _('Can\'t tell right now: the port maps could not be read.') ]) ]);
+			return;
+		}
+		var who = Object.create(null), age = (Date.now() - u.at) / 1000, all = this.ui.upnpOpen === true;
+		[ this.m.clients, this.m.wiredHosts, this.m.offline ].forEach(function(l) {
+			(l || []).forEach(function(c) { (c.ips || []).forEach(function(ip) { if (!who[ip]) who[ip] = c; }); });
+		});
+		patch(el.upnp, [
+			E('div', { 'class': 'vt-upnp-maps' }, (all ? u.maps : u.maps.slice(0, UPNP_ROWS)).map(function(x) {
+				var c = who[x.addr] || null, name = c ? c.name : x.hint || x.addr, at = x.addr + ':' + x.intport;
+				var left = x.expires != null ? Math.max(0, x.expires - age) : null;
+				return E('div', { 'class': 'vt-upnp-map', 'title': [ name, at, x.descr, _('External port %s').format(x.proto + ' ' + x.extport) ].filter(Boolean).join('\n') }, [
+					avatar(c || { icon: 'device', mac: x.addr }, true),
+					E('span', { 'class': 'vt-upnp-main' }, [
+						E('span', { 'class': 'vt-upnp-host' }, [ name ]),
+						E('span', { 'class': 'vt-upnp-desc' + (x.descr ? '' : ' vt-mono') }, [ x.descr || at ])
+					]),
+					E('span', { 'class': 'vt-upnp-side' }, [
+						E('span', { 'class': 'vt-upnp-port vt-tn' }, [ x.proto + ' ' + x.extport + (x.intport !== x.extport ? ' → ' + x.intport : '') ]),
+						E('span', { 'class': 'vt-hint vt-tn' }, [ left != null ? _('Expires in %s').format(fmt.duration(left)) : '' ])
+					])
+				]);
+			})),
+			u.maps.length > UPNP_ROWS ? E('button', { 'type': 'button', 'class': 'vt-upnp-more', 'aria-expanded': String(all), 'click': function() { self.toggleUpnp(); } },
+				[ all ? _('Show fewer') : _('+%d more').format(u.maps.length - UPNP_ROWS) ]) : ''
+		]);
+	},
+
+	/* all the maps, or the first UPNP_ROWS again; the new height at once,
+	   as a fold's. The button is built anew: the keyboard stays on it */
+	toggleUpnp: function() {
+		this.ui.upnpOpen = this.ui.upnpOpen !== true;
+		if (this.held) delete this.held.upnp;
+		this.paintUpnp();
+		var btn = this.el.upnp.querySelectorAll('.vt-upnp-more')[0];
 		if (btn) btn.focus();
 	},
 

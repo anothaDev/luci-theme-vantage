@@ -22,7 +22,8 @@ const VIEW_SRC = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'ut
 /* ---------------------------------------------------------- the view */
 
 const REPLIES = {};
-const UI = {};
+/* LuCI's menu without the UPnP page (a poll asks it: askUpnp) */
+const UI = { menu: { load: () => Promise.resolve(null) } };
 const POLL = { on: true, active() { return this.on; } };
 
 class FNode {
@@ -237,10 +238,10 @@ test('layout: a page without providers lays out as before; every layout stays in
 	const menu = fs.readFileSync(path.join(ROOT, 'luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js'), 'utf8');
 	const ut = fs.readFileSync(path.join(ROOT, 'luci-theme-vantage/ucode/template/themes/vantage/header.ut'), 'utf8');
 	const forms = [ /^const VIEW_LAYOUT = \/(.+)\/;$/m.exec(menu)[1], /const form = \/(.+)\/;/.exec(ut)[1] ].map(s => new RegExp(s));
-	const full = layout.encode(layout.defaults('wide', false, true, true, [ 'xabcdefg', 'xdns', 'xmodem', 'xsqm' ]));
-	assert.equal(full.split(' ').length, 12, 'nine of its own and three');
+	const full = layout.encode(layout.defaults('wide', false, true, true, [ 'xabcdefg', 'xdns', 'xmodem', 'xsqm' ], true));
+	assert.equal(full.split(' ').length, 13, 'ten of its own and three');
 	for (const f of forms) assert.ok(f.test(full), full);
-	assert.ok(layout.TILES.length + layout.EXTRA_MAX <= 12, 'a tile more needs the theme\'s form widened, in its script and its template together');
+	assert.ok(layout.TILES.length + layout.EXTRA_MAX <= 13, 'a tile more needs the theme\'s form widened, in its script and its template together');
 });
 
 test('layout: arranging keeps the stored entry of a provider not there now, while there is room for it', () => {

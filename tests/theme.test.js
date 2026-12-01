@@ -781,10 +781,10 @@ test('Customize: the theme, the template and the dashboard keep the same chart s
 	assert.ok(header.includes(`const form = ${form};`) && header.includes('match(v, form)'), 'the template reads what the theme writes');
 	const re = new Function('return ' + form)();
 	/* every tile of every default layout, shown and hidden, fits the form and comes back:
-	   without and with the WireGuard tile, without and with the Ports tile */
+	   without and with the WireGuard tile, the Ports tile and the UPnP tile */
 	for (const tier of [ 'wide', 'mid', 'narrow' ]) for (const wired of [ false, true ]) {
-		for (const hide of [ false, true ]) for (const wg of [ false, true ]) for (const ports of [ false, true ]) {
-			const list = layout.compact(layout.defaults(tier, wired, wg, ports).map(e => Object.assign({}, e, { hide })));
+		for (const hide of [ false, true ]) for (const wg of [ false, true ]) for (const ports of [ false, true ]) for (const upnp of [ false, true ]) {
+			const list = layout.compact(layout.defaults(tier, wired, wg, ports, [], upnp).map(e => Object.assign({}, e, { hide })));
 			const text = layout.encode(list);
 			assert.match(text, re, text);
 			const k = layout.key(tier, wired), opt = layout.option(k);
@@ -795,15 +795,15 @@ test('Customize: the theme, the template and the dashboard keep the same chart s
 	}
 	/* the longest tile name still fits */
 	for (const id of layout.TILES) assert.match(`${id}:0:1`, re, id);
-	/* a layout holds twelve entries: the nine tiles there are, and room for three more before the form must grow again */
-	const all = layout.defaults('wide', false, true, true);
+	/* a layout holds thirteen entries: the ten tiles there are, and room for three more before the form must grow again */
+	const all = layout.defaults('wide', false, true, true, [], true);
 	assert.equal(all.length, layout.TILES.length);
-	assert.ok(layout.TILES.length <= 12, 'a tile more than the form takes: widen VIEW_LAYOUT and the template\'s form together');
+	assert.ok(layout.TILES.length <= 13, 'a tile more than the form takes: widen VIEW_LAYOUT and the template\'s form together');
 	const entries = n => Array.from({ length: n }, (x, i) => i < all.length ? layout.encode([ all[i] ]) : 'hero:0:1:h').join(' ');
-	for (let n = 1; n <= 12; n++) assert.match(entries(n), re, n + ' entries');
-	assert.doesNotMatch(entries(13), re, 'a thirteenth entry is no layout');
-	assert.doesNotMatch(entries(12) + ' ', re);
-	assert.ok(form.endsWith('){0,11})$/'), 'one entry and up to eleven more');
+	for (let n = 1; n <= 13; n++) assert.match(entries(n), re, n + ' entries');
+	assert.doesNotMatch(entries(14), re, 'a fourteenth entry is no layout');
+	assert.doesNotMatch(entries(13) + ' ', re);
+	assert.ok(form.endsWith('){0,12})$/'), 'one entry and up to twelve more');
 	/* a failed save can be done again: only one under way stops a repeat */
 	assert.match(src, /pending\[name\] === value && !failed\[name\]/);
 	assert.match(src, /'click', \(\) => \{ if \(input\.checked && \(this\.lookFailed \|\| \{\}\)\[look\]\) set\(o\[0\]\)/);

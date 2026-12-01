@@ -57,7 +57,7 @@
  *   granted, and every grant is used by a declare (no stale privilege);
  *   `session access` is the only call left to the platform (rpcd grants it
  *   to every session through its `unauthenticated` group);
- * - four declared calls are granted by no group of the dashboard, each
+ * - five declared calls are granted by no group of the dashboard, each
  *   by another package's own group: the add-on's `vantage.collector
  *   report` (below), luci-app-vantage-traffic's `luci.vantage.traffic
  *   hosts` (below; declared once without parameters, called only after
@@ -65,14 +65,21 @@
  *   `luci.wireguard getWgInstances`
  *   (luci-proto-wireguard's rpcd plugin, the call of its status page:
  *   the WireGuard interfaces and their peers, without private or
- *   preshared keys; it takes no argument and writes nothing), and the
+ *   preshared keys; it takes no argument and writes nothing), LuCI's
+ *   `luci.upnp get_status` (luci-app-upnp's rpcd plugin, the call of its
+ *   status page: the port maps miniupnpd made for clients; it takes no
+ *   argument and writes nothing, #185), and the
  *   provider tiles' `vantage.tile.<id> status` (#129: another package's
  *   data for a tile the dashboard draws itself). LuCI's group
  *   luci-proto-wireguard grants the WireGuard call to read, so only a
  *   login that holds that group is answered; the dashboard's ACL says
  *   nothing of the object. It is declared once, in the dashboard, in one
  *   exact form without parameters, and called without arguments; the
- *   object's other methods, which make keys, are declared nowhere;
+ *   object's other methods, which make keys, are declared nowhere. The
+ *   UPnP call likewise, granted by LuCI's group luci-app-upnp and made
+ *   only where LuCI's menu lets this login open the UPnP page, which
+ *   asks for that group: its other method, delete_rule, which removes a
+ *   map and restarts the daemon, is declared nowhere;
  * - the provider tiles' call is the one other dynamic declare: in the
  *   dashboard, in one exact helper (TILE_HELPER) whose object is the
  *   fixed prefix `vantage.tile.` and an id of a-z only, checked by the
@@ -282,6 +289,17 @@ const TRAFFIC_ASK = "\t\tif (slow && this.canTraffic && !this.trafficCall && !(n
 const WIREGUARD_CALL = 'luci.wireguard getWgInstances';
 const WIREGUARD_GROUP = 'luci-proto-wireguard';
 const WIREGUARD_DECLARE = "var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true });";
+/* And LuCI's own UPnP status (luci-app-upnp's rpcd plugin, #185): the
+   port maps miniupnpd made for clients, as nft (or iptables) lists them,
+   with their lease file's descriptions and ends and a host hint's name;
+   the plugin takes no argument and writes nothing. No group of the
+   dashboard grants it: LuCI's group for it does (UPNP_GROUP, read), so
+   the call fails for a login without that group, and where the package
+   is not installed. This one method only, declared in this one form:
+   the object's other, delete_rule, removes a map and restarts miniupnpd. */
+const UPNP_CALL = 'luci.upnp get_status';
+const UPNP_GROUP = 'luci-app-upnp';
+const UPNP_DECLARE = "var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true });";
 /* And the provider tiles (#129): another package's ubus object
    vantage.tile.<id>, its method status, which takes nothing and answers
    data the dashboard checks and draws as text. No group of the dashboard
@@ -419,6 +437,23 @@ function wireguardProblems(srcs) {
 			if (m[1].trim() !== '') out.push(`${file}: callWireguard(${m[1]})`);
 	}
 	if (declares !== 1) out.push(`${declares} declares of luci.wireguard`);
+	return out;
+}
+/* LuCI's UPnP status in `srcs`, as wireguardProblems: one declare of the
+   object, in the dashboard, exactly UPNP_DECLARE, and no call that
+   passes an argument. */
+function upnpProblems(srcs) {
+	const out = [];
+	let declares = 0;
+	for (const { file, text } of srcs) {
+		for (const m of text.matchAll(/^.*\bobject\s*:\s*['"]luci\.upnp\b.*$/gm)) {
+			declares++;
+			if (!file.endsWith('view/vantage/overview.js') || m[0] !== UPNP_DECLARE) out.push(`${file}: ${m[0].trim()}`);
+		}
+		for (const m of text.matchAll(/\bcallUpnp\b\s*\(([^)]*)\)/g))
+			if (m[1].trim() !== '') out.push(`${file}: callUpnp(${m[1]})`);
+	}
+	if (declares !== 1) out.push(`${declares} declares of luci.upnp`);
 	return out;
 }
 
@@ -753,10 +788,10 @@ test('the JavaScript is analysable', () => {
 
 test('every declared call is granted and every grant is used', () => {
 	const granted = grantedCalls();
-	/* the four calls another package's group grants, and no fifth: per-device traffic, LuCI's WireGuard status
-	   and the provider tiles' status (their own tests below), and the collector's report, which the add-on's
-	   view group grants, and that group grants nothing else; so does per-device traffic's */
-	assert.deepEqual(foreignCalls(sources), [ TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ], 'declared but not granted by the dashboard');
+	/* the five calls another package's group grants, and no sixth: per-device traffic, LuCI's WireGuard and
+	   UPnP status and the provider tiles' status (their own tests below), and the collector's report, which
+	   the add-on's view group grants, and that group grants nothing else; so does per-device traffic's */
+	assert.deepEqual(foreignCalls(sources), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ], 'declared but not granted by the dashboard');
 	assert.deepEqual([ ...pairs(apsAcl[APS_VIEW_GROUP].read.ubus) ], [ COLLECTOR_CALL ]);
 	assert.deepEqual([ ...pairs(trafficAcl[TRAFFIC_GROUP].read.ubus) ], [ TRAFFIC_CALL ]);
 	assert.deepEqual([ ...granted ].filter(k => !declared.has(k)).sort(), [], 'granted but never declared');
@@ -984,8 +1019,8 @@ test('negative controls: any other call no group grants, another method or form 
 		[ 'the same in the firewall overview', add(FIREWALL_VIEW, "var callWgKeys = rpc.declare({ object: 'luci.wireguard', method: 'generatePsk' });"), 'luci.wireguard generatePsk' ]
 	]) {
 		assert.notDeepEqual(mutant, sources, what + ': the mutation applies');
-		assert.deepEqual(foreignCalls(mutant), [ TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, extra ].sort(), what);
-		assert.notDeepEqual(foreignCalls(mutant), [ TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ], what);
+		assert.deepEqual(foreignCalls(mutant), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, extra ].sort(), what);
+		assert.notDeepEqual(foreignCalls(mutant), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ], what);
 	}
 	/* its one form: this method, no parameters, in the dashboard, once */
 	for (const [ what, mutant, why ] of [
@@ -1008,6 +1043,62 @@ test('negative controls: any other call no group grants, another method or form 
 	assert.match(callProblems(add(DASH, "callWireguard.call(null, 'x');")).join('\n'), /overview\.js: callWireguard used other than in a direct call/);
 	/* a declare spelled so that its object is not a literal is no declare the analysis can read */
 	assert.match(analyse(add(DASH, "var callW = rpc.declare({ object: 'luci.' + 'wireguard', method: 'generatePsk' });")).problems.join('\n'), /overview\.js: 1 rpc\.declare\(\) call\(s\) with a non-literal object or method/);
+});
+
+test('LuCI\'s UPnP status: this one read, declared once without parameters, asked for only where LuCI\'s menu lets the login open the UPnP page; the dashboard grants nothing of it', () => {
+	assert.deepEqual(upnpProblems(sources), []);
+	const view = sources.find(s => s.file.endsWith('view/vantage/overview.js')).text;
+	assert.ok(view.includes('\n' + UPNP_DECLARE + '\n'), 'the declare, a line of its own');
+	assert.doesNotMatch(UPNP_DECLARE, /\b(params|filter|nobatch)\b/);
+	/* one call, behind LuCI's own answer: the UPnP page in this login's menu, which LuCI gives only to a holder of
+	   the package's group (its menu.d entry depends on it); any other login, and a router without the package,
+	   asks for nothing */
+	assert.equal([ ...view.matchAll(/\bcallUpnp\s*\(/g) ].length, 1, 'called in one place');
+	assert.ok(view.includes("\t\tif (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);\n" +
+		"\t\treturn this.upnpMay.then(function(may) {\n\t\t\tif (may !== true) { self.upnpOff = true; return null; }\n\t\t\tvar asked = Date.now();\n\t\t\treturn callUpnp().then("),
+		'the call follows a yes from the menu, and nothing else');
+	assert.equal([ ...view.matchAll(/\b\w+\.upnpMay\b/g) ].length, 3, 'the menu\'s answer is set in one place and read in one');
+	assert.ok(view.includes("var LUCI_UPNP = [ 'admin', 'services', 'upnp' ];\n"), 'the page luci-app-upnp\'s menu.d file names');
+	/* no group of the dashboard, and none of the add-ons, mentions the object or LuCI's group: the ACL files stay as they were */
+	for (const [ name, g ] of Object.entries(acl).concat(Object.entries(apsAcl), Object.entries(trafficAcl))) {
+		assert.notEqual(name, UPNP_GROUP);
+		for (const kind of [ 'read', 'write' ])
+			for (const k of pairs((g[kind] || {}).ubus)) assert.ok(!/^luci\.upnp\b/.test(k), `${name}.${kind}: ${k}`);
+	}
+	assert.doesNotMatch(JSON.stringify(acl) + JSON.stringify(apsAcl) + JSON.stringify(trafficAcl), /upnp/i);
+});
+
+test('negative controls: the method that removes a map, another form of LuCI\'s UPnP call, or an argument to it, fails', () => {
+	const DASH = 'view/vantage/overview.js';
+	const swap = to => mutate(DASH, t => { assert.ok(t.includes(UPNP_DECLARE)); return t.replace(UPNP_DECLARE, to); });
+	const add = (file, code) => mutate(file, t => t + '\n' + code + '\n');
+	const five = [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ];
+	/* the allowance is for that one call: delete_rule rides on nothing, here or in the firewall overview */
+	for (const [ what, mutant ] of [
+		[ 'the method that removes a map', add(DASH, "var callUpnpDel = rpc.declare({ object: 'luci.upnp', method: 'delete_rule', params: [ 'token' ] });") ],
+		[ 'the same in the firewall overview', add(FIREWALL_VIEW, "var callUpnpDel = rpc.declare({ object: 'luci.upnp', method: 'delete_rule', params: [ 'token' ] });") ],
+		[ 'LuCI\'s init action, which its group grants to read too', add(DASH, "var callInit = rpc.declare({ object: 'luci', method: 'setInitAction', params: [ 'name', 'action' ] });") ]
+	]) {
+		assert.notDeepEqual(mutant, sources, what + ': the mutation applies');
+		assert.notDeepEqual(foreignCalls(mutant), five, what);
+	}
+	/* its one form: this method, no parameters, in the dashboard, once */
+	for (const [ what, mutant, why ] of [
+		[ 'a parameter', swap(UPNP_DECLARE.replace("method: 'get_status',", "method: 'get_status', params: [ 'token' ],")), /overview\.js: var callUpnp = .*params/ ],
+		[ 'another method under the name', swap(UPNP_DECLARE.replace('get_status', 'delete_rule')), /overview\.js: var callUpnp = .*delete_rule/ ],
+		[ 'a filter on the reply', swap(UPNP_DECLARE.replace('reject: true', 'reject: true, filter: function(r) { return r; }')), /overview\.js: var callUpnp = .*filter/ ],
+		[ 'without reject: a failed call would read as no maps', swap(UPNP_DECLARE.replace(", reject: true", '')), /overview\.js: var callUpnp = / ],
+		[ 'a second declare', add(DASH, "var callUpnp2 = rpc.declare({ object: 'luci.upnp', method: 'get_status', params: [ 'x' ] });"), /2 declares of luci\.upnp/ ],
+		[ 'a declare in a module', add('vantage/model.js', UPNP_DECLARE), /model\.js: var callUpnp = / ],
+		[ 'no declare at all', swap(''), /0 declares of luci\.upnp/ ],
+		[ 'an argument', add(DASH, "callUpnp('1');"), /overview\.js: callUpnp\('1'\)/ ],
+		[ 'an argument, spaced', add(DASH, 'callUpnp ( { token: 1 } );'), /overview\.js: callUpnp\( \{ token: 1 \} \)/ ]
+	]) {
+		assert.notDeepEqual(mutant, sources, what + ': the mutation applies');
+		assert.match(upnpProblems(mutant).join('\n'), why, what);
+	}
+	/* and it is only ever called directly, like every declared call */
+	assert.match(callProblems(add(DASH, 'var u = callUpnp; u();')).join('\n'), /overview\.js: callUpnp used other than in a direct call/);
 });
 
 /* The provider tiles' calls in `srcs`: the helper in its one form, in the

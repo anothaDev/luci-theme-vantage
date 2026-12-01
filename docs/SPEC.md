@@ -509,9 +509,12 @@ text around it so it looks the same size.
   separately for wired devices) and validated on read: under the Vantage
   theme with the chart style on the router (see the theme toggle), else
   in `localStorage`, which also keeps this browser's copy. A layout on
-  the router names at most twelve tiles (nine exist: seven, and the
-  WireGuard and Ports tiles where the device has a tunnel or ports); the
-  theme and its template refuse a longer one. A stored
+  the router names at most thirteen tiles (ten exist: seven, and the
+  WireGuard, Ports and UPnP tiles where the device has a tunnel, ports
+  or LuCI's UPnP app); the theme and its template refuse a longer one.
+  An older theme keeps twelve: a layout of thirteen entries (every tile
+  of the dashboard's own and three provider tiles) is then kept in this
+  browser only, and the router keeps the one it had. A stored
   layout that leaves a tile out (a wired device's saved before it had
   Top talkers) gets it after the tile it follows by default, shown. A
   tile whose content shrinks keeps its height for 30 s,
@@ -626,6 +629,56 @@ text around it so it looks the same size.
   layout arranged while no tunnel is reported keeps the tile's stored
   entry, hidden or not, where it was. A handshake dated ahead of the
   browser's clock counts as now.
+- **UPnP tile** (#185): where LuCI's UPnP app (`luci-app-upnp`) is
+  installed and the login may open its page, a tile lists the port maps
+  clients on the network made through UPnP IGD, PCP or NAT-PMP, as
+  LuCI's own Status → Overview section and Services → UPnP IGD & PCP
+  page list them: the number of maps in its head, then a row a map by
+  external port (then protocol): the device it leads to, the client's
+  description of it (or, without one, its address and port), the
+  protocol and external port (with the device's port where that is
+  another, "TCP 8443 → 443") and the time left on its lease, counted by
+  the browser's clock from the answer, where the lease has an end. The
+  device goes by the dashboard's own name for its address (a station,
+  a wired host or a named device not connected now, with its avatar),
+  else by the name LuCI's plugin took from the host hints, else by its
+  address. Six rows, the rest behind "+n more". It only reads (no
+  delete button; LuCI's page has them) and stays neutral: every map
+  passed the router's own UPnP rules (by default high ports only, and
+  a client only for itself), and a port number says nothing certain of
+  what listens behind it, so no map is a warning or a health check.
+  With the service on and no map, or off (the answer cannot tell the
+  two apart: both list none), it says "No port maps right now."; when
+  the maps cannot be read it says it cannot tell, never that there are
+  none. The data is LuCI's own `luci.upnp get_status` (luci-app-upnp's
+  rpcd plugin: `{ rules: [ { proto, extport, intaddr, intport, descr,
+  expires, host_hint } ] }`, read from LuCI 25.12's), checked again by
+  the view: protocol, ports, IPv4 address, text made safe and cut, at
+  most 256 maps, one external port and protocol once; `expires` (the
+  lease's end less now, below zero for a map without an end) and the
+  description only where the lease file names the map, as the plugin
+  gives them. The dashboard's ACL grants nothing for it: the view asks
+  only where LuCI's menu, as loaded for the page, has
+  `admin/services/upnp` satisfied for this login, the entry the
+  firewall overview looks for to say UPnP is installed, which LuCI's
+  menu.d file gives only to a holder of the package's group
+  `luci-app-upnp`, whose read grants the call. Root holds every group;
+  a login limited to the dashboard's groups has no such page, makes no
+  call and has no tile. LuCI's plugin reads the lease file, runs `nft`
+  (and, through a shell, `iptables`) and then reads the host hints, on
+  every call and inside rpcd: the view asks with the slow part of the
+  poll, at most every 30 s (maps change when a client asks, and the
+  time left runs on in the browser), and after an answer that took
+  over a second ten times as long, four minutes at most. Where the
+  first answer says the call is not there it is not asked again on
+  that page; an object that goes away later is asked for once a minute.
+  A call that fails otherwise is asked again with the next slow poll;
+  the last answer stands while it is under a minute old. The tile
+  exists from the first answer that can be read and then stays for the
+  session; its layout is the WireGuard tile's: the same stored layouts,
+  one that does not mention it gets it where the default has it (after
+  the WireGuard tile, two columns wide on a wide screen), and one
+  arranged without it keeps its stored entry.
 - **Ports tile**: on a device with two Ethernet ports or more, a tile
   with a cell for each: its name, its link (a dot in the status colours,
   grey without a link and never a warning, and the negotiated speed,
@@ -952,7 +1005,10 @@ text around it so it looks the same size.
   nothing for it. Likewise the WireGuard tile's `luci.wireguard
   getWgInstances`: LuCI's `luci-proto-wireguard` group grants it, the
   app's groups do not, and the view declares that one method of the
-  object, without parameters.
+  object, without parameters; and the UPnP tile's `luci.upnp
+  get_status`, which LuCI's `luci-app-upnp` group grants, made only
+  where LuCI's menu lets the login open that package's page (its
+  `delete_rule` is declared nowhere).
 - rpcd ucode plugin `luci.vantage` (`/usr/share/rpcd/ucode/luci.vantage`):
   `wireless` returns `network.wireless status` reduced to the fields the
   view reads (no `key`, `sae_password`, RADIUS or 802.11r secrets, no EAP
@@ -1289,8 +1345,8 @@ the contract. For provider authors: [`docs/TILES.md`](TILES.md).
   `model.tile`'s reading of the last answer, never the answer itself.
 - **Layouts.** A provider tile is `x<id>` in a layout (`xdns`), which
   fits the theme's stored form (`[a-z]{1,8}`); no tile of the
-  dashboard's own starts with `x`. At most three, so that nine of the
-  dashboard's own and three stay within the twelve entries the theme
+  dashboard's own starts with `x`. At most three, so that ten of the
+  dashboard's own and three stay within the thirteen entries the theme
   keeps. Like the WireGuard tile they make no layouts of their own: a
   stored layout that does not mention one gets it where the default has
   it (one column wide at the end of the right-hand column), and a

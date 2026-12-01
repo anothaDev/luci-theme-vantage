@@ -10,7 +10,7 @@
    usage: node server.js --mirror <dir> [--port 8025] [--theme-dir <htdocs/luci-static/name>]
                          [--theme <name>] [--templates <ucode/template dir>] [--rootfs <dir>]
                          [--app-dir <package dir>]... [--keep-uniwrt] [--[no-]synthetic] [--demo]
-                         [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--tiles] [--traffic]
+                         [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--upnp] [--tiles] [--traffic]
                          [--lang <LuCI language, e.g. de or zh_Hans>] [--fixtures <dir>]...
 
    Pages are rendered like the device does: the dispatcher logic below
@@ -48,6 +48,12 @@
    and their peers (wg.js). Without it that object is absent and LuCI's
    group for it not held, as on a device without luci-proto-wireguard
    (unless the recording or a --fixtures plugin has the object).
+
+   --upnp answers luci.upnp get_status with eight port maps, most of them
+   to hosts of the replay's own host hints, and adds luci-app-upnp's menu
+   entry (upnp.js). Without it that object is absent and luci-app-upnp's
+   group not held, as on a device without the package (unless the
+   recording or a --fixtures plugin has the object).
 
    --tiles answers two providers of dashboard tiles (tiles.js): the example
    provider in tiles/ (vantage.tile.dns) and a modem stand-in, each granted
@@ -98,6 +104,7 @@ const multiwan = require('./multiwan');
 const fullvpn = require('./fullvpn');
 const aps = require('./aps');
 const wg = require('./wg');
+const upnp = require('./upnp');
 const tiles = require('./tiles');
 const traffic = require('./traffic');
 const dsa = require('./dsa');
@@ -110,7 +117,7 @@ function parseArgs(argv) {
 		const m = /^--(mirror|port|theme-dir|theme|templates|rootfs|app-dir|lang|fixtures)(?:=(.*))?$/.exec(argv[i]);
 		if (argv[i] === '--traffic') { o.traffic = true; continue; }
 		if (argv[i] === '--dsa') { o.dsa = true; continue; }
-		if (!m) { if (argv[i] === '--keep-uniwrt') o.keepUniwrt = true; else if (argv[i] === '--synthetic') o.synthetic = true; else if (argv[i] === '--no-synthetic') o.synthetic = false; else if (argv[i] === '--demo') o.demo = true; else if (argv[i] === '--wired') o.wired = true; else if (argv[i] === '--big') o.big = true; else if (argv[i] === '--multiwan') o.multiwan = true; else if (argv[i] === '--fullvpn') o.fullvpn = true; else if (argv[i] === '--aps') o.aps = true; else if (argv[i] === '--wg') o.wg = true; else if (argv[i] === '--tiles') o.tiles = true; else if (argv[i] === '-h' || argv[i] === '--help') o.help = true; else o.bad = argv[i]; continue; }
+		if (!m) { if (argv[i] === '--keep-uniwrt') o.keepUniwrt = true; else if (argv[i] === '--synthetic') o.synthetic = true; else if (argv[i] === '--no-synthetic') o.synthetic = false; else if (argv[i] === '--demo') o.demo = true; else if (argv[i] === '--wired') o.wired = true; else if (argv[i] === '--big') o.big = true; else if (argv[i] === '--multiwan') o.multiwan = true; else if (argv[i] === '--fullvpn') o.fullvpn = true; else if (argv[i] === '--aps') o.aps = true; else if (argv[i] === '--wg') o.wg = true; else if (argv[i] === '--upnp') o.upnp = true; else if (argv[i] === '--tiles') o.tiles = true; else if (argv[i] === '-h' || argv[i] === '--help') o.help = true; else o.bad = argv[i]; continue; }
 		const v = (m[2] !== undefined) ? m[2] : argv[++i];
 		if (m[1] === 'app-dir') (o.appDirs = o.appDirs || []).push(v);
 		else if (m[1] === 'fixtures') (o.fixtures = o.fixtures || []).push(v);
@@ -119,7 +126,7 @@ function parseArgs(argv) {
 	return o;
 }
 
-const USAGE = 'usage: server.js --mirror <dir> [--port 8025] [--theme-dir <htdocs/luci-static/name>] [--theme <name>] [--templates <dir>] [--rootfs <dir>] [--app-dir <pkg>]... [--keep-uniwrt] [--no-synthetic] [--demo] [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...';
+const USAGE = 'usage: server.js --mirror <dir> [--port 8025] [--theme-dir <htdocs/luci-static/name>] [--theme <name>] [--templates <dir>] [--rootfs <dir>] [--app-dir <pkg>]... [--keep-uniwrt] [--no-synthetic] [--demo] [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--upnp] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...';
 const opts = parseArgs(process.argv.slice(2));
 if (opts.help || opts.bad || !opts.mirror) {
 	console.error(opts.bad ? `unknown argument ${opts.bad}\n${USAGE}` : USAGE);
@@ -272,6 +279,8 @@ Object.assign(menuSpecs, appMenu);
 
 const recordedMenu = repairMenu(store.menu() || { action: { type: 'firstchild' }, children: {} }, '');
 const menu = mergeMenu(opts.keepUniwrt ? recordedMenu : dropUniwrt(recordedMenu), appMenu);
+/* --upnp: luci-app-upnp's page, as installing the package adds it (upnp.js) */
+if (opts.upnp && !appMenu['admin/services/upnp']) mergeMenu(menu, upnp.MENU);
 
 /* --wired: a router's firewall config in place of the recorded access
    point's (wired.js), the other lines' networks in its wan zone */
@@ -705,6 +714,18 @@ function ubusReply(msg) {
 	}
 	if (opts.wg && object === 'luci.wireguard' && method === 'getWgInstances')
 		return Object.assign(reply, wg.transform(object, method, args, null));
+	/* luci-app-upnp likewise: there with --upnp (upnp.js answers the
+	   status call for the replay's own host hints), or where the
+	   recording or a fixture's plugin has the object */
+	if (!opts.upnp && !store.plugins.has('luci.upnp') && !store.objects.has('luci.upnp')) {
+		if (object === 'session' && method === 'access' && args && args.scope === 'access-group' && args.object === 'luci-app-upnp')
+			return Object.assign(reply, { result: [ 0, { access: false } ] });
+		if (object === 'luci.upnp')
+			return Object.assign(reply, { error: { code: -32000, message: 'Object not found' } });
+	}
+	if (opts.upnp && object === 'luci.upnp')
+		return Object.assign(reply, upnp.transform(object, method, args,
+			ubusReply({ jsonrpc: '2.0', id: reply.id, method: 'call', params: [ sid, 'luci-rpc', 'getHostHints', {} ] })));
 	/* the dashboard's switch counters plugin (luci.vantage.ports): with
 	   --dsa the chip's counters for --wired's ports (dsa.js), else the
 	   plugin's answer on a device without a DSA port */

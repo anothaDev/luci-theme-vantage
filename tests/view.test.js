@@ -10,8 +10,8 @@ const path = require('path');
 const { load, RES } = require('./luci-stub');
 
 const REPLIES = {};
-/* the view's `ui`: tests set ui.menu */
-const UI = {};
+/* the view's `ui`: tests set ui.menu; by default LuCI's menu without the UPnP page (a poll asks it: askUpnp) */
+const UI = { menu: { load: () => Promise.resolve(null) } };
 /* LuCI's poll: tests pause it */
 const POLL = { on: true, active() { return this.on; } };
 
@@ -3935,9 +3935,9 @@ test('WireGuard tile: built once like any tile, named for Customize, its link Lu
 	/* painted with the other tiles, after the device's own */
 	assert.match(src, /this\.paintSsids\(\);\n\t\tthis\.paintWireguard\(\);\n/);
 	/* the layout is told whether a tunnel was seen, and stores under the same keys as before
-	   (the Ports tile's condition follows the tunnel's in both calls: its own test) */
-	assert.match(src, /wired = !!this\.m\.wired, wg = !!this\.m\.wg, ports = !!this\.m\.portsTile, extra = this\.m\.extra;\n\t\tvar list = this\.drag \? this\.drag\.list : this\.layoutFor\(tier, wired, wg, ports, extra\);/);
-	assert.match(src, /layout\.same\(list, layout\.defaults\(l\.tier, l\.wired, l\.wg, l\.ports, l\.extra\)\)/);
+	   (the Ports tile's condition follows the tunnel's in both calls: its own test; the UPnP tile's, last: in upnp.test.js) */
+	assert.match(src, /wired = !!this\.m\.wired, wg = !!this\.m\.wg, ports = !!this\.m\.portsTile, extra = this\.m\.extra, upnp = !!this\.m\.upnp;\n\t\tvar list = this\.drag \? this\.drag\.list : this\.layoutFor\(tier, wired, wg, ports, extra, upnp\);/);
+	assert.match(src, /layout\.same\(list, layout\.defaults\(l\.tier, l\.wired, l\.wg, l\.ports, l\.extra, l\.upnp\)\)/);
 }));
 
 /* ------------------------------------------------------------ Ports tile */
@@ -4192,9 +4192,9 @@ test('Ports tile: built once like any tile, named for Customize, laid out by the
 	/* painted with the other tiles, after the WireGuard tile */
 	assert.match(src, /this\.paintWireguard\(\);\n\t\tthis\.paintPorts\(\);\n/);
 	/* the layout is told whether two ports were seen, and stores under the same keys as before */
-	assert.match(src, /wg = !!this\.m\.wg, ports = !!this\.m\.portsTile, extra = this\.m\.extra;\n\t\tvar list = this\.drag \? this\.drag\.list : this\.layoutFor\(tier, wired, wg, ports, extra\);/);
-	assert.match(src, /return layout\.normalize\(this\.layouts\[k\] \|\| null, tier, wired, wg, ports, extra\);/);
-	assert.match(src, /layout\.same\(list, layout\.defaults\(l\.tier, l\.wired, l\.wg, l\.ports, l\.extra\)\)/);
+	assert.match(src, /wg = !!this\.m\.wg, ports = !!this\.m\.portsTile, extra = this\.m\.extra, upnp = !!this\.m\.upnp;\n\t\tvar list = this\.drag \? this\.drag\.list : this\.layoutFor\(tier, wired, wg, ports, extra, upnp\);/);
+	assert.match(src, /return layout\.normalize\(this\.layouts\[k\] \|\| null, tier, wired, wg, ports, extra, upnp\);/);
+	assert.match(src, /layout\.same\(list, layout\.defaults\(l\.tier, l\.wired, l\.wg, l\.ports, l\.extra, l\.upnp\)\)/);
 	assert.match(src, /this\.laidPorts !== !!this\.m\.portsTile/);
 }));
 

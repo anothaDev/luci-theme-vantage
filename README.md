@@ -59,6 +59,10 @@ port.
 - **WireGuard peers.** Where a tunnel is up, a tile lists its peers by
   name, with the time since their last handshake and their live traffic.
   For logins that may open LuCI's own WireGuard status.
+- **UPnP port maps.** Where LuCI's UPnP app is installed, a tile lists
+  the ports devices on your network opened through UPnP, NAT-PMP or PCP:
+  which device, which port, what for and how long. Read-only, for
+  logins that may open LuCI's UPnP page.
 - **Every port.** On a device with two Ethernet ports or more, a tile
   shows each one: link and speed, live traffic, the wired devices behind
   it and which port your internet line leaves through. Errors and drops
@@ -248,8 +252,9 @@ the [spec](docs/SPEC.md#6-security-requirements).
   device's signal warning (`luci-app-vantage-names`) and reverse DNS
   (`luci-app-vantage-rdns`) are their own groups, so you can leave them
   out. The firewall overview only
-  appears for users who already hold LuCI's firewall permission, and the
-  WireGuard tile for those who hold LuCI's WireGuard one.
+  appears for users who already hold LuCI's firewall permission, the
+  WireGuard tile for those who hold LuCI's WireGuard one, and the UPnP
+  tile for those who hold LuCI's UPnP one.
 - **Tiles from other packages are text.** A package may add a read-only
   tile (experimental, [`docs/TILES.md`](docs/TILES.md)). The dashboard
   asks it one fixed question, only for logins that hold that package's

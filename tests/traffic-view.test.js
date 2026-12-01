@@ -20,7 +20,8 @@ const model = load('vantage.model');
 const fmt = load('vantage.fmt');
 
 const REPLIES = {};
-const UI = {};
+/* LuCI's menu without the UPnP page (a poll asks it: askUpnp) */
+const UI = { menu: { load: () => Promise.resolve(null) } };
 /* as LuCI's rpc.js answers a declare: a ubus status other than 0 rejects
    only with reject set, else it is the expected default ({}); a JSON-RPC
    error (-32000 no object, -32002 access denied) always rejects */

@@ -1522,12 +1522,25 @@ html[data-darkmode="true"] .vt-app {
 /* a peer without a session now: there, but quieter */
 .vt-app .vt-wg-away .vt-wg-peer-name { color: var(--vt-text-2); }
 .vt-app .vt-wg-away .vt-wg-rate { color: var(--vt-text-3); font-weight: var(--vt-fw-medium); }
-.vt-app .vt-wg-more {
+.vt-app .vt-wg-more, .vt-app .vt-upnp-more {
 	align-self: flex-start; display: inline-flex; align-items: center; margin: 0 0 0 -8px; padding: 4px 8px;
 	border: 0; border-radius: var(--vt-r-sm); background: transparent; box-shadow: none; min-width: 0;
 	color: var(--vt-accent-text); font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); cursor: pointer;
 }
-.vt-app .vt-wg-more:hover { background: var(--vt-hover); color: var(--vt-text); }
+.vt-app .vt-wg-more:hover, .vt-app .vt-upnp-more:hover { background: var(--vt-hover); color: var(--vt-text); }
+
+/* UPnP: a row per port map, in the WireGuard peers' form, side by side
+   where the tile is wide enough for two */
+.vt-app .vt-upnp { display: flex; flex-direction: column; gap: var(--vt-sp-1); }
+.vt-app .vt-upnp-maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 0 var(--vt-sp-5); }
+.vt-app .vt-upnp-map { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; }
+.vt-app .vt-upnp-main, .vt-app .vt-upnp-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vt-app .vt-upnp-main { flex: 1; }
+.vt-app .vt-upnp-side { flex: none; align-items: flex-end; }
+.vt-app .vt-upnp-host, .vt-app .vt-upnp-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-app .vt-upnp-host { font-weight: var(--vt-fw-semibold); line-height: 1.3; }
+.vt-app .vt-upnp-desc { font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
+.vt-app .vt-upnp-port { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); white-space: nowrap; }
 
 /* Ports: a cell per Ethernet port, as many in a row as fit and no wider
    than they need, so two ports do not stretch over a wide tile. A port
@@ -1859,7 +1872,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: 16px; }
 	/* menu items are touch targets, as the theme's dropdown choices */
 	.vt-app .vt-fmenu-item, .vt-app .vt-select option { min-height: var(--vt-ctl); }
-	.vt-app .vt-wg-more { min-height: var(--vt-ctl); }
+	.vt-app .vt-wg-more, .vt-app .vt-upnp-more { min-height: var(--vt-ctl); }
 }
 
 @media (prefers-reduced-motion: reduce) {

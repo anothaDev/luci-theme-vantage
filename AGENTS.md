@@ -61,10 +61,13 @@ add-ons to it) plus offline tooling. No npm, no
    enforces this.
 6. **The ACL stays minimal and matches the code.** Every `rpc.declare` in
    the app must be granted in `luci-app-vantage.json`, and every grant must
-   be used (four calls are granted elsewhere instead: `vantage.collector
+   be used (five calls are granted elsewhere instead: `vantage.collector
    report` by the add-on, see the end of this rule; LuCI's own
    `luci.wireguard getWgInstances` by `luci-proto-wireguard`, so that
    only a login holding LuCI's group for it sees the WireGuard tile;
+   LuCI's own `luci.upnp get_status` by `luci-app-upnp`, asked only
+   where LuCI's menu lets the login open that package's page, so that
+   only a login holding its group sees the UPnP tile;
    `luci.vantage.traffic hosts` by `luci-app-vantage-traffic`, so that
    only a login holding that add-on's group sees per-device traffic; and
    the provider tiles' `vantage.tile.<id> status` (experimental,
@@ -73,7 +76,7 @@ add-ons to it) plus offline tooling. No npm, no
    tile, called without arguments for ids the view reads from the
    session's own ACL (`session access` without an object, once a page),
    and granted by no group of the app or the add-ons;
-   `test_acl_policy.js` pins all four). The read group is read-only and never reads Wi-Fi keys
+   `test_acl_policy.js` pins all five). The read group is read-only and never reads Wi-Fi keys
    (wireless data comes from the plugin's `wireless` method; LuCI's own
    groups, such as `luci-base-network-status`, can); reverse DNS
    sits in its own optional group (`luci-app-vantage-rdns`); the names

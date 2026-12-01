@@ -1151,7 +1151,9 @@ uci commit luci
   traffic `luci-app-vantage-traffic` (see
   [Per-device traffic](#per-device-traffic-optional-experimental)). The WireGuard
   tile needs LuCI's own `luci-proto-wireguard` there, the group that
-  opens Status → WireGuard: Vantage grants nothing for it.
+  opens Status → WireGuard, and the UPnP tile `luci-app-upnp`, the group
+  that opens Services → UPnP IGD & PCP: Vantage grants nothing for
+  either.
 - The dashboard's radios and SSIDs come from the app's rpcd plugin
   (`/usr/share/rpcd/ucode/luci.vantage`). If they are missing, check that
   `ubus list luci.vantage` shows the object; `/etc/init.d/rpcd reload`
