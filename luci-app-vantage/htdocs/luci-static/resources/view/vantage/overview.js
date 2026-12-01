@@ -1162,6 +1162,14 @@ function fastRates() {
 	return !!(root && root.getAttribute && root.getAttribute('data-vt-rates') === '2');
 }
 
+/* whose a station's byte counters are, and where they were read: the
+   client lane's samples and rates go by it (refreshRates, overRates), so
+   a rate is never of two associations (a station that went to another
+   interface) nor of iwinfo's bytes against the driver's (stationCounters) */
+function counterId(from, ifname) {
+	return (from || 'iwinfo') + ' ' + ifname;
+}
+
 function writeBackdrop(v) {
 	/* the theme takes it (and cancels the event) */
 	var ev = null;
@@ -1782,6 +1790,8 @@ return view.extend({
 		this.st = {
 			clock: null, stat: null, cpu: held, cores: held ? held.cores.length : null, cpuMeasured: false,
 			devPrev: null, staPrev: null, devRates: Object.create(null), staRates: Object.create(null), radioRates: Object.create(null), ssidRates: Object.create(null),
+			/* the interfaces whose stations' bytes the driver gave a poll on this page (ratesWant) */
+			driverIfs: Object.create(null),
 			hist: { net: net, cpu: series.valid(stored.cpu, 2, HIST_FAST, now), mem: series.valid(stored.mem, 2, HIST_MAX, now) },
 			clientHist: clientHist, bestStd: Object.create(null),
 			presence: null, isNew: Object.create(null), gone: [], named: Object.create(null),
@@ -1911,7 +1921,10 @@ return view.extend({
 		/* a paired access point's stations have no counters here */
 		/* src: whose counters (stationCounters), so that a station's rate
 		   is never of iwinfo's bytes against the driver's */
-		local.forEach(function(c) { staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: c.bytesFrom }; });
+		local.forEach(function(c) {
+			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: c.bytesFrom };
+			if (c.bytesFrom === 'driver') st.driverIfs[c.vlanIf || c.ifname] = true;
+		});
 		var sr = model.rates(st.staPrev, staCounters, at);
 		st.staPrev = sr.next;
 		if (Object.keys(sr.rates).length || !local.length) st.staRates = sr.rates;
@@ -2300,11 +2313,12 @@ return view.extend({
 		}))).then(function(r) {
 			var at = Date.now(), wait = slowWait(at - asked, RATES_SLOW_MS), counters = Object.create(null);
 			self.ratesWait = wait ? { from: at, until: at + wait } : null;
-			/* a station's counters from the interface the poll listed it on */
+			/* a station's counters from the interface the poll listed it on,
+			   iwinfo's, by that (src): another starts it over (model.rates) */
 			want.ifs.forEach(function(n, i) {
 				(Array.isArray(r[i]) ? r[i] : []).forEach(function(s) {
 					var mac = s && names.normMac(s.mac), rx = s && s.rx ? s.rx.bytes : null, tx = s && s.tx ? s.tx.bytes : null;
-					if (mac && want.on[mac] === n && typeof rx === 'number' && typeof tx === 'number') counters[mac] = { rx: rx, tx: tx };
+					if (mac && want.on[mac] === n && typeof rx === 'number' && typeof tx === 'number') counters[mac] = { rx: rx, tx: tx, src: counterId(null, n) };
 				});
 			});
 			want.ports.forEach(function(n, i) {
@@ -2331,12 +2345,17 @@ return view.extend({
 	   clients is listed on (on: MAC -> that interface), and the ports of
 	   the wired hosts alone on one (portRate's), which the kernel counts:
 	   none on a page that has had a switch chip's counters (askSwitch, the
-	   poll's alone), nor a line's port. RATES_MAX calls at most */
+	   poll's alone), nor a line's port. No station of an interface where a
+	   poll on this page had one whose bytes the driver gave (st.driverIfs,
+	   noted before any lane step reads that poll's list; stationCounters:
+	   iwinfo has 0 for them): those are the poll's, also after a poll
+	   whose call for them failed and handed over iwinfo's 0, which are not
+	   their traffic. RATES_MAX calls at most */
 	ratesWant: function(m) {
 		var self = this, st = this.st, on = Object.create(null), ifs = [], ports = [];
 		m.clients.forEach(function(c) {
 			var n = c.ap ? null : c.vlanIf || c.ifname;
-			if (!n) return;
+			if (!n || st.driverIfs[n]) return;
 			on[c.mac] = n;
 			if (ifs.indexOf(n) < 0) ifs.push(n);
 		});
@@ -2349,12 +2368,16 @@ return view.extend({
 	},
 
 	/* the client lane's last rates in place of the poll's while it rates
-	   (ratesLive): the same counters over a shorter step. A port's only
-	   while no switch chip has counted on this page */
+	   (ratesLive): the same counters over a shorter step. A station's only
+	   where the poll lists it as the lane read it (counterId: the same
+	   interface, iwinfo's counters); a port's only while no switch chip
+	   has counted on this page */
 	overRates: function(m) {
-		var st = this.st, r = st.laneRates, chip = this.hwGot;
+		var st = this.st, r = st.laneRates, prev = st.ratesPrev, chip = this.hwGot;
 		if (!r || !m || !this.ratesLive()) return;
-		m.clients.forEach(function(c) { if (!c.ap && r[c.mac]) st.staRates[c.mac] = r[c.mac]; });
+		m.clients.forEach(function(c) {
+			if (!c.ap && r[c.mac] && prev && prev[c.mac] && prev[c.mac].src === counterId(c.bytesFrom, c.vlanIf || c.ifname)) st.staRates[c.mac] = r[c.mac];
+		});
 		if (!chip) Object.keys(r).forEach(function(k) { if (k.indexOf('dev ') === 0) st.devRates[k.slice(4)] = r[k]; });
 	},
 
@@ -4993,6 +5016,11 @@ return view.extend({
 	noteTraffic: function(reply) {
 		var st = this.st, now = Date.now(), slowMs = lowPower() ? LOW_SLOW_MS : POLL_S * 1000;
 		var t = reply === undefined ? null : model.trafficHosts(reply);
+		/* first by the times before this answer: one after a gap (a hidden
+		   tab, a poll that ran late) finds the last out of date and is a base,
+		   not a rate over the gap */
+		if (st.traffic && !(now - st.trafficSeen <= 2 * slowMs && now - st.trafficNew <= 2 * Math.max(st.traffic.every, slowMs)))
+			st.traffic = st.trafficRates = st.trafficPrev = null;
 		if (t) {
 			st.trafficSeen = now;
 			/* a read the plugin already gave: its rates stand, a while */
@@ -5005,8 +5033,6 @@ return view.extend({
 			}
 			st.traffic = t;
 		}
-		if (st.traffic && !(now - st.trafficSeen <= 2 * slowMs && now - st.trafficNew <= 2 * Math.max(st.traffic.every, slowMs)))
-			st.traffic = st.trafficRates = st.trafficPrev = null;
 	},
 
 	/* a wired host's rate as this router's connection tracking counts it:

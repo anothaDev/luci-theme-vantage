@@ -988,9 +988,18 @@ text around it so it looks the same size.
   the kernel counts, by that port's `network.device status` (netifd); 16
   calls a time at most, interfaces first. Each rate is of two of the
   lane's own readings by the browser's clock, as the 2 s lane's, never
-  one of the poll's and one of the lane's, and a lane back after a pause
-  or a wait starts over. While it answers (within three of its periods)
-  the Clients list, Top talkers and a client's details show its rates,
+  one of the poll's and one of the lane's, and of one interface and one
+  source of counters (iwinfo's): a station that went to another
+  interface of this router (a new association) starts over there, and a
+  lane back after a pause or a wait starts over. A station whose bytes
+  the driver gives the poll (Qualcomm's qcawificfg80211, whose stations
+  iwinfo gives 0 bytes: `luci.vantage stations`) is the poll's alone,
+  and so is every station of its interface for the rest of the page, so
+  that a poll whose call for them failed (iwinfo's 0 then) does not hand
+  them to the lane; the lane does not call that method. While it answers
+  (within three of its periods) the Clients list, Top talkers and a
+  client's details show its rates, each where the poll lists the
+  station as the lane read it (that interface, iwinfo's counters),
   painted at each of its answers; what the poll keeps takes the poll's
   own: each station's history, and a network's and a radio's traffic
   (their VLAN stations'). A host sharing a port, rated by the traffic
@@ -2047,7 +2056,10 @@ measured on few devices so far.
   failed call, or none made), then go, and so do they for a read given
   again for longer than twice its `every` (or twice the page's slow
   poll, where that is longer): the plugin reads no more; two new reads
-  give a rate again, not one over the gap. A call that says the plugin
+  give a rate again, not one over the gap. Both are judged by the times
+  before an answer is taken in, so that the first answer after a gap
+  (a hidden tab, where no poll runs) is a base, not a rate over the
+  gap. A call that says the plugin
   is not there (the package removed under the page, or rpcd reloading
   at a package install) is made again a minute later, whether the
   plugin had answered before or not; its empty answer (`{}`, no read

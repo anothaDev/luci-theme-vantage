@@ -272,6 +272,129 @@ test('client rates: no port where a switch chip counts, nor a line\'s or a share
 	assert.equal(w.on[A], 'wl0');
 }));
 
+/* Qualcomm's qcawificfg80211 (stationCounters): iwinfo gives its stations
+   0 bytes, and the poll takes the driver's from luci.vantage stations.
+   Such a station is the poll's: the lane reads iwinfo alone, so it asks
+   nothing of that interface and shows no 0 of iwinfo's for it, however
+   many steps it runs, nor after a poll whose call for the driver's failed */
+const Q = '00:00:5e:00:53:41';
+function qualcomm(c) {
+	const ifc = n => ({ ifname: n, section: n, config: { mode: 'ap', ssid: 'S-' + n } });
+	REPLIES['luci.vantage wireless'] = () => Promise.resolve({
+		wifi0: { up: false, pending: false, disabled: false, source: 'config', config: { band: '5g' }, interfaces: [ ifc('ath0') ] },
+		radio0: { up: true, config: { band: '5g' }, interfaces: [ ifc('wl0') ] } });
+	const iw = REPLIES['iwinfo assoclist'];
+	REPLIES['iwinfo assoclist'] = device => {
+		if (device !== 'ath0') return iw(device);
+		c.asked.push('assoc ath0');
+		return Promise.resolve([ { mac: Q.toUpperCase(), signal: -50, rx: { bytes: 0 }, tx: { bytes: 0 } } ]);
+	};
+	REPLIES['luci.vantage stations'] = () => c.fail.stations ? Promise.reject(new Error('RPCError')) : Promise.resolve({ [Q]: { rx_bytes: c.bytes[Q], tx_bytes: 2 * c.bytes[Q] } });
+	c.bytes[Q] = 1000;
+}
+const assocs = asked => asked.filter(a => /^assoc /.test(a));
+
+test('client rates: a station whose bytes the driver gives keeps the poll\'s rate; the lane leaves its interface alone, also after a poll whose call failed', () => router(async c => {
+	qualcomm(c);
+	const t0 = c.t;
+	await c.poll();
+	c.t = t0 + 5000; c.bytes[Q] = 11000; c.bytes[A] = 5000;
+	await c.poll();
+	assert.equal(c.client(Q).bytesFrom, 'driver');
+	assert.deepEqual(c.self.st.staRates[Q], { rx: 16000, tx: 32000 }, 'the poll: the driver\'s counters');
+	for (const ms of [ 6000, 8000 ]) {
+		c.t = t0 + ms; c.bytes[A] += 2000;
+		assert.deepEqual(assocs(await c.lane()), [ 'assoc wl0' ], 'its interface not asked');
+	}
+	c.t = t0 + 10000; c.bytes[Q] = 21000; c.bytes[A] += 2000;
+	await c.poll();
+	for (const ms of [ 12000, 14000 ]) {
+		c.t = t0 + ms; c.bytes[A] += 2000;
+		assert.deepEqual(assocs(await c.lane()), [ 'assoc wl0' ]);
+	}
+	assert.deepEqual([ c.self.st.staRates[Q], c.self.st.staRates[A] ], [ { rx: 16000, tx: 32000 }, { rx: 8000, tx: 16000 } ],
+		'four steps of the lane on: the driver\'s station the poll\'s, the other the lane\'s');
+	/* a poll whose call for the driver's counters failed: iwinfo's 0, from a source the station did not
+	   have, so no rate (the poll's rule); the lane still leaves it alone: never iwinfo's 0 shown */
+	c.fail.stations = true;
+	c.t = t0 + 15000;
+	await c.poll();
+	assert.equal(c.client(Q).bytesFrom, null);
+	for (const ms of [ 16000, 18000 ]) {
+		c.t = t0 + ms; c.bytes[A] += 2000;
+		assert.deepEqual(assocs(await c.lane()), [ 'assoc wl0' ], 'its interface the poll\'s for the page');
+		assert.equal(c.self.st.staRates[Q], undefined, 'no rate, not 0 and 0');
+	}
+	c.fail.stations = false;
+	c.t = t0 + 20000; c.bytes[Q] = 41000;
+	await c.poll();
+	c.t = t0 + 25000; c.bytes[Q] = 51000;
+	await c.poll();
+	assert.deepEqual(c.self.st.staRates[Q], { rx: 16000, tx: 32000 }, 'the driver\'s again, from its second poll');
+}));
+
+/* The other way round: the poll's first call for the driver's counters
+   failed, so the station read iwinfo's (0) and the lane took it; the next
+   poll has the driver's. The lane's rate of iwinfo's counters is not shown
+   for it, and its interface is the poll's from then on */
+test('client rates: a station whose counters change source between polls: the lane\'s rate of the old source is not shown, and the lane leaves it', () => router(async c => {
+	qualcomm(c);
+	const t0 = c.t;
+	c.fail.stations = true;
+	await c.poll();
+	assert.equal(c.client(Q).bytesFrom, null);
+	for (const ms of [ 2000, 4000 ]) {
+		c.t = t0 + ms;
+		assert.deepEqual(assocs(await c.lane()).sort(), [ 'assoc ath0', 'assoc wl0' ], 'iwinfo\'s, as the poll had them');
+	}
+	assert.deepEqual(c.self.st.laneRates[Q], { rx: 0, tx: 0 });
+	c.fail.stations = false;
+	c.t = t0 + 5000; c.bytes[Q] = 11000;
+	await c.poll();
+	assert.equal(c.client(Q).bytesFrom, 'driver');
+	assert.equal(c.self.st.staRates[Q], undefined, 'the driver\'s from this poll: started over, and not the lane\'s 0 of iwinfo\'s');
+	c.t = t0 + 6000;
+	assert.deepEqual(assocs(await c.lane()), [ 'assoc wl0' ], 'its interface the poll\'s from now on');
+	c.t = t0 + 10000; c.bytes[Q] = 21000;
+	await c.poll();
+	assert.deepEqual(c.self.st.staRates[Q], { rx: 16000, tx: 32000 });
+}));
+
+/* A station that goes to another interface of this router between two
+   lane steps: a new association, whose counters are no continuation of
+   the old one's. A lane sample is of one interface (counterId): the first
+   on the new one starts over, the next gives a rate; and the lane's rate
+   from the old one is not shown once the poll lists it on the new one */
+test('client rates: a station that roams between wl0 and wl1 between two lane steps: no rate from two associations, then one from the new interface', () => router(async c => {
+	const on = { [A]: 'wl0', [B]: 'wl1' };
+	const sta = mac => ({ mac: mac.toUpperCase(), signal: -50, rx: { bytes: c.bytes[mac] }, tx: { bytes: 2 * c.bytes[mac] } });
+	REPLIES['iwinfo assoclist'] = device => { c.asked.push('assoc ' + device); return Promise.resolve([ A, B ].filter(mac => on[mac] === device).map(sta)); };
+	const t0 = c.t;
+	await c.poll();
+	c.t = t0 + 2000; c.bytes[A] = 2000; await c.lane();
+	c.t = t0 + 4000; c.bytes[A] = 4000; await c.lane();
+	assert.deepEqual(c.self.st.staRates[A], { rx: 8000, tx: 16000 }, 'on wl0');
+	/* to wl1, where this association's counters happen to be larger than the old one's */
+	on[A] = 'wl1'; c.bytes[A] = 50000;
+	c.t = t0 + 5000;
+	await c.poll();
+	assert.equal(c.client(A).ifname, 'wl1');
+	c.t = t0 + 6000; c.bytes[A] = 52000;
+	await c.lane();
+	assert.equal(c.self.st.laneRates[A], undefined, 'no rate of wl1\'s counters against wl0\'s (192 kbit/s)');
+	c.t = t0 + 8000; c.bytes[A] = 54000;
+	await c.lane();
+	assert.deepEqual(c.self.st.staRates[A], { rx: 8000, tx: 16000 }, 'then one of two readings on wl1');
+	/* back to wl0, a new association again, smaller: the poll has no rate for it, and the lane's of wl1 is not shown */
+	for (const ms of [ 10000, 12000 ]) { c.t = t0 + ms; c.bytes[A] += 2000; await c.lane(); }
+	assert.deepEqual(c.self.st.laneRates[A], { rx: 8000, tx: 16000 });
+	on[A] = 'wl0'; c.bytes[A] = 300;
+	c.t = t0 + 13000;
+	await c.poll();
+	assert.deepEqual([ c.client(A).ifname, c.self.ratesLive() ], [ 'wl0', true ]);
+	assert.equal(c.self.st.staRates[A], undefined, 'not wl1\'s rate for a station now on wl0');
+}));
+
 /* Per-device traffic (luci-app-vantage-traffic) follows the pick saved for
    every browser: its plugin reads every 2 s where a read is quick enough.
    The lane asks it then, never waiting for it, and its answer is taken in
