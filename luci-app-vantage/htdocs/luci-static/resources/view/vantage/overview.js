@@ -5088,11 +5088,12 @@ return view.extend({
 	/* the network a client is on, for the list's groups (#178), as the
 	   model gives it: a wired host's (else its bridge's) with its VLAN, as
 	   its row shows them; a station's SSID's; for a paired access point's
-	   clients and a station on a VLAN's interface (#164), the network
-	   their address is in. Without any, not known. key orders the
-	   groups: the networks, then the rest */
+	   clients and a station on a VLAN's interface (#164), the model's
+	   guess from their address (groupNet), which only the groups use:
+	   their rows show no network, as before. Without any, not known. key
+	   orders the groups: the networks, then the rest */
 	groupOf: function(c) {
-		var wired = typeof c.port === 'string', net = wired ? c.network || c.bridge : c.network, vlan = wired && c.vlan != null ? c.vlan : null;
+		var wired = typeof c.port === 'string', net = (wired ? c.network || c.bridge : c.network) || c.groupNet, vlan = wired && c.vlan != null ? c.vlan : null;
 		if (!net) return { key: '1', label: _('Network not known'), net: null, vlan: null };
 		return { key: '0' + String(net).toLowerCase() + '\u0000' + (vlan == null ? '' : ('000' + vlan).slice(-4)), label: net, net: net, vlan: vlan };
 	},

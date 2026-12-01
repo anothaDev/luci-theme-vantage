@@ -1486,18 +1486,30 @@ return baseclass.extend({
 			if (n !== 'loopback' && n !== routed) netSubnets[n].forEach(function(s) { if (anySubnets.indexOf(s) < 0) anySubnets.push(s); });
 		});
 		function staSubnets(ss, via) { return via && anySubnets.length ? anySubnets : ssidSubnets(ss); }
-		/* the network whose subnet holds one of these addresses (the
-		   first in the dump), for a client whose own entry names none
-		   (#178): a paired access point's, a station on a VLAN's
-		   interface. No IPv4 address in one: null */
+		/* the network a client's address is in (#178), for one whose own
+		   entry names none (a paired access point's, a station on a
+		   VLAN's interface): of the networks that are up, the one with
+		   the longest prefix that holds its first IPv4 address in any,
+		   whatever the dump's order; where two hold it as closely, not
+		   known (null). A guess for the list's groups only (groupNet):
+		   no row, detail or count shows it */
+		var upNets = [];
+		upIfaces(raw.ifaces).forEach(function(i) {
+			arr(i['ipv4-address']).forEach(function(a) {
+				if (a && self.parseIPv4(a.address) && finite(a.mask)) upNets.push({ name: fmt.safeText(i.interface, 32), addr: a.address, mask: a.mask });
+			});
+		});
 		function netOf(ips) {
 			var hit = null;
 			arr(ips).some(function(ip) {
-				return !!self.parseIPv4(ip) && Object.keys(netSubnets).some(function(n) {
-					var on = n !== 'loopback' && netSubnets[n].some(function(s) { var p = s.split('/'); return self.ipv4InSubnet(ip, p[0], p[1]); });
-					if (on) hit = fmt.safeText(n, 32);
-					return on;
+				var best = -1, on = [];
+				if (self.parseIPv4(ip)) upNets.forEach(function(n) {
+					if (!self.ipv4InSubnet(ip, n.addr, n.mask) || n.mask < best) return;
+					if (n.mask > best) { best = n.mask; on = []; }
+					if (on.indexOf(n.name) < 0) on.push(n.name);
 				});
+				hit = on.length === 1 ? on[0] : null;
+				return on.length > 0;
 			});
 			return hit;
 		}
@@ -1778,6 +1790,7 @@ return baseclass.extend({
 					vendor: typeof raw.vendor === 'function' ? raw.vendor(names.ouiKey(mac)) : null
 				});
 				var radio = radios.filter(function(r) { return r.id === ss.radio; })[0];
+				var ssNet = !e.via && typeof ss.networks[0] === 'string' && ss.networks[0] ? fmt.safeText(ss.networks[0], 32) : null;
 				var c = {
 					mac: mac,
 					macLabel: fmt.mac(mac),
@@ -1797,9 +1810,11 @@ return baseclass.extend({
 					/* the interface of a VLAN it is on, or null (#164) */
 					vlanIf: e.via,
 					/* its SSID's network, as a wired host has one (#178);
-					   on a VLAN's interface, whose network luci.vantage
-					   wireless does not name, the one its address is in */
-					network: (!e.via && typeof ss.networks[0] === 'string' && ss.networks[0] ? fmt.safeText(ss.networks[0], 32) : null) || netOf(ips),
+					   none on a VLAN's interface, whose network
+					   luci.vantage wireless does not name: there only the
+					   list's groups guess it from its address (groupNet) */
+					network: ssNet,
+					groupNet: ssNet ? null : netOf(ips),
 					/* the far end of a mesh interface: another node of the
 					   mesh, listed with the stations and no client (#167) */
 					peer: ss.mode === 'mesh',
@@ -2033,9 +2048,10 @@ return baseclass.extend({
 			if (rivals[mac]) c.ap.also = rivals[mac];
 			remote[mac].c = c;
 			c.ifname = null; c.ssid = n.ssid; c.ssidId = null; c.radio = null;
-			/* the network this device heard it on, else its address's
-			   (#178): what network it is on there, the report does not say */
-			c.network = (localHost[mac] && localHost[mac].network) || netOf(c.ips);
+			/* for the list's groups only (#178): the network this device
+			   heard it on, else its address's; what network it is on
+			   there, the report does not say */
+			c.groupNet = (localHost[mac] && localHost[mac].network) || netOf(c.ips);
 			c.band = n.band; c.bandLabel = wifi.bandLabel(n.band);
 			c.signal = s.signal; c.signalAvg = null; c.noise = null; c.std = null; c.gen = null;
 			c.rx = link(s.rxRate); c.tx = link(s.txRate);
@@ -2063,8 +2079,9 @@ return baseclass.extend({
 				if (won) { if (won.ap.id !== a.id && (!listed[w.mac] || behind(a, w.mac))) won.ap.also = rival(w.mac, a); return; }
 				if (listed[w.mac]) return;
 				var h = who(w.mac), speed = w.speed ? { mbps: w.speed, duplex: null } : null;
-				/* on no port of this device; on the network its address is in (#178) */
-				h.port = ''; h.bridge = null; h.network = netOf(h.ips); h.vlan = null; h.seen = null; h.peers = 1; h.shared = false;
+				/* on no port of this device, on no network of its own; the
+				   list's groups put it under its address's (#178) */
+				h.port = ''; h.bridge = null; h.network = null; h.groupNet = netOf(h.ips); h.vlan = null; h.seen = null; h.peers = 1; h.shared = false;
 				h.speed = speed; h.carrier = null; h.switch = null; h.switchPort = null; h.gateway = false;
 				h.ap = { id: a.id, name: a.name, addr: a.addr, port: w.port, speed: speed, rate: traffic(w) };
 				taken[w.mac] = h;

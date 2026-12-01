@@ -390,11 +390,16 @@ text around it so it looks the same size.
   (or bridge VLAN) or its adapter carries, else the bridge's name with
   the VLAN; a station's is its SSID's. A paired access point's clients
   and a station on a VLAN's interface (#164), whose network neither the
-  report nor `luci.vantage wireless` names, are on the network whose
-  subnet holds their IPv4 address from the host hints (a wired host the
-  access point reports shows that network in its row and details too);
-  without one, under "Network not known". Nothing is asked of the
-  device for it. One more quick
+  report nor `luci.vantage wireless` names, go under a network by the
+  first of their IPv4 addresses (host hints) that a network that is up
+  holds: the one with the longest prefix that holds it, whatever the
+  order of the interface dump; where two hold it as closely, not known
+  (an access point's station this device hears on its own bridge goes
+  under that bridge's network). That guess places the row under a
+  heading and does nothing else: the row, its details, the path and
+  every count outside the grouped list show no network for it, as
+  before. Without one, under "Network not known". Nothing is asked of
+  the device for it. One more quick
   filter, Offline, lists the devices the administrator has named (the
   aliases) that are in neither list now, and shows only while there is
   one: by name, at most as many as there may be names (512), each with

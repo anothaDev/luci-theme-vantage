@@ -5252,7 +5252,7 @@ test('clients: the groups of VLANs on a bridge, of a station\'s SSID, of a paire
 	});
 	m.wired = false;
 	m.clients.forEach(c => { c.exp = { score: 90, level: 'ok', grade: 'Excellent', reason: '', short: '' }; });
-	assert.deepEqual(m.clients.map(c => [ c.mac.slice(-2), c.network, !!c.ap ]), [ [ '01', 'lan', false ], [ '02', 'guest', false ], [ '21', 'guest', true ] ]);
+	assert.deepEqual(m.clients.map(c => [ c.mac.slice(-2), c.network || c.groupNet, !!c.ap ]), [ [ '01', 'lan', false ], [ '02', 'guest', false ], [ '21', 'guest', true ] ]);
 	const self = clientsPage(m, { sorts: { wifi: { key: 'ssid', dir: 1 }, wired: { key: 'name', dir: 1 } } });
 	/* a station that left the lan, whose name comes first: after the lan's connected ones */
 	self.st.gone = [ { client: Object.assign({}, m.clients[0], { mac: '00:00:5e:00:53:09', name: 'aaa' }), at: Date.now() - 60000 } ];
@@ -5268,7 +5268,43 @@ test('clients: the groups of VLANs on a bridge, of a station\'s SSID, of a paire
 	/* all on one network (an address in the lan, as apModel's): no heading */
 	const one = clientsPage(apModel({ aps: [ hall() ] }), { sorts: { wifi: { key: 'ssid', dir: 1 }, wired: { key: 'name', dir: 1 } } });
 	one.m.clients.forEach(c => { c.exp = { score: 90, level: 'ok', grade: 'Excellent', reason: '', short: '' }; });
-	assert.deepEqual([ one.m.clients.map(c => c.network), outline(one.paint1()).filter(x => x[0] === '#') ], [ [ 'lan', 'lan', 'lan' ], [] ]);
+	assert.deepEqual([ one.m.clients.map(c => c.network || c.groupNet), outline(one.paint1()).filter(x => x[0] === '#') ], [ [ 'lan', 'lan', 'lan' ], [] ]);
 	/* nothing tells the network: not known, apart */
 	assert.deepEqual(self.groupOf({ ssid: 'Home', network: null, vlanIf: 'wlan0.1' }), { key: '1', label: 'Network not known', net: null, vlan: null });
+}));
+
+/* a router whose LAN is called home, an IoT network beside it with more hosts of this device's own, and an access point
+   reporting three wired hosts at addresses in home's subnet */
+function homeModel() {
+	const net = (name, address) => ({ interface: name, up: true, proto: 'static', l3_device: 'br-' + name, device: 'br-' + name, 'ipv4-address': [ { address, mask: 24 } ], route: [] });
+	const m = load('vantage.model').build({
+		ifaces: [ net('home', '192.0.2.1'), net('iot', '198.51.100.1'),
+			{ interface: 'wan', up: true, proto: 'dhcp', l3_device: 'eth1', device: 'eth1', 'ipv4-address': [ { address: '203.0.113.2', mask: 24 } ], route: [ { target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1' } ] } ],
+		devs: { 'br-home': { devtype: 'bridge', 'bridge-members': [ 'lan1' ] }, 'br-iot': { devtype: 'bridge', 'bridge-members': [ 'lan2' ] },
+			lan1: { devtype: 'ethernet', carrier: true }, lan2: { devtype: 'ethernet', carrier: true }, eth1: { devtype: 'ethernet', carrier: true } },
+		fdb: [ { mac: '00:00:5e:00:53:01', port: 'lan1', bridge: 'br-home', seen: 1 },
+			{ mac: '00:00:5e:00:53:02', port: 'lan2', bridge: 'br-iot', seen: 1 }, { mac: '00:00:5e:00:53:03', port: 'lan2', bridge: 'br-iot', seen: 1 } ],
+		hints: { '00:00:5E:00:53:01': { name: 'pc', ipaddrs: [ '192.0.2.11' ] }, '00:00:5E:00:53:02': { name: 'plug-a', ipaddrs: [ '198.51.100.12' ] },
+			'00:00:5E:00:53:03': { name: 'plug-b', ipaddrs: [ '198.51.100.13' ] }, '00:00:5E:00:53:41': { name: 'cam-a', ipaddrs: [ '192.0.2.41' ] },
+			'00:00:5E:00:53:42': { name: 'cam-b', ipaddrs: [ '192.0.2.42' ] }, '00:00:5E:00:53:43': { name: 'cam-c', ipaddrs: [ '192.0.2.43' ] } },
+		collector: { aps: [ hall({}, { stations: [], wired: [ { mac: '00:00:5e:00:53:41', port: 'lan3' }, { mac: '00:00:5e:00:53:42', port: 'lan3' }, { mac: '00:00:5e:00:53:43', port: 'lan3' } ] }) ] }
+	});
+	m.wired = true;
+	return m;
+}
+
+test('clients: the network an access point\'s host is guessed to be on only places it under that heading; its row, its details and the path are as in 1.2.3 (#178)', () => withClientsDom(() => {
+	const m = homeModel(), cams = m.wiredHosts.filter(h => h.ap);
+	assert.deepEqual(cams.map(h => [ h.name, h.network, h.groupNet ]), [ [ 'cam-a', null, 'home' ], [ 'cam-b', null, 'home' ], [ 'cam-c', null, 'home' ] ]);
+	/* by name (the default): every row as before, an access point's host without a network */
+	const self = clientsPage(m, { kind: 'wired' });
+	const net = self => self.el.tbody.children.filter(tr => !tr.classList.contains('vt-group')).map(tr => tr.find('vt-who-label')[0].textContent + ' ' + tr.find('vt-net-ssid')[0].textContent);
+	assert.deepEqual(net(self.paint1()), [ 'cam-a —', 'cam-b —', 'cam-c —', 'pc home', 'plug-a iot', 'plug-b iot' ]);
+	/* grouped: under home, its own cell still a dash */
+	self.ui.sorts.wired = { key: 'net', dir: 1 };
+	assert.deepEqual(outline(self.paint1()), [ '# home | 192.0.2.1/24 | 4 devices', 'cam-a', 'cam-b', 'cam-c', 'pc', '# iot | 198.51.100.1/24 | 2 devices', 'plug-a', 'plug-b' ]);
+	assert.deepEqual(net(self).slice(0, 3), [ 'cam-a —', 'cam-b —', 'cam-c —' ]);
+	/* the address this device shows on the path counts the hosts of its own networks only: iot has more of them, as in 1.2.3 */
+	const h = hero(m);
+	assert.equal(h.hero.apAddr.textContent, '198.51.100.1');
 }));
