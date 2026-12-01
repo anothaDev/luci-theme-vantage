@@ -76,6 +76,9 @@ var UPNP_PROTO = /^[A-Z]{2,8}$/;
    dashboard (model.tile), version 1 of the contract. Caps and forms the
    page holds every answer to, whatever the provider did */
 var TILE_V = 1, MAX_TILE_ITEMS = 8;
+/* a list item (#188): one a tile, its rows of 1-3 texts, 8 shown; a
+   total it claims is believed up to TILE_TOTAL_MAX */
+var MAX_TILE_ROWS = 8, TILE_ROW_TEXTS = 3, TILE_TOTAL_MAX = 1e6;
 var TILE_LEVELS = [ 'ok', 'warn', 'err', 'off' ];
 var TILE_UNITS = [ '', '%', 'ms', 's', 'dBm', 'dB', 'MHz', 'B', 'bit/s' ];
 /* the dashboard's own icons a provider may name; any other is the first */
@@ -1134,7 +1137,7 @@ return baseclass.extend({
 	     page   a LuCI page by its menu path ('admin/network/dhcp'),
 	            linked where this login's menu has it
 	     items  at most 8 (more are left out), each
-	            { label, value | text, unit?, rate?, max?, level?, trend? }:
+	            { label, value | text | rows, unit?, rate?, max?, level?, trend?, total? }:
 	            label  1-32 characters, looked up as the title is; one
 	                   item a label (a second one is left out)
 	            value  a number the dashboard writes out by its unit:
@@ -1145,6 +1148,15 @@ return baseclass.extend({
 	                   speed unit picked)
 	            max    above 0: a meter, value of max (not with rate)
 	            text   instead of a value: up to 48 characters, as it is
+	            rows   instead of either (#188): a list, one a tile (a
+	                   second is left out), of rows of 1-3 texts of up
+	                   to 48 characters, as they are: the first 8 rows
+	                   with a first text, of the first 32 looked at. A
+	                   list without one is left out
+	            total  with rows: how many rows there are in all when it
+	                   sends fewer, a whole number from those it sent up
+	                   to 10^6; else the rows sent count, those past the
+	                   32nd unread
 	            level  'ok', 'warn', 'err' or 'off': the value's colour
 	            trend  true: the page keeps its values and draws them
 	   A key it does not know is left out, so a later version can add
@@ -1153,7 +1165,9 @@ return baseclass.extend({
 	   (fmt.safeText), and one with nothing to see is none (TILE_VISIBLE).
 	   -> { title, icon, state, note, every, page: [ step ] | null, items:
 	   [ { label, value, text, unit, rate, max, level, trend } ] }; value
-	   is null for a text, text null for a value */
+	   is null for a text, text null for a value. A list's item has
+	   value and text null, unit '', no rate, max, level or trend, and
+	   rows: [ [ text ] ] and more: the rows not shown */
 	TILE_ICONS: TILE_ICONS,
 	tile: function(reply) {
 		function str(v, max) {
@@ -1163,17 +1177,39 @@ return baseclass.extend({
 		}
 		function level(v) { return TILE_LEVELS.indexOf(v) >= 0 ? v : null; }
 		function value(v) { return finite(v) && Math.abs(v) < TILE_NUM_MAX ? v : null; }
+		/* a list's rows, each a first text to see and up to two more (one
+		   with nothing to see dropped), and how many it does not show */
+		function list(l, total) {
+			var rows = [], found = 0;
+			l.slice(0, MAX_TILE_ROWS * 4).forEach(function(r) {
+				var first = Array.isArray(r) ? str(r[0], 48) : null;
+				if (!first || ++found > MAX_TILE_ROWS) return;
+				rows.push([ first ].concat(r.slice(1, TILE_ROW_TEXTS).map(function(s) { return str(s, 48); }).filter(Boolean)));
+			});
+			var sent = found + Math.max(0, l.length - MAX_TILE_ROWS * 4);
+			var all = finite(total) && total % 1 === 0 && total >= sent && total <= TILE_TOTAL_MAX ? total : sent;
+			return { rows: rows, more: all - rows.length };
+		}
 		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || reply.v !== TILE_V) return null;
 		var title = str(reply.title, 32);
 		if (!title) return null;
 		var every = finite(reply.every) && reply.every % 1 === 0 && reply.every >= TILE_EVERY_MIN && reply.every <= TILE_EVERY_MAX ? reply.every : null;
 		var page = typeof reply.page === 'string' && TILE_PAGE.test(reply.page) ? reply.page.split('/') : null;
-		var seen = Object.create(null), items = [];
+		var seen = Object.create(null), items = [], listed = false;
 		arr(reply.items).slice(0, MAX_TILE_ITEMS * 4).forEach(function(x) {
 			if (items.length >= MAX_TILE_ITEMS || !x || typeof x !== 'object' || Array.isArray(x)) return;
-			var label = str(x.label, 32), v = value(x.value), t = v == null ? str(x.text, 48) : null;
-			var unit = x.unit == null ? '' : x.unit, rate = x.rate === true;
-			if (!label || seen[label.toLowerCase()] || (v == null && t == null) || TILE_UNITS.indexOf(unit) < 0) return;
+			var label = str(x.label, 32), unit = x.unit == null ? '' : x.unit, rate = x.rate === true;
+			if (!label || seen[label.toLowerCase()] || TILE_UNITS.indexOf(unit) < 0) return;
+			/* a list instead of a value: one a tile, with a row to show, no rate */
+			if (x.rows != null) {
+				var l = listed || rate || !Array.isArray(x.rows) ? null : list(x.rows, x.total);
+				if (!l || !l.rows.length) return;
+				listed = seen[label.toLowerCase()] = true;
+				items.push({ label: label, value: null, text: null, unit: '', rate: false, max: null, level: null, trend: false, rows: l.rows, more: l.more });
+				return;
+			}
+			var v = value(x.value), t = v == null ? str(x.text, 48) : null;
+			if (v == null && t == null) return;
 			/* a counter's rate is of a count or of bytes, and never below zero */
 			if (rate && (v == null || v < 0 || (unit !== '' && unit !== 'B'))) return;
 			seen[label.toLowerCase()] = true;

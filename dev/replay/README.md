@@ -386,8 +386,8 @@ Answers two providers of dashboard tiles another package would install
 plugin that reads dnsmasq's ubus metrics, and its own ACL group), over
 synthetic dnsmasq counters, and `vantage.tile.modem`, a stand-in for a
 mobile backup line (signal with levels, band and operator as text, its
-traffic). The session holds a group for each, so the dashboard finds them
-in its ACL. Without `--tiles` no group grants them and the objects are
+traffic, and the cells it hears as a list, #188). The session holds a
+group for each, so the dashboard finds them in its ACL. Without `--tiles` no group grants them and the objects are
 absent, as on a router without a provider package; a `--fixtures` plugin
 that answers a `vantage.tile.*` object answers it in either case (its
 grant comes from an `--app-dir`'s ACL file). Numbers and names are

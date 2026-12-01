@@ -1290,8 +1290,9 @@ the contract. For provider authors: [`docs/TILES.md`](TILES.md).
 - **Contract.** A provider is a ubus object `vantage.tile.<id>` (`<id>`
   1 to 7 letters a-z) with one method, `status`, which takes no
   arguments, changes nothing and answers `{ v: 1, title, icon?, state?,
-  note?, every?, page?, items: [ { label, value | text, unit?, rate?,
-  max?, level?, trend? } ] }`; its package ships an rpcd ACL group,
+  note?, every?, page?, items: [ { label, value | text | rows, unit?,
+  rate?, max?, level?, trend?, total? } ] }`; its package ships an rpcd
+  ACL group,
   `vantage-tile-<id>`, granting that call to read and nothing else. The
   view's `model.tile` reads an answer field by field and keeps nothing
   else: `v` must be 1 and `title` 1-32 characters, else the answer is
@@ -1304,9 +1305,17 @@ the contract. For provider authors: [`docs/TILES.md`](TILES.md).
   written out by `unit` (`''`, `%`, `ms`, `s`, `dBm`, `dB`, `MHz`, `B`,
   `bit/s`, else the item is left out) in the dashboard's own formats;
   `rate` only on a counter of `''` or `B` that is not negative; `max`
-  above 0 and not with `rate`; `trend` values only. At most 8 items of
-  the first 32; unknown keys are ignored, an item not of the form is
-  left out alone. Text goes through `fmt.safeText` (control and
+  above 0 and not with `rate`; `trend` values only. `rows` (#188),
+  instead of a value or a text: a list, one a tile (a second is left
+  out), of rows of 1-3 texts of up to 48 characters, the first 8 rows
+  whose first text shows of the first 32 looked at (texts with nothing
+  to see dropped; a list without a row left out, as is one with `rate`
+  or rows that are not a list); `total`, a whole number from the rows
+  sent up to 10^6, how many there are where it sends fewer, else the
+  rows of the form and every entry past the 32nd: "+n more" is that
+  less the rows shown. At most 8 items of the first 32, a list among
+  them; unknown keys are ignored, an item not of the form is left out
+  alone. Text goes through `fmt.safeText` (control and
   bidirectional characters and a list of zero-width ones replaced, not
   every character that shows nothing: U+200C, U+200D, U+FE0E, U+FE0F and
   U+E0100-E01EF stay; cut with an ellipsis), and a text with nothing to
@@ -1361,11 +1370,14 @@ the contract. For provider authors: [`docs/TILES.md`](TILES.md).
   the checked steps), the note, and the items in a grid: a label over
   its value, a counter as its rate between two answers, a meter for
   `max`, the page's own five minutes of a `trend` value as a bare line
-  from its lowest to its highest value (90 points at most an item). Title, note and labels are looked up in
+  from its lowest to its highest value (90 points at most an item); a
+  list across the grid's width, as a `ul` of rows, each row's first
+  text over the others, side by side where the tile is wide, its texts
+  wrapping anywhere rather than cut, and "+n more". Title, note and labels are looked up in
   LuCI's catalogues (`_()`), so a provider's own catalogue translates
   them (fixed words: LuCI matches a text by a 32-bit hash of it, and a
   label keys its item's rate and line); a `text` value is shown as it
-  came. An answer that cannot be
+  came, as are a list's rows. An answer that cannot be
   read keeps the tile's last title, icon and link. The page keeps
   `model.tile`'s reading of the last answer, never the answer itself.
 - **Layouts.** A provider tile is `x<id>` in a layout (`xdns`), which

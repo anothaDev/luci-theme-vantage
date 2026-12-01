@@ -154,6 +154,11 @@ test('a provider tile: a note without a break wraps, and nothing of its body rea
 	assert.match(rule('.vt-app .vt-ext'), /overflow-x:\s*clip/);
 	/* never downwards: a trend line's stroke at the bottom stays whole */
 	assert.doesNotMatch(rule('.vt-app .vt-ext'), /(?:^|[;\s])overflow(?:-y)?:/);
+	/* a list (#188): across the tile, no bullets or indent of a theme's, a row's texts wrap whole (an IPv6 address) */
+	assert.match(rule('.vt-app .vt-ext-list'), /grid-column:\s*1 \/ -1/);
+	assert.match(rule('.vt-app .vt-ext-rows'), /list-style:\s*none;\s*margin:\s*0;\s*padding:\s*0/);
+	assert.match(rule('.vt-app .vt-ext-row'), /min-width:\s*0/);
+	assert.match(rule('.vt-app .vt-ext-row'), /overflow-wrap:\s*anywhere/);
 });
 
 /* #168: a port's note is its label and its counts; a narrow cell breaks between the two */

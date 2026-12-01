@@ -798,6 +798,18 @@ function tileMeter(x) {
 	setW(f, x.value / x.max * 100);
 	return E('span', { 'class': 'vt-bar vt-ext-bar' }, [ f ]);
 }
+/* a list item (model.tile's rows, #188): its label over its rows, each
+   row's first text over the others, all as they came; "+n more" for the
+   rows it does not show */
+function tileList(x) {
+	return E('div', { 'class': 'vt-ext-item vt-ext-list' }, [
+		E('span', { 'class': 'vt-label' }, [ _(x.label) ]),
+		E('ul', { 'class': 'vt-ext-rows' }, x.rows.map(function(r) {
+			return E('li', { 'class': 'vt-ext-row' }, r.map(function(s, i) { return E('span', { 'class': i ? 'vt-ext-row-sub' : 'vt-ext-row-main' }, [ s ]); }));
+		})),
+		x.more ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(x.more) ]) : ''
+	]);
+}
 
 /* LuCI's own landing pages: luci-mod-dashboard's, where the app's menu.d
    file moves it, and Status -> Overview */
@@ -5743,7 +5755,8 @@ return view.extend({
 	   this login's menu has it, under LuCI's name for that page, a note
 	   and its items. Its words (name, note, labels) are looked up in
 	   LuCI's catalogues, as the dashboard's own are; a text value is a
-	   value (an operator's name) and is shown as it came. A value is
+	   value (an operator's name) and is shown as it came, as are a list's
+	   rows (tileList), across the tile. A value is
 	   written out by its unit, a counter as its rate between two
 	   answers, with a meter or the page's values of it where it asks
 	   for one. Before an answer, after one that cannot be read and when
@@ -5765,6 +5778,7 @@ return view.extend({
 		patch(e.body, [
 			d.note ? E('p', { 'class': 'vt-hint vt-ext-note' }, [ _(d.note) ]) : '',
 			d.items.length ? E('div', { 'class': 'vt-ext-items' }, d.items.map(function(x) {
+				if (x.rows) return tileList(x);
 				var r = x.rate ? t.rates[x.label] : null, level = x.level === 'err' ? ' vt-t-err' : x.level === 'warn' ? ' vt-t-warn' : x.level === 'off' ? ' vt-muted' : '';
 				return E('div', { 'class': 'vt-ext-item' }, [
 					E('span', { 'class': 'vt-label' }, [ _(x.label) ]),
