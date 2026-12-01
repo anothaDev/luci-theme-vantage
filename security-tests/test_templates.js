@@ -402,6 +402,13 @@ test('Appearance saved for every browser: only values the theme knows reach the 
 	assert.equal(units(renderLogin({ path: ADMIN, look: { units: 'bytes' } }).html), undefined, 'the login page does not carry it');
 	for (const odd of [ HOSTILE, 'Bytes', ' bytes', 'octets', '' ])
 		assert.equal(units(renderPage({ path: ADMIN, authed: true, look: { units: odd } }).html), '', `header units ${JSON.stringify(odd)}`);
+	/* Client rates (#178): how often the dashboard rates its clients; the login page has no use for it */
+	const rates = html => attrOf(html, 'html', 'data-vt-look-rates');
+	assert.equal(rates(renderPage({ path: ADMIN, authed: true, look: { rates: '2' } }).html), '2');
+	assert.equal(rates(renderPage({ path: ADMIN, look: { rates: '2' } }).html), '', 'not on a page without a login');
+	assert.equal(rates(renderLogin({ path: ADMIN, look: { rates: '2' } }).html), undefined, 'the login page does not carry it');
+	for (const odd of [ HOSTILE, '1', ' 2', '2s', '0.5', '' ])
+		assert.equal(rates(renderPage({ path: ADMIN, authed: true, look: { rates: odd } }).html), '', `header rates ${JSON.stringify(odd)}`);
 	assert.deepEqual(looks(renderPage({ path: ADMIN, authed: true, look }).html),
 		{ 'data-vt-look-theme': 'dark', 'data-vt-look-login': 'stars', 'data-vt-look-backdrop': 'none', 'data-vt-look-brand': 'hostname' });
 	for (const odd of [ HOSTILE, 'Dark', ' dark', 'stars ', [ 'dark' ], {}, 1, '' ]) {

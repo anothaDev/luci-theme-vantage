@@ -708,7 +708,9 @@ function ubusReply(msg) {
 		return Object.assign(reply, { result: [ 0, { access: !!opts.traffic } ] });
 	if (object === 'luci.vantage.traffic')
 		return Object.assign(reply, opts.traffic ? traffic.transform(object, method, args,
-			ubusReply({ jsonrpc: '2.0', id: reply.id, method: 'call', params: [ sid, 'luci.vantage', 'wired', {} ] })) : { error: { code: -32000, message: 'Object not found' } });
+			ubusReply({ jsonrpc: '2.0', id: reply.id, method: 'call', params: [ sid, 'luci.vantage', 'wired', {} ] }),
+			/* the window, as the plugin learns it: the theme's Appearance for every browser */
+			store.uciGet('vantage_theme', 'appearance', 'power') === 'low' ? 30000 : store.uciGet('vantage_theme', 'appearance', 'rates') === '2' ? 2000 : traffic.EVERY) : { error: { code: -32000, message: 'Object not found' } });
 	/* luci-proto-wireguard, its rpcd object and its ACL group: there with
 	   --wg (wg.js answers the status call), or where the recording or a
 	   fixture's plugin has the object; else the group is not held and the

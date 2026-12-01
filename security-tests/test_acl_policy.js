@@ -204,8 +204,9 @@
  *   cursor and fs's chmod, lstat, mkdir, open, readfile, rename and
  *   writefile only; it opens /proc/net/nf_conntrack to read it line by
  *   line, reads the accounting switch (bounded), makes one read-only
- *   neighbour dump each for IPv4 and IPv6 and reads one uci option, the
- *   theme's vantage_theme.appearance.power; it writes only its state in
+ *   neighbour dump each for IPv4 and IPv6 and reads two uci options, the
+ *   theme's vantage_theme.appearance.power and .rates (Low-power router
+ *   and Client rates, #178: the window a read serves); it writes only its state in
  *   /var/run/vantage-traffic, a directory it makes 0700 and refuses when
  *   others may enter it, through files written 0600 beside the ones they
  *   replace (state.json, answer.json; a lock file), reads back only those
@@ -299,7 +300,7 @@ const TRAFFIC_PROBE = "\t\t\t\tL.resolveDefault(ui.menu.load(), null),\n" +
 	"\t\t\t\t/* per-device traffic is a package and a group of its own: without either, no call (takeTraffic) */\n" +
 	"\t\t\t\tL.resolveDefault(callAccess('access-group', 'luci-app-vantage-traffic', 'read'), false)\n\t\t\t]);\n\t\t}).then(function(r) {\n";
 const TRAFFIC_ASK = "\t\tif (slow && this.canTraffic && !this.trafficCall && !(now < this.trafficNext))\n" +
-	"\t\t\tthis.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; });\n";
+	"\t\t\tthis.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; self.trafficCame(); });\n";
 /* And LuCI's own WireGuard status (luci-proto-wireguard's rpcd plugin):
    `wg show all dump` by interface, each with its peers (name, public key,
    endpoint, allowed IPs, last handshake, byte counters, keepalive); the
@@ -2701,8 +2702,9 @@ const TRAFFIC_PINS = [
 		'const TABLE = \'/proc/net/nf_conntrack\';',
 		'const ACCT = \'/proc/sys/net/netfilter/nf_conntrack_acct\';',
 		'const DIR = \'/var/run/vantage-traffic\';',
-		'const THEME = \'vantage_theme\';    // read only: is Low-power router on',
-		'return cursor().get(THEME, \'appearance\', \'power\') == \'low\';',
+		'const THEME = \'vantage_theme\';    // read only: Low-power router, Client rates',
+		'if (cursor().get(THEME, \'appearance\', \'power\') == \'low\')',
+		'return (cursor().get(THEME, \'appearance\', \'rates\') == \'2\') ? FAST_MS : WINDOW_MS;',
 		'let v = readfile(ACCT, 8);',
 		'let st = lstat(DIR);',
 		'mkdir(DIR, 0700);',
@@ -2729,7 +2731,8 @@ const TRAFFIC_PINS = [
 	[ '\\block\\b', [ 'let lock = open(DIR + \'/lock\', \'a\', 0600);', 'if (!lock || lock.lock(\'xn\') !== true)' ] ],
 	[ '\\bcursor\\b', [
 		'import { cursor } from \'uci\';',
-		'return cursor().get(THEME, \'appearance\', \'power\') == \'low\';'
+		'if (cursor().get(THEME, \'appearance\', \'power\') == \'low\')',
+		'return (cursor().get(THEME, \'appearance\', \'rates\') == \'2\') ? FAST_MS : WINDOW_MS;'
 	] ],
 	/* two read-only dumps, the neighbour tables of IPv4 and IPv6 */
 	[ '\\b(?:rtnl|family)\\b', [
@@ -2750,7 +2753,7 @@ const TRAFFIC_PINS = [
 	/* the answer: a MAC and two counts a host, and the read's numbers */
 	[ '\\bpush\\(out\\b|\\br\\.(?:st|acct|hosts)\\b', [
 		'push(out, { mac: k, rx: totals[k][0], tx: totals[k][1] });',
-		'v: 1, at: t0, took, every, slow: took * SLOW_FACTOR > (low ? LOW_MS : WINDOW_MS), low, acct: r.acct,',
+		'v: 1, at: t0, took, every, slow: took * SLOW_FACTOR > win, low: win == LOW_MS, acct: r.acct,',
 		'entries: r.st.entries, partial: r.st.partial, offloaded: r.st.offloaded, hw: r.st.hw,',
 		'zeroed: r.st.zeroed, dropped: r.st.dropped, hosts: r.hosts'
 	] ],
@@ -2815,7 +2818,9 @@ test('traffic: the plugin rules catch each breach', () => {
 		'the call builtin': add('call(print, null, null, \'x\');'),
 		'a builtin by name': add('global[\'sys\' + \'tem\'](\'reboot\');'),
 		'code from text': add('loadstring(\'return 1\')();'),
-		'the theme config written': swap('return cursor().get(THEME, \'appearance\', \'power\') == \'low\';', 'let c = cursor(); c.set(THEME, \'appearance\', \'power\', \'low\'); c.commit(THEME);\n\treturn false;'),
+		'the theme config written': swap('if (cursor().get(THEME, \'appearance\', \'power\') == \'low\')', 'let c = cursor(); c.set(THEME, \'appearance\', \'power\', \'low\'); c.commit(THEME);\n\tif (false)'),
+		'another theme option read': swap('\'rates\') == \'2\'', '\'units\') == \'2\''),
+		'a theme option by a name it is handed': add('let w = cursor().get(THEME, \'appearance\', opt);'),
 		'another config read': add('let lan = cursor().get(\'network\', \'lan\', \'ipaddr\');'),
 		'the cursor by reference': add('let mk = cursor;'),
 		'a netlink write': swap('rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP', 'rtnl.const.RTM_DELNEIGH, rtnl.const.NLM_F_DUMP'),

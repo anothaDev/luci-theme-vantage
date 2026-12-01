@@ -82,9 +82,11 @@ port, and a fifth, optional, a Tailscale tile.
   read-only tile of its own. The dashboard draws it in its own look and
   marks it with the package's id; see [`docs/TILES.md`](docs/TILES.md).
 - **Settings that fit your router.** With the Vantage theme, Appearance
-  shows traffic in bits or bytes per second, and its Low-power router
-  mode asks for the slow parts only every 30 seconds and stops the
-  motion.
+  shows traffic in bits or bytes per second, can rate the router's own
+  Wi-Fi clients and the hosts alone on a port every 2 seconds instead of
+  5 (with per-device traffic, the hosts sharing a port too, where its
+  reads keep up), and its Low-power router mode asks for the slow parts
+  only every 30 seconds and stops the motion.
 
 **The theme** (`luci-theme-vantage`) restyles every LuCI page.
 

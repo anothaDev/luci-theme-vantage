@@ -418,7 +418,9 @@ node dev/replay/server.js --mirror ../vantage-mirror --port 8106 --demo \
 Answers `luci.vantage.traffic hosts` as luci-app-vantage-traffic's rpcd
 plugin does on a router (#110, experimental), to work on the dashboard's
 rate through the router for hosts that share a port (`traffic.js`): one
-read every 5 s, shared by every call in between, with byte counters that
+read every 5 s (2 s or 30 s where the theme's Client rates or Low-power
+router says so for every browser, as the plugin reads them), shared by
+every call in between, with byte counters that
 only grow for each wired host the replay's own `luci.vantage wired` lists
 (as the other modes made it), a rate per host from a hash of its MAC and
 a fifth of them idle. The session holds the package's group. Without

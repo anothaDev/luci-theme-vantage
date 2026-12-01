@@ -38,6 +38,14 @@ packages are listed at
   many are on it; a paired access point's clients go to the network
   their address is in. A router with one network, and every bridged
   path, look as before.
+- **Dashboard: client rates every 2 s, as a choice** (#178). Appearance →
+  Client rates refreshes them every 2 s instead of every 5 s: this
+  router's Wi-Fi clients, devices that have a port to themselves, and,
+  with the traffic add-on, devices sharing a port, whose plugin then
+  reads connection tracking every 2 s where a read is quick enough (on a
+  slower router it reads as often as it can afford, and the details say
+  how often). The default stays 5 s; Low-power router turns the choice
+  off. Switch-chip ports and paired access points keep their own pace.
 - **Dashboard: Wi-Fi client traffic on Qualcomm vendor firmware** (#182,
   [@milkman-wang](https://github.com/milkman-wang)). On QSDK-based
   firmware (qcawificfg80211 radios) every Wi-Fi client showed 0 traffic:

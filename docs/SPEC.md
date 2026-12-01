@@ -113,7 +113,7 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   the gear next to it. Appearance (this mode, what
   shows next to the logo after login, the login and network path
   backgrounds, Motion when not in focus and, with the dashboard, Speed
-  units and Low-power router) is saved on the router for every
+  units, Client rates and Low-power router) is saved on the router for every
   browser, in `/etc/config/vantage_theme` (section `appearance`), by
   sessions holding the theme's rpcd group `luci-theme-vantage` (uci `set`,
   `commit` and `revert` on that config only; rpcd refuses commit and
@@ -977,6 +977,44 @@ text around it so it looks the same size.
   axis is round in the unit
   its labels show (`series.chartGeom`'s unit, 8 for bytes: 200 kB/s
   where 1.5 Mbit/s would read 188).
+- **Client rates** (#178), under the theme's Appearance with the
+  dashboard, every 5 s by default: the full poll rates every client, as
+  above. Picked "Every 2 s", a lane of its own, registered beside the
+  2 s lane, rates every 2 s the clients whose counters are cheap to read
+  and count what passes as it passes: this router's Wi-Fi stations, by
+  `iwinfo assoclist` of the interface the poll lists each on (inside
+  rpcd, about 1.2 ms an interface on a four-core access point; only
+  interfaces with such a station), and the wired hosts alone on a port
+  the kernel counts, by that port's `network.device status` (netifd); 16
+  calls a time at most, interfaces first. Each rate is of two of the
+  lane's own readings by the browser's clock, as the 2 s lane's, never
+  one of the poll's and one of the lane's, and a lane back after a pause
+  or a wait starts over. While it answers (within three of its periods)
+  the Clients list, Top talkers and a client's details show its rates,
+  painted at each of its answers; what the poll keeps takes the poll's
+  own: each station's history, and a network's and a radio's traffic
+  (their VLAN stations'). A host sharing a port, rated by the traffic
+  add-on (section "Per-device traffic"): its plugin follows the pick
+  saved for every browser and reads every 2 s, or ten times as long as a
+  read takes where that is longer; where its last answer says it reads
+  faster than the 5 s poll asks (its `every`), the lane asks it too, at
+  each step, and its answer, never waited for, is taken in and painted
+  when it comes. Its rates are of its own reads, by their times: a
+  plugin slower than 2 s shows its pace, and its details say how often
+  it reads. Not faster, and shown as before: a port a switch chip counts
+  (none at all on a page that has had a chip's counters:
+  `luci.vantage.ports` starts `ethtool` or `swconfig` at every call,
+  under the kernel's rtnl lock), a line's port, and a paired access
+  point's clients (the collector reads each one every 10 s at most).
+  Nothing is asked in a hidden tab, under Low-power router
+  (which wins over the pick), nor, after an answer that took over
+  500 ms, until ten times as long has passed (4 minutes at most);
+  meanwhile the full poll's rates are shown. Not 1 s: a rate takes two
+  readings at least a second apart (`model.counterRate`), a reply's
+  arrival moves its reading by tens of milliseconds, a tenth of a 1 s
+  step, and the station reads would be six times today's, with a
+  request every second. Under another theme nothing picks it: 5 s. Saved
+  like the other picks; the login page has no use for it.
 - **Low-power router** (#101), under the theme's Appearance with the
   dashboard, off by default: the live numbers as always (the 2 s lane and
   the 5 s poll); Wi-Fi state, the radios' `iwinfo`, client capabilities,
@@ -1850,7 +1888,8 @@ measured on few devices so far.
   hw, zeroed, dropped, hosts: [ { mac, rx, tx } ] }`. `at`: when the read
   began, ms on the router's monotonic clock, the same in every answer
   until the next read; `took`: how long it took; `every`: when the next
-  one is due. `acct` false: accounting is switched off (the sysctl, or
+  one is due, by the window it read by (below); `low`: that window was
+  Low-power router's. `acct` false: accounting is switched off (the sysctl, or
   no entry carries byte counts), nothing is counted and `hosts` is
   empty; the plugin never switches it on. null: there is no connection
   table. `partial`: false, or why the read stopped early (`time`,
@@ -1890,16 +1929,24 @@ measured on few devices so far.
   has rpcd let go of the plugin. A call already running then can make
   the directory again after the script deleted it: RAM, until the next
   reboot.
-- **Costs and bounds.** One read serves every caller: for 5 s, or 30 s
-  where the theme's Low-power router is on for every browser (a browser
-  that picked it for itself asks every 30 s, with its slow poll), less
-  500 ms so that a dashboard polling every 5 s gets a new read each
-  time; a call in between gets the last answer from `answer.json`. One
+- **Costs and bounds.** One read serves every caller: for 5 s, 2 s
+  where the theme's Client rates is every 2 s for every browser (#178),
+  or 30 s where its Low-power router is on for every browser, whatever
+  Client rates says (a browser that picked one for itself asks at its
+  own pace and gets the router's reads), less 500 ms, or a tenth of a
+  shorter window (200 ms at 2 s), so that a dashboard asking at the
+  window's pace gets a new read each time despite its jitter while
+  reads stay nine tenths of the window apart; a call in between gets the
+  last answer from `answer.json`. The plugin reads both options at each
+  read, through uci, and nothing else of the theme's. One
   read runs at a time (the lock): a call while one runs gets the last
   answer, never waits. Each read is timed, the state's load and save
   included: the next waits ten times as long as it took when that is
   longer (2 minutes at most), so reading takes about a tenth of one core at
-  most, and the answer says so (`took`, `every`, `slow`). The table is
+  most, and the answer says so (`took`, `every`, `slow`): at 2 s that is
+  any read over 200 ms (383 ms at 2,000 entries on the ARM access point
+  below: every 3.8 s), and the dashboard rates by the reads' own times,
+  so it shows that pace, never a rate over 2 s. The table is
   read for 2 s and 16,384 entries at most. At most 512 hosts
   (`dropped`: the rest) and 4,096 neighbour entries.
 - **Entries a read does not see.** A read may not see an entry that is
@@ -1910,15 +1957,23 @@ measured on few devices so far.
   whole again when a read sees it. So an entry a read did not see is
   kept: every one the read before saw, whatever its size and however
   long ago that was (no read runs while nobody looks), which covers a
-  single miss; past that read, one that carried 64 KiB or more, both
-  ways together, or any after a partial read (what it did not reach is
-  many entries, mostly still there), while it was seen less than 150 s
-  ago (longer than the 2-minute wait after a slow read); 16,384 at
-  most, those the read before saw first, so all of them. What remains:
-  a smaller entry missed by two whole reads running counts twice when a
-  read sees it again, by what it had carried: less than 64 KiB, so a
-  host's rate is too high for one step by about 100 kbit/s at most
-  (17 kbit/s at 30 s). A whole read misses about one entry for every
+  single miss; then any a read saw less than 9 s ago, by time, not by
+  how many reads missed it: two reads 5 s apart less their 500 ms, so
+  reads 5 s or 30 s apart never reach past the read before, and reads
+  2 s apart forget an entry no sooner than they do; past that, one that
+  carried 64 KiB or more, both ways together, or any after a partial
+  read (what it did not reach is many entries, mostly still there),
+  while it was seen less than 150 s ago (longer than the 2-minute wait
+  after a slow read); 16,384 at most, those the read before saw first,
+  so all of them. What remains: a smaller entry that neither the read
+  before nor any read of the last 9 s saw (two whole reads missing it
+  running at 5 s and 30 s, five at 2 s) counts twice when a read sees it
+  again, by what it had carried: less than 64 KiB, so a host's rate is
+  too high for one step by about 100 kbit/s at most (17 kbit/s at 30 s;
+  at 2 s, 262 kbit/s, but only after five misses running, where two make
+  it at 5 s). Forgotten after two reads at 2 s as at 5 s, it would have
+  weighed two and a half times as much in a step that much shorter, two
+  and a half times as often. A whole read misses about one entry for every
   two that end while it runs: with 80 connections ending a second,
   about one a read where a read takes 25 ms (a desktop, 2,000 entries),
   a dozen where it takes 0.3 s (an ARM access point); the same entry
@@ -1934,8 +1989,9 @@ measured on few devices so far.
   client reusing its source port to the same server and port after a
   connection of 64 KiB or more, seldom (clients pick ports at random).
   The price is a larger state where connections come and go: it holds
-  those that ended since the read before, and the large ones that
-  ended in the last 150 s, 16,384 at most.
+  those that ended since the read before (at 2 s, in the last 9 s: about
+  what 5 s reads hold), and the large ones that ended in the last 150 s,
+  16,384 at most.
 - **Measured** with `dev/traffic/bench.uc`, a read that finds every
   entry again (state loaded and checked, table counted, state saved): on
   a desktop's ucode 7 ms at 500 entries, 25 ms at 2,000, 94 ms at 8,000,
@@ -1981,7 +2037,13 @@ measured on few devices so far.
   sends when it loads, whether the login holds the package's group, and
   calls only then, with the slow part of each poll, in a request of its
   own that no poll waits for: its answer is the next poll's (one call at
-  a time). The last rates stand two slow polls without an answer (a
+  a time). With Client rates every 2 s (section 4, Client rates) the
+  client lane asks too, at each of its steps, where the plugin's last
+  answer says it reads faster than the poll asks, and an answer is
+  taken in and painted when it comes (one left from before, by the lane
+  first, so they are taken in the order they came); the next poll then
+  has none to take. The details say how often the plugin reads ("read
+  every 2 s", or its slower pace). The last rates stand two slow polls without an answer (a
   failed call, or none made), then go, and so do they for a read given
   again for longer than twice its `every` (or twice the page's slow
   poll, where that is longer): the plugin reads no more; two new reads
@@ -2005,7 +2067,8 @@ measured on few devices so far.
   only) and writefile only, its two answers to rpcd ("list": the one
   method, no arguments; "call hosts") and no input read, the table
   opened for reading, the accounting switch and its own files read
-  bounded, the two neighbour dumps, the one theme option, writes to its
+  bounded, the two neighbour dumps, the two theme options (Low-power
+  router, Client rates), writes to its
   own directory only, root's, 0700 and 0600, through a file beside, the
   lock, 0600, and an answer of MACs and counts; altered copies of the
   plugin are refused. `tests/traffic.test.js` runs the plugin as rpcd

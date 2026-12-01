@@ -24,6 +24,21 @@ var POLL_S = 5;
    small reads (/proc/stat, the uplink device's counters), where the full
    poll makes eight */
 var FAST_S = 2;
+/* Client rates every 2 s (#178; the Vantage theme's Appearance,
+   data-vt-rates; 5 s unless picked): a lane of its own rates this
+   router's Wi-Fi clients and the hosts alone on a port the kernel counts
+   every FAST_S (refreshRates), by their counters alone: iwinfo assoclist
+   (in rpcd, about 1.2 ms an interface on a four-core access point) and a
+   port's status (netifd), RATES_MAX calls at most; and the traffic
+   add-on where it reads faster than the poll asks: its plugin follows
+   this pick, saved for every browser (takeTraffic, trafficCame). Not the
+   other rates, whose sources read no faster: a switch chip's counters
+   start programs (askSwitch), the collector reads an access point every
+   10 s at most. After an answer that
+   took over RATES_SLOW_MS the next waits ten times as long (slowWait),
+   and the full poll rates them meanwhile */
+var RATES_MAX = 16;
+var RATES_SLOW_MS = 500;
 /* Low-power router (#101; the Vantage theme's Appearance, data-vt-power):
    the live numbers as always, the slow parts (Wi-Fi state, the radios'
    iwinfo, client capabilities, temperatures, wired hosts) once every
@@ -1140,6 +1155,13 @@ function speedUnits() {
 	return root && root.getAttribute && root.getAttribute('data-vt-units') === 'bytes' ? 'bytes' : 'bits';
 }
 
+/* Client rates (the Vantage theme's Appearance, data-vt-rates): every
+   2 s where picked; else, and under another theme, every POLL_S */
+function fastRates() {
+	var root = typeof document !== 'undefined' ? document.documentElement : null;
+	return !!(root && root.getAttribute && root.getAttribute('data-vt-rates') === '2');
+}
+
 function writeBackdrop(v) {
 	/* the theme takes it (and cancels the event) */
 	var ev = null;
@@ -1510,8 +1532,19 @@ return view.extend({
 		var self = this, got = this.trafficGot, now = Date.now();
 		this.trafficGot = undefined;
 		if (slow && this.canTraffic && !this.trafficCall && !(now < this.trafficNext))
-			this.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; });
+			this.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; self.trafficCame(); });
 		return got;
+	},
+
+	/* an answer, where Client rates is every 2 s (and Low-power router
+	   off): taken in and shown when it comes, not at the next poll, which
+	   then has none to take (one call at a time keeps them in order) */
+	trafficCame: function() {
+		var v = this.trafficGot;
+		if (v === undefined || !fastRates() || lowPower() || !this.m || !this.el || !this.el.root) return;
+		this.trafficGot = undefined;
+		this.noteTraffic(v);
+		this.paintRates();
 	},
 
 	/* a failed call (takeTraffic): none, and the next a minute later
@@ -1940,6 +1973,9 @@ return view.extend({
 			var r = st.staRates[c.mac];
 			series.push(h, [ at, c.signal != null ? -c.signal : NaN, r ? r.tx : NaN, r ? r.rx : NaN ], 10 * 60 * 1000, 150);
 		});
+		/* shown from here on: the client lane's rates where it rates (the
+		   sums and histories above keep this poll's) */
+		this.overRates(m);
 
 		this.noteTraffic(raw.traffic);
 
@@ -2232,6 +2268,107 @@ return view.extend({
 		this.paintChart();
 	},
 
+	/* ----------------------------------------------------- client lane */
+
+	/* Client rates every 2 s (fastRates), Low-power router off, and the
+	   lane answered within the last three of its periods: until then (or
+	   when it stops) the full poll's rates are shown */
+	ratesLive: function() {
+		return fastRates() && !lowPower() && !!(this.st.ratesAt && Date.now() - this.st.ratesAt < FAST_S * 3000);
+	},
+
+	/* every FAST_S where picked: the counters of what ratesWant names,
+	   rated by the browser's clock over the lane's own previous samples
+	   (st.ratesPrev), never mixed with the poll's. One call at a time;
+	   nothing in a hidden tab, under Low-power router or during the wait
+	   after a slow answer */
+	refreshRates: function() {
+		var self = this, st = this.st, m = this.m, asked = Date.now(), w = this.ratesWait;
+		if (this.ratesCall) return this.ratesCall;
+		if (!fastRates() || lowPower() || document.hidden || !this.el || !m || (w && asked >= w.from && asked < w.until)) return Promise.resolve();
+		/* the traffic add-on too, where its last answer (one left from
+		   before taken in first) says it reads faster than the poll asks
+		   (every: the window it really reads by, 2 s with this pick saved
+		   for every browser, longer where a read is slow); never waited
+		   for, its answer shown when it comes (trafficCame) */
+		this.trafficCame();
+		this.takeTraffic(!!st.traffic && st.traffic.every < POLL_S * 1000);
+		var want = this.ratesWant(m);
+		if (!want.ifs.length && !want.ports.length) return Promise.resolve();
+		var p = this.ratesCall = Promise.all(want.ifs.map(function(n) { return L.resolveDefault(callAssoc(n), null); }).concat(want.ports.map(function(n) {
+			return L.resolveDefault(callDev(n), null);
+		}))).then(function(r) {
+			var at = Date.now(), wait = slowWait(at - asked, RATES_SLOW_MS), counters = Object.create(null);
+			self.ratesWait = wait ? { from: at, until: at + wait } : null;
+			/* a station's counters from the interface the poll listed it on */
+			want.ifs.forEach(function(n, i) {
+				(Array.isArray(r[i]) ? r[i] : []).forEach(function(s) {
+					var mac = s && names.normMac(s.mac), rx = s && s.rx ? s.rx.bytes : null, tx = s && s.tx ? s.tx.bytes : null;
+					if (mac && want.on[mac] === n && typeof rx === 'number' && typeof tx === 'number') counters[mac] = { rx: rx, tx: tx };
+				});
+			});
+			want.ports.forEach(function(n, i) {
+				var s = r[want.ifs.length + i] && r[want.ifs.length + i].statistics;
+				if (s) counters['dev ' + n] = { rx: s.rx_bytes, tx: s.tx_bytes };
+			});
+			/* back after a pause or a wait: start over, so the first rate is
+			   no average over the gap */
+			if (!self.ratesLive()) st.ratesPrev = null;
+			var rr = model.rates(st.ratesPrev, counters, at);
+			st.ratesPrev = rr.next;
+			if (Object.keys(counters).length) st.ratesAt = at;
+			st.laneRates = rr.rates;
+			if (!Object.keys(rr.rates).length) return;
+			self.overRates(self.m);
+			self.paintRates();
+		});
+		var done = function() { if (self.ratesCall === p) self.ratesCall = null; };
+		p.then(done, done);
+		return p;
+	},
+
+	/* What the lane reads: the interface each of this router's Wi-Fi
+	   clients is listed on (on: MAC -> that interface), and the ports of
+	   the wired hosts alone on one (portRate's), which the kernel counts:
+	   none on a page that has had a switch chip's counters (askSwitch, the
+	   poll's alone), nor a line's port. RATES_MAX calls at most */
+	ratesWant: function(m) {
+		var self = this, st = this.st, on = Object.create(null), ifs = [], ports = [];
+		m.clients.forEach(function(c) {
+			var n = c.ap ? null : c.vlanIf || c.ifname;
+			if (!n) return;
+			on[c.mac] = n;
+			if (ifs.indexOf(n) < 0) ifs.push(n);
+		});
+		if (!this.hwGot) (m.wiredHosts || []).forEach(function(c) {
+			var p = c.port, prev = typeof p === 'string' && st.devPrev ? st.devPrev[p] : null;
+			if (prev && !prev.src && !c.ap && !c.shared && !c.mixed && !self.linePort(p, m) && ports.indexOf(p) < 0) ports.push(p);
+		});
+		ifs = ifs.slice(0, RATES_MAX);
+		return { on: on, ifs: ifs, ports: ports.slice(0, RATES_MAX - ifs.length) };
+	},
+
+	/* the client lane's last rates in place of the poll's while it rates
+	   (ratesLive): the same counters over a shorter step. A port's only
+	   while no switch chip has counted on this page */
+	overRates: function(m) {
+		var st = this.st, r = st.laneRates, chip = this.hwGot;
+		if (!r || !m || !this.ratesLive()) return;
+		m.clients.forEach(function(c) { if (!c.ap && r[c.mac]) st.staRates[c.mac] = r[c.mac]; });
+		if (!chip) Object.keys(r).forEach(function(k) { if (k.indexOf('dev ') === 0) st.devRates[k.slice(4)] = r[k]; });
+	},
+
+	/* what a lane sample moves: the Clients list, Top talkers and a
+	   client's details */
+	paintRates: function() {
+		var d = this.ui && this.ui.drawer;
+		if (!this.m || !this.el || !this.el.root) return;
+		this.st.talkers = this.talkers(this.m);
+		this.paintClients();
+		this.paintTalkers();
+		if (d && d.kind === 'client') this.paintDrawer();
+	},
+
 	/* names beyond what one poll carries: reverse DNS once per new
 	   address, mDNS every minute when present, the vendor table once;
 	   for Wi-Fi clients and wired hosts alike */
@@ -2452,6 +2589,9 @@ return view.extend({
 		   is not the router building this page (#101) */
 		this.inputAt = this.fullAt = Date.now();
 		poll.add(L.bind(this.refreshFast, this), FAST_S);
+		/* the client rates' lane, which asks nothing unless picked (its
+		   calls go out with the fast lane's) */
+		poll.add(L.bind(this.refreshRates, this), FAST_S);
 		poll.add(L.bind(this.refresh, this), POLL_S);
 		window.addEventListener('vantage:power', function() { self.applyPower(); });
 		/* the theme's palette asks what fits its query */
