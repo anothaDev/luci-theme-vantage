@@ -110,7 +110,10 @@ test('network path: the radio column is 172px, wider when a radio\'s text needs 
 	assert.ok(sup, 'the shared column needs subgrid');
 	assert.match(sup[1], /\.vt-app \.vt-branches \{[^}]*grid-template-columns: minmax\(172px, max-content\) minmax\(0, 1fr\)/);
 	assert.match(sup[1], /\.vt-app \.vt-branch \{ grid-template-columns: subgrid; \}/);
-	assert.match(sup[1], /\.vt-app \.vt-branch > \.vt-node:first-child:not\(\.vt-node-net\) \{ max-width: 240px; \}/, 'up to 240px');
+	assert.match(sup[1], /\.vt-app \.vt-branch > \.vt-node:first-child:not\(\.vt-node-net:only-child\) \{ max-width: 240px; \}/, 'up to 240px');
+	/* a network alone spans both columns; one leading to its own port (#178) is in the radio column */
+	assert.match(rules.find(r => r.sel === '.vt-app .vt-branch > .vt-node-net:only-child').body, /grid-column: 1 \/ -1/);
+	assert.ok(!rules.some(r => r.sel === '.vt-app .vt-branch > .vt-node-net'), 'never for one with a port beside it');
 	const mid = /@container vthero \(max-width: 1020px\)\s*\{([\s\S]*?)\n\}/.exec(css);
 	assert.ok(mid.index > sup.index, 'medium widths come after and win');
 	assert.match(mid[1], /\.vt-app \.vt-branches \{ display: flex; \}/, 'medium widths keep the stacked branches');
@@ -157,4 +160,13 @@ test('a provider tile: a note without a break wraps, and nothing of its body rea
 test('Ports tile: a note wraps between its label and its counts', () => {
 	const note = rules.find(r => r.sel === '.vt-app .vt-port-note');
 	assert.ok(note && /display:\s*flex/.test(note.body) && /flex-wrap:\s*wrap/.test(note.body));
+});
+
+test('clients: a network\'s heading (#178) is no sticky column header, and spans the cards of the narrow layout', () => {
+	const head = rules.find(r => r.sel === '.vt-app .vt-ctable tr.vt-group th');
+	assert.match(head.body, /position:\s*static/, 'the column headers\' sticky top is theirs');
+	const cards = /@container vtcl \(max-width: 919px\)\s*\{([\s\S]*?)\n\}/.exec(css);
+	assert.ok(cards);
+	assert.match(cards[1], /\.vt-app \.vt-ctable tr\.vt-group \{[^}]*grid-column: 1 \/ -1/, 'a line of its own across the cards');
+	assert.match(cards[1], /\.vt-app \.vt-ctable tr\.vt-group th \{[^}]*display: block/);
 });

@@ -3407,7 +3407,9 @@ return view.extend({
 		/* an SSID node by its interface, 's:' before it: never the wired node's 'w' */
 		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
 		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '');
-		if (m.wired) return 'w\n' + m.networks.filter(function(n) { return n.up; }).slice(0, 8).map(function(n) { return n.name; }).join('\n') + tail;
+		/* a network that leads to its own port (ownPorts) is another tree */
+		var own = m.wired ? this.ownPorts() : null;
+		if (m.wired) return 'w\n' + this.pathNets().map(function(n) { return n.name + (own[n.name] ? '>' + own[n.name] : ''); }).join('\n') + tail;
 		return 'r\n' + m.radios.map(function(r) {
 			return r.id + '=' + m.ssids.filter(function(s) { return s.radio === r.id; }).map(function(s) { return s.id; }).join(',');
 		}).join('\n') + tail;
@@ -3489,6 +3491,25 @@ return view.extend({
 			if (out.indexOf(c.port) < 0) out.push(c.port);
 		});
 		return out.sort().slice(0, 8);
+	},
+
+	/* the networks a device without Wi-Fi shows on the path, eight at most */
+	pathNets: function() {
+		return this.m.networks.filter(function(n) { return n.up; }).slice(0, 8);
+	},
+
+	/* a network on an adapter of its own (#178: lan on eth0, no bridge)
+	   has its hosts on that adapter: on a device without Wi-Fi the path
+	   leads from the network's node to that port, not from the Wired
+	   node. { network: port }, for a network on the path whose port has
+	   hosts; a bridge's ports stay under Wired (with VLANs, one port can
+	   carry several networks) */
+	ownPorts: function() {
+		var m = this.m, ports = this.wiredPorts(), routed = m.routedDevs || [], out = Object.create(null);
+		if (m.wired) this.pathNets().forEach(function(n) {
+			if (n.dev && routed.indexOf(n.dev) >= 0 && ports.indexOf(n.dev) >= 0) out[n.name] = n.dev;
+		});
+		return out;
 	},
 
 	/* the port is one a line to the internet leaves through */
@@ -3624,13 +3645,25 @@ return view.extend({
 		h.branches = E('div', { 'class': 'vt-branches' });
 		h.watch = [ path, h.gw, h.link, h.ap, h.branches ];
 		h.lines.forEach(function(ln) { h.watch.push(ln.el); });
+		/* a port with wired hosts: the Wired node's, or a network's own,
+		   whose traffic is the network's, on the node it hangs from */
+		function portNode(p, own) {
+			var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: own ? null : span('vt-node-sub vt-tn') };
+			sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
+				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
+			]);
+			return sn;
+		}
+		var own = this.ownPorts(), owned = Object.keys(own).map(function(k) { return own[k]; });
 		if (m.wired) {
-			m.networks.filter(function(n) { return n.up; }).slice(0, 8).forEach(function(n) {
+			this.pathNets().forEach(function(n) {
 				var b = { id: n.name, ssids: [], kicker: span('vt-node-kicker'), title: span('vt-node-title'), addr: span('vt-node-sub vt-mono'), sub: span('vt-node-sub vt-tn') };
 				b.el = E('a', { 'class': 'vt-node vt-node-radio vt-node-net', 'href': L.url.apply(L, insight.PAGES.network) }, [
 					E('span', { 'class': 'vt-node-body' }, [ b.kicker, b.title, b.addr, b.sub ])
 				]);
-				b.wrap = E('div', { 'class': 'vt-branch' }, [ b.el ]);
+				/* on an adapter of its own: that port and its hosts under it (#178) */
+				if (own[n.name]) b.ssids.push(portNode(own[n.name], true));
+				b.wrap = E('div', { 'class': 'vt-branch' }, [ b.el ].concat(b.ssids.length ? [ E('div', { 'class': 'vt-branch-ssids' }, [ b.ssids[0].el ]) ] : []));
 				h.radios.push(b);
 			});
 			if (!h.radios.length) h.branches.appendChild(E('div', { 'class': 'vt-empty-inline' }, [ _('No other interfaces are up') ]));
@@ -3659,8 +3692,9 @@ return view.extend({
 			if (!h.radios.length) h.branches.appendChild(E('div', { 'class': 'vt-empty-inline' }, [ _('No radios reported') ]));
 		}
 		/* wired hosts downstream: one branch beside the radios or the
-		   networks, a node per port; its id is no interface's name */
-		var ports = this.wiredPorts();
+		   networks, a node per port but those a network leads to; its id
+		   is no interface's name */
+		var ports = this.wiredPorts().filter(function(p) { return owned.indexOf(p) < 0; });
 		if (ports.length) {
 			var wb = { id: ':wired', wired: true, ssids: [], title: span('vt-node-title vt-tn'), sub: span('vt-node-sub vt-tn') };
 			wb.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-radio', 'click': function() { self.showWired(null); } }, [
@@ -3668,10 +3702,7 @@ return view.extend({
 			]);
 			var wcol = E('div', { 'class': 'vt-branch-ssids' });
 			ports.forEach(function(p) {
-				var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: span('vt-node-sub vt-tn') };
-				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rate ])
-				]);
+				var sn = portNode(p);
 				wb.ssids.push(sn);
 				wcol.appendChild(sn.el);
 			});
@@ -3817,6 +3848,8 @@ return view.extend({
 				b.active = !!(r && r.rx + r.tx > 50e3);
 				b.rate = r ? r.rx + r.tx : 0;
 				if (h.compact) self.paintLine(b, r || null);
+				/* its own port (ownPorts) */
+				self.paintPortNodes(b.ssids);
 			});
 			return;
 		}
@@ -3871,15 +3904,26 @@ return view.extend({
 		});
 	},
 
-	/* the Wired branch of the path: its hosts, and per port the one host
-	   with its link speed or how many share the port, and the port's
-	   traffic: all of its hosts' together, never split between them. A
-	   host behind a paired access point is counted in that one's branch,
-	   not here; the access point itself goes by its pairing name */
+	/* the Wired branch of the path: its hosts, and per port (paintPortNodes) */
 	updateWiredBranch: function(b) {
+		var t = this.paintPortNodes(b.ssids);
+		txt(b.title, t.n === 1 ? _('1 device') : _('%d devices').format(t.n));
+		txt(b.sub, t.seen ? '↓ ' + fmt.bits(t.tx) : fmt.DASH);
+		b.active = !!(t.seen && t.rx + t.tx > 50e3);
+		b.rate = t.seen ? t.rx + t.tx : 0;
+		if (b.dn) this.paintLine(b, t.seen ? { rx: t.rx, tx: t.tx } : null);
+	},
+
+	/* port nodes (the Wired branch's, or a network's own, #178): per port
+	   the one host with its link speed or how many share the port, and the
+	   port's traffic: all of its hosts' together, never split between
+	   them. A host behind a paired access point is counted in that one's
+	   branch, not here; the access point itself goes by its pairing name.
+	   -> their hosts and traffic together, { n, rx, tx, seen } */
+	paintPortNodes: function(list) {
 		var st = this.st, hosts = (this.m.wiredHosts || []).filter(function(c) { return !c.behind; }), n = 0, rx = 0, tx = 0, seen = false;
 		var apHosts = this.m.apHosts || {};
-		b.ssids.forEach(function(sn) {
+		list.forEach(function(sn) {
 			var on = hosts.filter(function(c) { return c.port === sn.port; }), r = st.devRates[sn.port], one = on.length === 1 ? on[0] : null;
 			var peer = one && apHosts[one.mac], oneName = one ? (peer && peer.port === one.port ? peer.name : one.name) : null;
 			var sw = on.length ? on[0].switch : null;
@@ -3890,16 +3934,11 @@ return view.extend({
 				(sw ? '\n' + switchNote(sw) : ''));
 			txt(sn.name, one ? sn.port + ' · ' + oneName : sn.port);
 			txt(sn.count, one ? (one.speed ? fmt.phyRate(one.speed.mbps * 1000) : fmt.DASH) : _('%d devices').format(on.length));
-			txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
+			if (sn.rate) txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
 			sn.active = !!(r && r.rx + r.tx > 50e3);
-		});
-		txt(b.title, n === 1 ? _('1 device') : _('%d devices').format(n));
-		txt(b.sub, seen ? '↓ ' + fmt.bits(tx) : fmt.DASH);
-		b.active = !!(seen && rx + tx > 50e3);
-		b.rate = seen ? rx + tx : 0;
-		if (!b.dn) return;
-		this.paintLine(b, seen ? { rx: rx, tx: tx } : null);
-		b.ssids.forEach(function(sn) { this.paintLine(sn, st.devRates[sn.port] || null); }, this);
+			if (sn.dn) this.paintLine(sn, r || null);
+		}, this);
+		return { n: n, rx: rx, tx: tx, seen: seen };
 	},
 
 	/* a paired access point's branch: its pairing name, address, uptime
@@ -4868,6 +4907,35 @@ return view.extend({
 		}
 	},
 
+	/* the network a client is on, for the list's groups (#178), as the
+	   model gives it: a wired host's (else its bridge's) with its VLAN, as
+	   its row shows them; a station's SSID's; for a paired access point's
+	   clients and a station on a VLAN's interface (#164), the network
+	   their address is in. Without any, not known. key orders the
+	   groups: the networks, then the rest */
+	groupOf: function(c) {
+		var wired = typeof c.port === 'string', net = wired ? c.network || c.bridge : c.network, vlan = wired && c.vlan != null ? c.vlan : null;
+		if (!net) return { key: '1', label: _('Network not known'), net: null, vlan: null };
+		return { key: '0' + String(net).toLowerCase() + '\u0000' + (vlan == null ? '' : ('000' + vlan).slice(-4)), label: net, net: net, vlan: vlan };
+	},
+
+	/* a group's heading row: the network, its VLAN, the address this
+	   device has on it and how many of the list are there */
+	groupRow: function(key, g, n, wired, width) {
+		var tr = this.rowMap.get(key), net = g.net ? (this.m.networks || []).filter(function(x) { return x.name === g.net; })[0] : null;
+		if (!tr) {
+			tr = E('tr', { 'class': 'vt-group' });
+			this.rowMap.set(key, tr);
+		}
+		var cells = [ E('th', { 'colspan': String(width), 'scope': 'colgroup' }, [ E('span', { 'class': 'vt-group-head' }, [
+			E('span', { 'class': 'vt-group-name' }, [ g.label ])
+		].concat(g.vlan != null ? [ pill(_('VLAN %d').format(g.vlan), 'muted') ] : [], net && net.ipv4 ? [ E('span', { 'class': 'vt-group-addr vt-mono' }, [ net.ipv4 ]) ] : [], [
+			E('span', { 'class': 'vt-group-n vt-tn' }, [ wired ? (n === 1 ? _('1 device') : _('%d devices').format(n)) : (n === 1 ? _('1 client') : _('%d clients').format(n)) ])
+		])) ]) ], sig = treeSig(cells);
+		if (this.rowSig.get(key) !== sig) { dom.content(tr, cells); this.rowSig.set(key, sig); }
+		return tr;
+	},
+
 	/* a client (Wi-Fi station or wired host, which has a port) in the
 	   list as filtered */
 	matches: function(c) {
@@ -5040,23 +5108,54 @@ return view.extend({
 		this.headSig = headSig;
 
 		var list = all.filter(L.bind(this.matches, this));
-		list.sort(function(a, b) {
-			var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);
-			if (va < vb) return -so.dir;
-			if (va > vb) return so.dir;
-			return a.mac < b.mac ? -1 : 1;
-		});
 		var gone = !wired && (ui.chip === 'all' || ui.chip === 'new') ? st.gone.map(function(g) { return Object.assign({}, g.client, { gone: true, goneAt: g.at }); }).filter(function(c) {
 			return !ui.filter || self.matches(Object.assign({}, c, { isNew: false }));
 		}) : [];
 		if (ui.chip === 'new') gone = [];
+		/* sorted by its Network column, a list that holds clients of two
+		   networks or more is grouped (#178): a heading a network, the
+		   networks in the order picked, the clients of each by name (those
+		   that left last among them); one network shows no heading */
+		var groups = null;
+		if (!off && so.key === (wired ? 'net' : 'ssid') && all.length) {
+			groups = new Map();
+			all.concat(gone).forEach(function(c) { groups.set(c, self.groupOf(c)); });
+			var first = groups.get(all[0]).key;
+			if (all.every(function(c) { return groups.get(c).key === first; })) groups = null;
+		}
+		function order(a, b) {
+			if (groups) {
+				var ga = groups.get(a).key, gb = groups.get(b).key;
+				if (ga !== gb) return ga < gb ? -so.dir : so.dir;
+				if (!a.gone !== !b.gone) return a.gone ? 1 : -1;
+			}
+			var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);
+			if (va < vb) return -so.dir;
+			if (va > vb) return so.dir;
+			if (groups) {
+				var na = self.sortValue(a, 'name'), nb = self.sortValue(b, 'name');
+				if (na !== nb) return na < nb ? -1 : 1;
+			}
+			return a.mac < b.mac ? -1 : 1;
+		}
+		var rows = groups ? list.concat(gone).sort(order) : list.sort(order).concat(gone);
+		var counts = Object.create(null);
+		if (groups) list.forEach(function(c) { var k = groups.get(c).key; counts[k] = (counts[k] || 0) + 1; });
 
 		var maxRate = 0;
 		all.forEach(function(c) { var r = wired ? self.listRate(c) : st.staRates[c.mac]; if (r && r.rx + r.tx > maxRate) maxRate = r.rx + r.tx; });
 
-		var keep = new Set(), at = 0;
+		var keep = new Set(), at = 0, under = null;
 		this.rowSig = this.rowSig || new Map();
-		list.concat(gone).forEach(function(c) {
+		rows.forEach(function(c) {
+			var g = groups ? groups.get(c) : null;
+			if (g && g.key !== under) {
+				under = g.key;
+				var gk = 'group:' + (wired ? 'wired:' : '') + g.key, head = self.groupRow(gk, g, counts[g.key] || 0, wired, cols.length);
+				keep.add(gk);
+				if (el.tbody.children[at] !== head) el.tbody.insertBefore(head, el.tbody.children[at] || null);
+				at++;
+			}
 			var key = (off ? 'offline:' : wired ? 'wired:' : '') + (c.gone ? 'gone:' : '') + c.mac;
 			keep.add(key);
 			var tr = self.rowMap.get(key);

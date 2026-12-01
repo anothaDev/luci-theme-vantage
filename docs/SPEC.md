@@ -379,7 +379,22 @@ text around it so it looks the same size.
   are in name order until a column's header is clicked; that pick is
   kept per browser (`localStorage`), each list its own (#132: in order
   of live traffic the rows changed places at every poll). The cards of
-  the narrow layout have no header and keep that order. One more quick
+  the narrow layout have no header and keep that order. Sorted by its
+  Network column, a list that holds clients of two networks or more is
+  grouped (#178): a heading a network (its name, the VLAN its rows show,
+  the address this device has on it, how many of the rows shown are
+  there), the networks in the order picked, the clients of each by name
+  and those that left after them; one network shows no heading, and the
+  filter box and the quick filters leave the headings of the networks
+  that still have a row. A wired host's network is the one its bridge
+  (or bridge VLAN) or its adapter carries, else the bridge's name with
+  the VLAN; a station's is its SSID's. A paired access point's clients
+  and a station on a VLAN's interface (#164), whose network neither the
+  report nor `luci.vantage wireless` names, are on the network whose
+  subnet holds their IPv4 address from the host hints (a wired host the
+  access point reports shows that network in its row and details too);
+  without one, under "Network not known". Nothing is asked of the
+  device for it. One more quick
   filter, Offline, lists the devices the administrator has named (the
   aliases) that are in neither list now, and shows only while there is
   one: by name, at most as many as there may be names (512), each with
@@ -411,7 +426,16 @@ text around it so it looks the same size.
   that port's speed instead of the CPU port's. The network
   path adds a Wired branch, a node per port with the port's traffic, for
   hosts downstream of the device (not those on the uplink's port), with
-  or without Wi-Fi.
+  or without Wi-Fi. On a device without Wi-Fi, whose path shows its
+  networks, a network on an adapter of its own (`lan` on `eth0`, or on a
+  VLAN of one, `eth0.10`: no bridge, #178) leads to that port instead,
+  its node and the port's in one branch: the port with its hosts (one
+  alone: its name and link speed), its traffic on the network's node,
+  being that device's counters (in the port's tooltip as its total). A
+  network with no host yet has no port node; its first host builds the
+  path again with it. A bridge's ports stay under Wired, also beside
+  such a network: with VLANs one port can carry several networks, and
+  its traffic is theirs together.
 - **Inspectors** (drawers, deep-linkable; modal: while one is open,
   Tab and Shift+Tab wrap between its first and last control and come
   back to it from the page behind, another dialog on top keeps its own
@@ -780,7 +804,8 @@ text around it so it looks the same size.
   node, a network of a device without Wi-Fi (its address), a paired
   access point (its pairing name, and why while it is not reporting),
   and under them each Wi-Fi network (its lock where the security is
-  open or weak), each port and each access point's networks and Wired
+  open or weak), each port (also a network's own, with its rate as its
+  own line has it) and each access point's networks and Wired
   node. A line shows its name, how many it has (a port with one host:
   that host's link speed; an access point: its stations and wired hosts
   in one count) and its rate, ↓ what went towards its devices and ↑

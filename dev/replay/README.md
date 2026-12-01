@@ -8,7 +8,7 @@ Nothing is forwarded anywhere; there is no upstream.
         [--theme-dir <pkg>/htdocs/luci-static/<name>] [--theme <name>] \
         [--templates <pkg>/ucode/template] [--rootfs <device rootfs dump>] \
         [--app-dir <luci-app package dir>]... [--keep-uniwrt] [--no-synthetic] \
-        [--demo] [--wired | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--upnp] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...
+        [--demo] [--wired | --routed | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--upnp] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...
 
 Open <http://127.0.0.1:8025/>. Any username/password logs in; the session
 lasts until the replay restarts (log in again after a restart).
@@ -242,6 +242,24 @@ Firewall → Overview) has every part to show. `--multiwan`'s line joins
 its wan zone, and so does `vpn` with `--fullvpn`. Combine it with
 `--demo` as usual.
 
+## A router without bridges (`--routed`)
+
+Serves the recorded access point as a router whose networks sit on
+adapters of their own, without a bridge or Wi-Fi (`routed.js`, #178):
+`lan` (static, `192.0.2.1/24`) on `eth0`, `lan1` (static,
+`198.51.100.1/24`) on `eth2` and `wan` (PPPoE on `eth1`, its session
+`pppoe-wan`) replace the recorded interfaces, and `eth0`, `eth1`, `eth2`
+(ports with their link modes, like `--wired`'s) and `pppoe-wan` the
+recorded devices, with counters growing with the clock. With no bridge
+there is no forwarding database: `luci.vantage wired` answers no hosts
+and, as `neighbours`, five hosts on `eth0` and three on `eth2`, each
+confirmed under five minutes ago, as the plugin reads the kernel's
+neighbour tables; the host hints give them names and addresses. The
+firewall config is `--wired`'s, with `lan1` in the lan zone. It cannot be
+combined with `--wired` or `--big`; `--multiwan` and `--aps` add to it.
+Addresses and MACs are documentation values, names invented. Combine it
+with `--demo` as usual.
+
 ## A DSA switch (`--dsa`)
 
 With `--wired`, makes `lan1` and `lan2` the ports of a switch chip under
@@ -284,7 +302,7 @@ which stays part of that line. Its counters grow with the clock, about
 30 Mbit/s down and 4 Mbit/s up; `eth9` is a port like `--wired`'s, so
 the recorded access point has two with it, and the Ports tile.
 Combine it with `--wired` (a router
-without Wi-Fi) or `--big`; addresses are documentation values.
+without Wi-Fi), `--routed` or `--big`; addresses are documentation values.
 
 ## A full-tunnel VPN (`--fullvpn`)
 
