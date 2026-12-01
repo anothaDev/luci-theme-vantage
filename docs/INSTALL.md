@@ -177,7 +177,8 @@ The theme and dashboard use current CSS (`:has()`, `color-mix()`, container
 queries, subgrid). Any evergreen browser from 2023 or later works: Chrome
 or Edge 117+, Firefox 121+, Safari 16.2+ (these minimum versions come from
 the features the CSS uses; older browsers are not tested). No external
-fonts, scripts or CDNs are loaded, so the UI works without internet access.
+fonts, scripts or CDNs are loaded, so the UI works without internet access;
+the fixed-width font comes from the router with the theme.
 
 ## Get the packages
 
@@ -1255,11 +1256,13 @@ Then reload the page. To remove Vantage entirely, see
   `/proc/stat`, the kernel's route to the internet and the link state of a
   swconfig switch's ports. It cannot
   run commands; for that link state LuCI's own method runs `swconfig dev
-  <switch> show`, read-only. One program it starts itself, for a DSA
+  <switch> show`, read-only. One program it starts itself, for a
   switch's own port counters: `/usr/sbin/ethtool -S <port>`, where
   `ethtool` is installed, for each of the device's own DSA ports by its
-  kernel name, in a process of rpcd's own (the plugin
-  `luci.vantage.ports`, which takes nothing from the caller). Its only write permission, in a
+  kernel name, or on a device with a swconfig switch `/sbin/swconfig dev
+  <switch> port <number> get mib` for its WAN port, in a process of
+  rpcd's own (the plugin `luci.vantage.ports`, which takes nothing from
+  the caller). Its only write permission, in a
   separate group (`luci-app-vantage-names`), is the plugin methods
   `luci.vantage set_alias` and `set_quiet`, which check each name and
   station on the device and write nothing but `/etc/config/vantage` (at

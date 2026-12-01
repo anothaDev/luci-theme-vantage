@@ -94,8 +94,9 @@ port.
   the way a packet takes.
 - **Its own login page**, with moving packets, a starfield or nothing.
 
-Nothing loads from the internet: Vantage uses system fonts and its own
-icons, with no CDNs or frameworks. The one exception is **Check for
+Nothing loads from the internet: Vantage uses system fonts, one
+fixed-width font from its own package and its own icons, with no CDNs
+or frameworks. The one exception is **Check for
 updates** under Appearance, and only when you click it, or once a day in
 a browser where you switch **Daily update check** on (off by default; it
 shows GitHub Pages your computer's IP address and the address you opened
@@ -214,9 +215,10 @@ Vantage is built to read your router, not change it. The full rules are in
 the [spec](docs/SPEC.md#6-security-requirements).
 
 - **The dashboard only reads.** Its permissions cover read methods. The
-  one program they can start is `ethtool -S` for the device's own DSA
-  switch ports, where `ethtool` is installed, with nothing from the
-  browser on its command line. Its only writes are device names and a
+  one program they can start reads a switch's own port counters:
+  `ethtool -S` for the device's own DSA switch ports, where `ethtool` is
+  installed, or `swconfig … get mib` for an older switch's WAN port, with
+  nothing from the browser on its command line. Its only writes are device names and a
   device's "Don't warn about its signal" mark, both stored in
   `/etc/config/vantage`, and an empty lock file in RAM while it reads
   those counters.
