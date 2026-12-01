@@ -212,6 +212,30 @@
  *   (bounded), runs nothing, and its answer holds MACs and counts, never
  *   an address; altered copies of it check that these rules catch each
  *   breach.
+ *
+ * luci-app-vantage-tailscale, the opt-in Tailscale tile (#188;
+ * VANTAGE_TAILSCALE_PKG: another copy of it):
+ *
+ * - one group, `vantage-tile-tailnet` (a provider's, docs/TILES.md):
+ *   vantage.tile.tailnet status to read and nothing else, no write
+ *   section; no group of the dashboard or the other add-ons grants it;
+ *   ubusd's rule (/usr/share/acl.d/vantage-tailnet.json) lets the account
+ *   nobody publish that one object and says nothing else; the init
+ *   script runs the service as nobody, which tailscaled lets read its
+ *   status and change nothing;
+ * - the service (/usr/libexec/vantage/tailnet) imports uloop, ubus's
+ *   connect and the module alone, publishes that one object with its one
+ *   method, which takes nothing (rpcd's session is named and never
+ *   read), answers the module's tile of one read, keeps nothing else, and
+ *   starts, reads and writes nothing;
+ * - the module (vantage.tailnet) imports the socket module alone, opens
+ *   one AF_UNIX stream socket to tailscaled's own path, sends one
+ *   request, `GET /localapi/v0/status` (no body, no Origin or Referer),
+ *   within a time budget and a size cap, both pinned; every line that
+ *   reads a field of tailscaled's status is pinned, those fields are the
+ *   tile's (never AuthURL, keys, endpoints, owners), and nothing is read
+ *   by a computed name but its own tables; altered copies of both check
+ *   that these rules catch each breach.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -2809,6 +2833,208 @@ test('traffic: the plugin rules catch each breach', () => {
 	for (const [ name, src ] of Object.entries(MUTANTS)) {
 		assert.notEqual(src, trafficPlugin, name + ': the mutation applies');
 		assert.throws(() => checkTrafficSource(src), assert.AssertionError, name);
+	}
+});
+
+/* ------------------------------------------ luci-app-vantage-tailscale */
+
+const TAILNET_PKG = path.resolve(process.env.VANTAGE_TAILSCALE_PKG || path.join(__dirname, '..', 'luci-app-vantage-tailscale'));
+const tailnetFile = rel => fs.readFileSync(path.join(TAILNET_PKG, rel), 'utf8');
+const TAILNET_GROUP = 'vantage-tile-tailnet';
+const TAILNET_OBJECT = 'vantage.tile.tailnet';
+const tailnetAcl = JSON.parse(tailnetFile('root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json'));
+const tailnetPublish = JSON.parse(tailnetFile('root/usr/share/acl.d/vantage-tailnet.json'));
+const tailnetInit = tailnetFile('root/etc/init.d/vantage-tailnet');
+const tailnetService = tailnetFile('root/usr/libexec/vantage/tailnet');
+const tailnetModule = tailnetFile('root/usr/share/ucode/vantage/tailnet.uc');
+
+test('tailscale: one group, vantage.tile.tailnet status to read, named as a provider\'s; ubusd lets nobody publish that object alone; no other group of Vantage grants it', () => {
+	assert.deepEqual(Object.keys(tailnetAcl), [ TAILNET_GROUP ]);
+	const g = tailnetAcl[TAILNET_GROUP];
+	assert.deepEqual(Object.keys(g).sort(), [ 'description', 'read' ]);
+	assert.deepEqual(g.read, { ubus: { [TAILNET_OBJECT]: [ 'status' ] } });
+	assert.match(g.description, /no login link, no keys/);
+	/* the dashboard asks it as any provider: an object of TILE_OBJ's form, granted by its own group */
+	assert.match(TAILNET_OBJECT, new RegExp(TILE_OBJ_LINE.slice('var TILE_OBJ = /'.length, -2)));
+	assert.equal(TAILNET_GROUP, 'vantage-tile-' + TAILNET_OBJECT.slice('vantage.tile.'.length));
+	/* ubusd: the service's account may publish this one object, and nothing else is said of it */
+	assert.deepEqual(tailnetPublish, { user: 'nobody', publish: [ TAILNET_OBJECT ] });
+	for (const [ name, grp ] of Object.entries(acl).concat(Object.entries(apsAcl), Object.entries(trafficAcl))) {
+		assert.notEqual(name, TAILNET_GROUP);
+		for (const kind of [ 'read', 'write' ])
+			for (const k of pairs((grp[kind] || {}).ubus)) assert.ok(!k.startsWith(TAILNET_OBJECT + ' '), `${name}.${kind}: ${k}`);
+	}
+	assert.ok(!grantedCalls().has(TAILNET_OBJECT + ' status'));
+	/* the service runs as that account, never as root */
+	assert.deepEqual(tailnetInit.split('\n').filter(l => /\bprocd_set_param (?:command|user)\b/.test(l)).map(l => l.trim()),
+		[ 'procd_set_param command /usr/libexec/vantage/tailnet', 'procd_set_param user nobody' ]);
+});
+
+/* The service's lines that mention these names (comment lines left out):
+   one object published, its one method, which takes nothing; the tile
+   made by the module of one read; its timer */
+const TAILNET_SERVICE_PINS = [
+	[ '\\b(?:publish|connect|ubus)\\b', [
+		'import { connect } from \'ubus\';',
+		'let ubus = connect();',
+		'if (!ubus || !ubus.publish(\'vantage.tile.tailnet\', {'
+	] ],
+	[ '\\b(?:read|tile)\\s*\\(|\\bvantage\\.tailnet\\b', [ 'import { read, tile } from \'vantage.tailnet\';', 'last = tile(read());' ] ],
+	[ '\\b(?:args|req|call)\\b', [ 'call: function(req) {', 'args: { ubus_rpc_session: \'\' }' ] ],
+	[ '\\buloop\\b', [ 'import * as uloop from \'uloop\';', 'ticker = uloop.timer(READ_MS, tick);', 'uloop.init();', 'ticker = uloop.timer(READ_MS, tick);', 'uloop.run();' ] ],
+	[ '\\blast\\b', [ 'let last = null, at = null, viewed = null, ticker = null;', 'last = tile(read());', 'return last;' ] ]
+];
+function checkTailnetService(src) {
+	assert.ok(src.startsWith('#!/usr/bin/ucode -S\n'), 'strict ucode');
+	const code = codeOf(src.replace(/^#![^\n]*\n/, ''), 'the Tailscale service');
+	assert.deepEqual(linesWith(code, 'import'), [ 'import * as uloop from \'uloop\';', 'import { connect } from \'ubus\';', 'import { read, tile } from \'vantage.tailnet\';' ]);
+	const word = /\b(system|popen|exec|require|loadfile|loadstring|include|render|global|getenv|stdin|sleep|open|readfile|writefile|unlink|rename|mkdir|chmod|symlink|rmdir|cursor|socket|process|subscribe|listener|event|send|defer)\b/.exec(code);
+	assert.equal(word, null, word && `"${word[1]}" is banned in the Tailscale service`);
+	assert.doesNotMatch(code, /(^|[^.\w])call\s*\(/m, 'the call() builtin is banned in the Tailscale service');
+	checkPins(src.replace(/^#![^\n]*\n/, ''), 'the Tailscale service', TAILNET_SERVICE_PINS);
+}
+
+/* The module's: the one socket, tailscaled's; the one request, sent once;
+   every bound; and every line that reads a field of tailscaled's status,
+   each of the fields the tile shows */
+const TAILNET_REQUEST = 'const REQUEST = \'GET /localapi/v0/status HTTP/1.0\\r\\nHost: local-tailscaled.sock\\r\\n\\r\\n\';';
+const TAILNET_FIELDS = [ 'BackendState', 'DNSName', 'ExitNodeOption', 'ExitNodeStatus', 'Health', 'HostName', 'ID', 'Online', 'Peer', 'PrimaryRoutes', 'Relay', 'Self', 'TailscaleIPs' ];
+const TAILNET_MODULE_PINS = [
+	[ '\\bsocket\\b', [
+		'import * as socket from \'socket\';',
+		'return s.setopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, tv) === true && s.setopt(socket.SOL_SOCKET, socket.SO_RCVTIMEO, tv) === true;',
+		'let t0 = now_ms(), s = socket.create(socket.AF_UNIX, socket.SOCK_STREAM);',
+		'let e = socket.error(true);'
+	] ],
+	[ '\\bs\\.', [
+		'return s.setopt(socket.SOL_SOCKET, socket.SO_SNDTIMEO, tv) === true && s.setopt(socket.SOL_SOCKET, socket.SO_RCVTIMEO, tv) === true;',
+		'let fail = (e) => { s.close(); return { error: (left() <= 1) ? \'time\' : e }; };',
+		'if (s.connect(SOCK) !== true) {',
+		'if (s.send(REQUEST) !== length(REQUEST))',
+		'let ms = left(), part = (ms > 0 && wait(s, ms)) ? s.recv(CHUNK) : null;',
+		's.close();'
+	] ],
+	[ '\\b(?:SOCK|REQUEST)\\b', [
+		'const SOCK = \'/var/run/tailscale/tailscaled.sock\';',
+		TAILNET_REQUEST,
+		'if (s.connect(SOCK) !== true) {',
+		'if (s.send(REQUEST) !== length(REQUEST))'
+	] ],
+	[ '\\b(?:BUDGET_MS|MAX_REPLY|MAX_HEAD)\\b', [
+		'const BUDGET_MS = 1500;           // the dashboard waits 2 s for a tile',
+		'const MAX_REPLY = 1048576;        // bytes read: a peer takes 1 to 2 KiB of it',
+		'const MAX_HEAD = 4096;            // bytes of the status line and headers',
+		'let left = () => BUDGET_MS - (now_ms() - t0);',
+		'if (!wait(s, BUDGET_MS))',
+		'if (length(text) > MAX_REPLY)',
+		'if (end < 0 || end > MAX_HEAD)'
+	] ],
+	[ '\\.(?:' + TAILNET_FIELDS.join('|') + ')\\b', [
+		'let d = (type(n.DNSName) == \'string\') ? split(n.DNSName, \'.\')[0] : null;',
+		'return (type(n.HostName) == \'string\' && match(n.HostName, RE_LABEL)) ? n.HostName : null;',
+		'let a = addrs(n.TailscaleIPs), r = filter([ name(n), a[0], a[1] ], (x) => x != null);',
+		'if (st.BackendState !== \'Running\') {',
+		'let s = ((type(st.BackendState) == \'string\') ? STATES[st.BackendState] : null) ?? UNKNOWN;',
+		'let self = (type(st.Self) == \'object\') ? st.Self : {};',
+		'let exit = (type(st.ExitNodeStatus) == \'object\' && type(st.ExitNodeStatus.ID) == \'string\') ? st.ExitNodeStatus : null;',
+		'for (let k, p in (type(st.Peer) == \'object\') ? st.Peer : {}) {',
+		'if (exit && p.ID === exit.ID)',
+		'if (p.Online !== true)',
+		'let warnings = (type(st.Health) == \'array\') ? length(st.Health) : 0;',
+		'let relay = (type(self.Relay) == \'string\' && match(self.Relay, RE_REGION)) ? self.Relay : null;',
+		'let served = routes(self.PrimaryRoutes);',
+		'if (exit.Online !== true)',
+		'let out = { ...head, state: (warnings || (exit && exit.Online !== true)) ? \'warn\' : \'ok\', items };',
+		'if (exit && exit.Online !== true)',
+		'else if (self.ExitNodeOption === true)'
+	] ],
+	[ '\\bRE_(?:LABEL|REGION|PREFIX)\\b', [
+		'const RE_LABEL = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;',
+		'const RE_REGION = /^[a-z0-9-]{1,16}$/;',
+		'const RE_PREFIX = /^([0-9A-Fa-f.:]{2,45})\\/([0-9]{1,3})$/;',
+		'if (d && match(d, RE_LABEL))',
+		'return (type(n.HostName) == \'string\' && match(n.HostName, RE_LABEL)) ? n.HostName : null;',
+		'let m = (type(r) == \'string\') ? match(r, RE_PREFIX) : null, b = m ? iptoarr(m[1]) : null, bits = m ? int(m[2]) : 0;',
+		'let relay = (type(self.Relay) == \'string\' && match(self.Relay, RE_REGION)) ? self.Relay : null;'
+	] ]
+];
+/* what the module reads of an object by a capitalised name (tailscaled's fields) or by a computed member, strings blanked */
+function tailnetMembers(code) {
+	const bare = code.replace(/'(?:[^'\\\n]|\\.)*'/g, '\'\'');
+	return {
+		/* the socket module's constants aside */
+		fields: [ ...new Set([ ...bare.matchAll(/(?<!\bsocket)(?:\?\.|\.)([A-Z]\w*)/g) ].map(m => m[1])) ].sort(),
+		computed: [ ...new Set([ ...bare.matchAll(/(?<=[\w)\]])(?:\?\.)?\[([^\[\]]*)\]/g) ].map(m => m[1])) ].sort()
+	};
+}
+function checkTailnetModule(src) {
+	const code = codeOf(src, 'the Tailscale module');
+	assert.match(src, /^'use strict';$/m);
+	assert.deepEqual(linesWith(code, 'import'), [ 'import * as socket from \'socket\';' ]);
+	const word = /\b(system|popen|exec|require|loadfile|loadstring|include|render|global|getenv|stdin|sleep|open|readfile|writefile|unlink|rename|mkdir|chmod|symlink|rmdir|cursor|listen|bind|accept|sendmsg|write|AuthURL)\b/.exec(code);
+	assert.equal(word, null, word && `"${word[1]}" is banned in the Tailscale module`);
+	assert.doesNotMatch(code, /(^|[^.\w])call\s*\(/m, 'the call() builtin is banned in the Tailscale module');
+	for (const name of [ 'SOCK', 'REQUEST', 'BUDGET_MS', 'MAX_REPLY', 'MAX_HEAD' ])
+		assert.equal([ ...code.matchAll(new RegExp('\\b' + name + '\\s*(?:[-+*/%&|^]|<<|>>|\\?\\?)?=(?!=)', 'g')) ].length, 1, name + ' is defined once and never assigned');
+	assert.equal((code.match(/\.send\(/g) || []).length, 1, 'one send');
+	const m = tailnetMembers(code);
+	assert.deepEqual(m.fields, TAILNET_FIELDS, 'the fields of tailscaled\'s status it reads');
+	assert.deepEqual(m.computed, [ '0', '1', '2', '3', '4', 'r?.error', 'st.BackendState' ], 'members it reads by a computed name');
+	checkPins(src, 'the Tailscale module', TAILNET_MODULE_PINS);
+}
+
+test('tailscale: the service publishes its one object and method, which takes nothing, and answers the module\'s tile; the module sends one GET to tailscaled\'s socket, bounded, and reads only the fields the tile shows', () => {
+	checkTailnetService(tailnetService);
+	checkTailnetModule(tailnetModule);
+});
+
+test('tailscale: the service and module rules catch each breach', () => {
+	const at = (src, line) => { assert.ok(src.includes(line), line); return code => src.replace(line, line + '\n\t' + code); };
+	const swap = src => (from, to) => { assert.ok(src.includes(from), from); return src.replace(from, to); };
+	const svcAdd = at(tailnetService, '\t\t\tviewed = now();\n'), svc = swap(tailnetService);
+	const SERVICE = {
+		'a second object': svc('uloop.run();', 'ubus.publish(\'tailnet\', { up: { call: () => 1 } });\nuloop.run();'),
+		'a method that takes something': svc('args: { ubus_rpc_session: \'\' }', 'args: { ubus_rpc_session: \'\', cmd: \'\' }'),
+		'a second method': svc('\t\targs: { ubus_rpc_session: \'\' }\n\t}\n', '\t\targs: { ubus_rpc_session: \'\' }\n\t},\n\tset: { call: function(req) { return {}; } }\n'),
+		'another object\'s name': svc('ubus.publish(\'vantage.tile.tailnet\'', 'ubus.publish(\'vantage.tile.dns\''),
+		'a ubus call': svcAdd('ubus.call(\'system\', \'reboot\', {});'),
+		'a program': svcAdd('system(\'reboot\');'),
+		'the call builtin': svcAdd('call(print, null, null, \'x\');'),
+		'a file': svcAdd('readfile(\'/etc/shadow\');'),
+		'the socket itself': svc('import { connect } from \'ubus\';', 'import { connect } from \'ubus\';\nimport * as socket from \'socket\';'),
+		'the status kept whole': svc('last = tile(read());', 'last = read();'),
+		'its input read': svcAdd('let x = req.args.cmd;'),
+		'no first line': tailnetService.replace(/^#![^\n]*\n/, '')
+	};
+	for (const [ name, src ] of Object.entries(SERVICE)) {
+		assert.notEqual(src, tailnetService, name + ': the mutation applies');
+		assert.throws(() => checkTailnetService(src), assert.AssertionError, name);
+	}
+	const modAdd = at(tailnetModule, '\tlet warnings = (type(st.Health) == \'array\') ? length(st.Health) : 0;\n'), mod = swap(tailnetModule);
+	const MODULE = {
+		'a second request': mod('\tif (s.send(REQUEST) !== length(REQUEST))\n', '\ts.send(\'PATCH /localapi/v0/prefs HTTP/1.0\\r\\n\\r\\n\');\n\tif (s.send(REQUEST) !== length(REQUEST))\n'),
+		'another request': mod(TAILNET_REQUEST, TAILNET_REQUEST.replace('GET /localapi/v0/status', 'POST /localapi/v0/login-interactive')),
+		'the prefs read': mod(TAILNET_REQUEST, TAILNET_REQUEST.replace('/status', '/prefs')),
+		'an Origin': mod(TAILNET_REQUEST, TAILNET_REQUEST.replace('Host: local-tailscaled.sock', 'Host: local-tailscaled.sock\\r\\nOrigin: http://192.0.2.1')),
+		'another socket': mod('const SOCK = \'/var/run/tailscale/tailscaled.sock\';', 'const SOCK = \'/tmp/other.sock\';'),
+		'a socket path assigned': modAdd('SOCK = \'/tmp/other.sock\';'),
+		'no time limit': mod('\tif (!wait(s, BUDGET_MS))\n\t\treturn fail(\'bad\');\n', ''),
+		'a longer one': mod('const BUDGET_MS = 1500;', 'const BUDGET_MS = 30000;'),
+		'an unbounded read': mod('\t\tif (length(text) > MAX_REPLY)\n\t\t\treturn fail(\'big\');\n', ''),
+		'a listener': modAdd('let l = socket.listen(\'/tmp/x.sock\');'),
+		'the login link': modAdd('let link = st.AuthURL;'),
+		'a field by a computed name': modAdd('let link = st[\'Auth\' + \'URL\'];'),
+		'another field': modAdd('let ends = self.Addrs;'),
+		'the health text': mod('let warnings = (type(st.Health) == \'array\') ? length(st.Health) : 0;', 'let warnings = (type(st.Health) == \'array\') ? length(st.Health) : 0, why = st.Health;'),
+		'any host name': mod('return (type(n.HostName) == \'string\' && match(n.HostName, RE_LABEL)) ? n.HostName : null;', 'return n.HostName;'),
+		'a looser label': mod('const RE_LABEL = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;', 'const RE_LABEL = /^.+$/;'),
+		'a file read': modAdd('let x = readfile(\'/etc/tailscale/tailscaled.state\');'),
+		'an import': mod('import * as socket from \'socket\';', 'import * as socket from \'socket\';\nimport { readfile } from \'fs\';'),
+		'a program': modAdd('system(\'tailscale up\');')
+	};
+	for (const [ name, src ] of Object.entries(MODULE)) {
+		assert.notEqual(src, tailnetModule, name + ': the mutation applies');
+		assert.throws(() => checkTailnetModule(src), assert.AssertionError, name);
 	}
 });
 

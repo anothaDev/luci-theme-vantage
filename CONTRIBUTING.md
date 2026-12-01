@@ -87,6 +87,7 @@ Each package has its own catalogue, generated with LuCI's own tools:
 | theme | `luci-theme-vantage/po/templates/vantage-theme.pot` | `luci-theme-vantage/po/<lang>/vantage-theme.po` |
 | access points add-on | `luci-app-vantage-aps/po/templates/vantage-aps.pot` | `luci-app-vantage-aps/po/<lang>/vantage-aps.po` |
 | traffic add-on | `luci-app-vantage-traffic/po/templates/vantage-traffic.pot` | `luci-app-vantage-traffic/po/<lang>/vantage-traffic.po` |
+| Tailscale add-on | `luci-app-vantage-tailscale/po/templates/vantage-tailscale.pot` | `luci-app-vantage-tailscale/po/<lang>/vantage-tailscale.po` |
 
 `dev/i18n/update.sh` needs git, perl and GNU gettext (Debian/Ubuntu:
 `apt install gettext`; macOS: `brew install gettext`). On its first run it
@@ -157,7 +158,8 @@ helper, run `dev/i18n/update.sh` and commit the templates with it.
 
 CI builds one language package per package and language
 (`luci-i18n-vantage-<lang>`, `luci-i18n-vantage-theme-<lang>`,
-`luci-i18n-vantage-aps-<lang>` and `luci-i18n-vantage-traffic-<lang>`,
+`luci-i18n-vantage-aps-<lang>`, `luci-i18n-vantage-traffic-<lang>` and
+`luci-i18n-vantage-tailscale-<lang>`,
 with `<lang>` as LuCI's package suffix, e.g. `zh-cn`) and checks each against
 your catalogues; there is nothing else to set up.
 

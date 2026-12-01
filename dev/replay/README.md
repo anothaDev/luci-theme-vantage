@@ -394,6 +394,25 @@ grant comes from an `--app-dir`'s ACL file). Numbers and names are
 invented. Combine it with the other modes. The contract, and how to try
 a provider of your own here: [`docs/TILES.md`](../../docs/TILES.md).
 
+## Tailscale tile (`--fixtures dev/replay/fixtures/tailscale`)
+
+luci-app-vantage-tailscale's tile (#188) without a tailscaled: with the
+package as `--app-dir` (its ACL group) and this fixtures directory, the
+session holds `vantage-tile-tailnet` and `vantage.tile.tailnet status`
+answers `tile.json`: what the add-on's module makes of `status.json`, a
+status in the shape tailscaled's LocalAPI answers (a router that serves
+a subnet and sends its traffic through an exit node, twelve peers, nine
+online, one health warning). `tests/tailscale.test.js` keeps the two
+alike. Addresses are documentation values, names invented. Combine it
+with `--tiles` for three providers.
+
+```sh
+node dev/replay/server.js --mirror ../vantage-mirror --port 8106 --demo \
+    --theme-dir luci-theme-vantage/htdocs/luci-static/vantage --theme vantage \
+    --app-dir luci-app-vantage --app-dir luci-app-vantage-tailscale \
+    --fixtures dev/replay/fixtures/tailscale
+```
+
 ## Per-device traffic (`--traffic`)
 
 Answers `luci.vantage.traffic hosts` as luci-app-vantage-traffic's rpcd

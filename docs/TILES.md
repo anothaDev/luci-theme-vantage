@@ -161,6 +161,13 @@ label that changes starts the item over. Data goes in a value, or in
 
 ## A complete example
 
+`luci-app-vantage-tailscale` in this repository is a provider of the
+other form, for data that a daemon has to be asked for: a small service
+of its own (ucode under procd, as an account that may only read) asks
+tailscaled while someone looks at the tile, publishes
+`vantage.tile.tailnet` on ubus and answers from memory, with a list of
+the devices online (`rows`).
+
 `dev/replay/tiles/` holds an example provider: the DNS numbers dnsmasq
 keeps, from its ubus `metrics`. `tests/tiles.test.js` runs it with ucode
 (where `$UCODE` points at a host ucode binary) against made-up metrics,

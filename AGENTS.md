@@ -6,7 +6,7 @@ things at more length.
 
 ## The project
 
-Four OpenWrt 25.12 LuCI packages (a theme, a dashboard and two optional
+Five OpenWrt 25.12 LuCI packages (a theme, a dashboard and three optional
 add-ons to it) plus offline tooling. No npm, no
 `package.json`, no build step for the UI: the files under `htdocs/` and
 `ucode/` ship as they are.
@@ -17,6 +17,7 @@ add-ons to it) plus offline tooling. No npm, no
 | `luci-app-vantage/` | Dashboard at `admin/dashboard`: views (`htdocs/.../view/vantage/overview.js`; `firewall.js`, the Network → Firewall → Overview tab), modules (`htdocs/.../vantage/*.js`), `app.css`, menu entry, rpcd ACL (`root/usr/share/rpcd/acl.d/`), rpcd ucode plugin `luci.vantage` (`root/usr/share/rpcd/ucode/luci.vantage`), executable rpcd plugin `luci.vantage.ports` (`root/usr/libexec/rpcd/luci.vantage.ports`: a DSA switch's own port counters, through `ethtool`), default `/etc/config/vantage`, `root/etc/uci-defaults/30_luci-app-vantage` (removes the packaged copy an upgrade leaves beside it) |
 | `luci-app-vantage-aps/` | Optional add-on: the access points a router's dashboard shows, read over SSH. Pairing page (`htdocs/.../view/vantage/aps.js`, Network → Access points), rpcd ucode plugin `luci.vantage.pair` (`root/usr/share/rpcd/ucode/luci.vantage-pair`), shared checks (`root/usr/share/ucode/vantage/aps.uc`), the collector daemon and the report command (`root/usr/libexec/vantage/`), init script, its own ACL groups and catalogue |
 | `luci-app-vantage-traffic/` | Optional, experimental add-on: per-device traffic from the router's connection tracking. Executable rpcd plugin `luci.vantage.traffic` (`root/usr/libexec/rpcd/luci.vantage.traffic`, a ucode script rpcd runs as a process), its removal script (`postrm` in the `Makefile`), its own ACL group and catalogue; nothing in `htdocs/` (the dashboard draws it); `dev/traffic/bench.uc` measures a read on a device |
+| `luci-app-vantage-tailscale/` | Optional add-on: a provider tile (`docs/TILES.md`) with the router's tailnet. Its service (`root/usr/libexec/vantage/tailnet`, ucode under procd as nobody, `root/etc/init.d/vantage-tailnet`) publishes `vantage.tile.tailnet`; its module (`root/usr/share/ucode/vantage/tailnet.uc`) reads tailscaled's LocalAPI and makes the tile; ubusd's rule that lets nobody publish that object (`root/usr/share/acl.d/vantage-tailnet.json`), the tile's ACL group (`vantage-tile-tailnet`), its removal script (`postrm` in the `Makefile`) and catalogue; nothing in `htdocs/` |
 | `dev/replay/` | Offline LuCI server that replays a recording; see its README |
 | `dev/build/` | `sdk-build.sh`: reproducible build in the OpenWrt SDK image (podman) |
 | `dev/icons/build.js` | Generates the status icon set; edit the generator, not the SVGs |
@@ -115,7 +116,17 @@ add-ons to it) plus offline tooling. No npm, no
    `/var/run/vantage-traffic` (root's, 0700, files 0600): its plugin's
    reads and writes are listed line by line in `test_acl_policy.js`, its
    answer holds MACs and byte counts only, and its one call is its own
-   group's; the dashboard's groups grant nothing of it.
+   group's; the dashboard's groups grant nothing of it. The Tailscale
+   add-on (`luci-app-vantage-tailscale`) runs nothing and writes
+   nothing: its service runs as nobody (which tailscaled lets read its
+   status and change nothing), ubusd's rule lets that account publish
+   `vantage.tile.tailnet` alone, and its module opens tailscaled's
+   socket (`/var/run/tailscale/tailscaled.sock`) and sends it one
+   request, `GET /localapi/v0/status`, within a time budget and a size
+   cap; the tile is made of the fields its module lists (never the login
+   link, keys, endpoints or owners), and its call is its own provider
+   group's (`vantage-tile-tailnet`). `test_acl_policy.js` pins the
+   service, the request and every line that reads a field.
 7. **Theme and app stay independent.** The app is styled only through the
    theme's `--v-*` custom properties, each with a fallback, and its classes
    are `vt-*` scoped under `.vt-app`. The theme doesn't style app
@@ -205,7 +216,8 @@ the result.
   catalogues; CI fails on `dev/i18n/update.sh --check` otherwise.
   Catalogues are `luci-app-vantage/po/<lang>/vantage.po`,
   `luci-app-vantage-aps/po/<lang>/vantage-aps.po`,
-  `luci-app-vantage-traffic/po/<lang>/vantage-traffic.po` and
+  `luci-app-vantage-traffic/po/<lang>/vantage-traffic.po`,
+  `luci-app-vantage-tailscale/po/<lang>/vantage-tailscale.po` and
   `luci-theme-vantage/po/<lang>/vantage-theme.po`; nothing else goes in
   `po/`.
 - Comments are short and say why, not what.

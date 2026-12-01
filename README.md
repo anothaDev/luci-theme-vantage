@@ -25,9 +25,9 @@ replaced. The router and the larger access point are generated.</sub></p>
 
 Two packages that work together or alone: the theme doesn't need the
 dashboard, and the dashboard on its own works under any LuCI theme. A
-third, optional one adds your other access points to the dashboard, and
-a fourth, optional and experimental, the traffic of devices that share a
-port.
+third, optional one adds your other access points to the dashboard, a
+fourth, optional and experimental, the traffic of devices that share a
+port, and a fifth, optional, a Tailscale tile.
 
 **The dashboard** (`luci-app-vantage`) is the page you land on after login.
 
@@ -47,6 +47,10 @@ port.
   `luci-app-vantage-traffic`, experimental). On a router, devices that
   share a port get the traffic that passes the router for each of them,
   from the router's own connection tracking. No firewall rules.
+- **Your tailnet** (optional add-on `luci-app-vantage-tailscale`). A tile
+  with the router's Tailscale state as tailscaled reports it: its
+  addresses, subnet routes, exit node, DERP region, peers online,
+  warnings and the devices online with their addresses. Read-only.
 - **Every client, by name.** Your alias, a name from DHCP, mDNS, WPS or
   reverse DNS, or else the vendor. You get signal, link rate, Wi-Fi
   generation, live traffic and an experience score that explains itself.
@@ -248,6 +252,12 @@ the [spec](docs/SPEC.md#6-security-requirements).
   MAC address and two byte counts per device, and it has its own permission
   (`luci-app-vantage-traffic`), since it shows how much each device
   sends and receives.
+- **The Tailscale tile reads, as nobody.** `luci-app-vantage-tailscale`
+  runs a small service as the account nobody, which tailscaled lets read
+  its status and change nothing; it asks for that status while someone
+  looks at the tile and passes on names, addresses, routes and counts,
+  never the login link or keys. Its permission is its own
+  (`vantage-tile-tailnet`).
 - **Extras are separate permissions.** Naming devices and silencing a
   device's signal warning (`luci-app-vantage-names`) and reverse DNS
   (`luci-app-vantage-rdns`) are their own groups, so you can leave them

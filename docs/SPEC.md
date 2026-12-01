@@ -1732,6 +1732,63 @@ dashboard package itself stays read-only.
   so the report runs then too, asked for by name; the host key is pinned
   either way.
 
+### Tailscale tile (`luci-app-vantage-tailscale`)
+
+An optional package puts the router's Tailscale state on the dashboard
+as a provider tile (above), `vantage.tile.tailnet` (#188; #174 had a
+community package do the same). Read-only: no button, no setting, no
+page; the dashboard learns of it from the login's ACL and draws it as
+any provider's.
+
+- **Where the read runs.** A small service of its own
+  (`/usr/libexec/vantage/tailnet`, ucode under procd,
+  `/etc/init.d/vantage-tailnet`) publishes the object on ubus and
+  answers `status` from memory; rpcd only checks the caller's ACL. It
+  runs as `nobody`: tailscaled serves its LocalAPI socket to every local
+  account with peer credentials and lets one that is not root, its
+  operator or its own account read and nothing more, so the service
+  cannot change Tailscale whatever it sends. ubusd lets `nobody` publish
+  that one object (`/usr/share/acl.d/vantage-tailnet.json`, read at a
+  hangup the init script sends). Each call is a viewer: for 60 s after
+  the last one the service reads every 10 s (the tile's `every`); a
+  call that finds no reading younger than 15 s reads first; with no
+  viewer it reads nothing. It keeps the last tile, never the status.
+- **The read.** One request on tailscaled's socket,
+  `/var/run/tailscale/tailscaled.sock`:
+  `GET /localapi/v0/status HTTP/1.0` with the Host tailscale's client
+  sends and no Origin or Referer (tailscaled refuses either), no body,
+  1.5 s at most for the connect, the send and the answer, 1 MiB at most.
+  Anything but a 200 with a JSON object is no reading: the tile says
+  which (not running, not allowed to read, no answer in time, too large,
+  not readable), never a number.
+- **What is passed on.** Of the status: `BackendState` (a state other
+  than Running is a note: logged out, waiting for approval, stopped,
+  starting, unknown), the count of `Health` (never its text), Self's
+  name, addresses, `PrimaryRoutes` (the subnet routes it serves; not the
+  advertised ones awaiting approval, which only the prefs hold),
+  `ExitNodeOption` (offered and approved) and `Relay` (its home DERP
+  region), `ExitNodeStatus` (the exit node in use, by its name, and
+  whether it is online), and each peer's name, addresses and `Online`.
+  A name is one DNS label (the first of the MagicDNS name, else a host
+  name that is one, else the device goes by its address), an address
+  and a prefix as ucode writes them, a region a short code: no text of
+  another device's choosing. Never `AuthURL`, a key, an endpoint
+  (`Addrs`, `CurAddr`), an owner or the tailnet's name. The list
+  (`rows`) is this router, then the peers online by name; `total` counts
+  all of them, so "+n more" is true past the eighth.
+- **Pinned** in `security-tests/test_acl_policy.js`: the group, ubusd's
+  rule, the account, the service's one object and method, the one
+  request, the bounds, and every line that reads a field of the status.
+  `tests/tailscale.test.js` runs the module against a fake LocalAPI on a
+  unix socket (running with peers, logged out with a login link, stopped,
+  a reply of more than 1 MiB, one that never comes or drips, garbage, a
+  403, a socket it may not open) and the service under doubles of ubus
+  and uloop.
+- **Not verified here**, only on a device: the socket's mode and
+  tailscaled's answer to `nobody` on OpenWrt's build, procd's `user`,
+  ubusd taking the rule at the hangup, and `ucode-mod-socket` on
+  OpenWrt 24.10.
+
 ### Per-device traffic (`luci-app-vantage-traffic`, experimental)
 
 An optional package gives the dashboard a rate for wired hosts that
