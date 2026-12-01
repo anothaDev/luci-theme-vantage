@@ -296,6 +296,8 @@ test('replay server: --upnp answers luci.upnp get_status with eight maps and add
 			assert.equal(r.result[1].rules.length, 8);
 			/* --wired's named hosts get the first maps, by the names its host hints give them */
 			assert.deepEqual([ ...new Set(r.result[1].rules.map(x => x.host_hint).filter(Boolean)) ], [ 'desktop', 'nas', 'printer' ]);
+			/* the scene's own invented maps, served as they are in --demo: demo.js rewrites recorded replies only */
+			assert.deepEqual(r.result[1].rules.map(x => x.descr), require('../dev/replay/upnp').MAPS.map(m => m[4]));
 			assert.equal((await call(ZERO, 'luci.upnp', 'get_status')).error.code, -32002, 'not without the login');
 			assert.doesNotMatch(log, /unknown call[^\n]*luci\.upnp/);
 		}

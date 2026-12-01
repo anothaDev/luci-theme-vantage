@@ -535,6 +535,7 @@ mirror and consistent within a run:
 | bridge ids (`8000.<mac>`), bare 12 digits after `mac`/`bssid`, a known MAC's last three bytes after `_`/`-` (`ESP_xxxxxx`), EUI-64 identifiers (`a65e60fffe112233`, colon form), solicited-node groups | the matching demo MAC / identifier |
 | DUIDs in text (`DUID ...`, `duid=`, `client-id`) | `0004 00005e0053xx...` |
 | a recorded RPC error (its message and data are the device's own text) | the code is kept, the message is `Recorded error`, the data is dropped |
+| UPnP port maps (`luci.upnp get_status`): `host_hint`; `descr`, the text a client's software chose for its map | a client name, like other clients' (none where it is too short or a generic word to map); `Port map <n>`, one per original, in that reply only (miniupnpd's own `NAT-PMP <port> <proto>` is kept); internal addresses like all others |
 | `Serial :` lines, `SerialNumber:`, `serial=`/`sn=` in text | zeros |
 | uci free text (default-deny): any string under an option not known to be technical (`description`, `notes`, firewall rule `name`, uhttpd `commonname`/`location`/`organization`, NTP servers outside `*.pool.ntp.org`/`*.openwrt.org`, ...) unless it looks technical itself | `<option>-<n>` or `host<n>.example.net`, also where the same text appears elsewhere (nft comments, logs); fw4's default rule names and the `luci` config are kept |
 

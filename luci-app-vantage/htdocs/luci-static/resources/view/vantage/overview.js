@@ -144,6 +144,9 @@ var WG_PEERS = 5;                     /* peers a tunnel lists before "+n more" *
 var UPNP_MS = 30 * 1000;
 var UPNP_SLOW_MS = 1000;
 var UPNP_ROWS = 6;                    /* maps the tile lists before "+n more" */
+/* how long a poll waits for it (askUpnp), as for a switch chip's
+   counters: a slow answer holds up no poll, and is the next one's */
+var UPNP_WAIT_MS = 2 * 1000;
 /* Provider tiles (#129): tiles another package fills with data, never
    with markup or script. A provider is the ubus object vantage.tile.<id>
    (id: a-z, 1-7 letters) of that package, with one method, status, which
@@ -221,9 +224,11 @@ var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstan
    port maps clients made through UPnP IGD and PCP/NAT-PMP; it takes no
    argument and writes nothing (delete_rule, which removes one, is not
    declared). No group of the dashboard grants it: the package's own
-   group does, so only a login that holds that one asks (askUpnp). A
-   failed call is rejected: {} would read as no maps */
-var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true });
+   group does, so only a login that holds that one asks (askUpnp). In a
+   request of its own (nobatch): the plugin runs nft inside rpcd, and a
+   slow answer would hold back every other reply of the poll. A failed
+   call is rejected: {} would read as no maps */
+var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true, nobatch: true });
 /* LuCI's own (its switch page's): link and speed of a switch's ports, in
    result. The whole reply, and a failed call rejected: a default [] would
    read as every port down */
@@ -1416,32 +1421,40 @@ return view.extend({
 	   load. Where the first answer says the call is not there
 	   (WG_ABSENT) it is not asked again on this page (upnpOff); once it
 	   has answered, an object that went away is asked for again after
-	   WG_RETRY_MS. After an answer the
-	   next question waits UPNP_MS, longer after a slow one; until then a
-	   poll gets the last answer. A call that failed otherwise is asked
-	   again with the next slow poll: the last answer stands while it is
-	   under WG_RETRY_MS old, and after that the reply is none, which
-	   the tile says it cannot read, never "no maps" */
+	   WG_RETRY_MS. After an answer the next question waits UPNP_MS,
+	   longer after a slow one; until then a poll gets the last answer.
+	   A call that failed otherwise is asked again with the next slow
+	   poll: the last answer stands while it is under WG_RETRY_MS old,
+	   and after that the reply is none, which the tile says it cannot
+	   read, never "no maps". The poll waits for the call UPNP_WAIT_MS at
+	   most, with the last answer meanwhile; a call that stays out is not
+	   made again beside itself, and its answer, late, is the next
+	   poll's */
 	askUpnp: function() {
 		var self = this, now = Date.now(), w = this.upnpWait;
 		if (this.upnpOff) return Promise.resolve(null);
-		if (w && now >= w.from && now < w.until) return Promise.resolve(this.upnpLast || null);
+		if (this.upnpCall || (w && now >= w.from && now < w.until)) return Promise.resolve(this.upnpLast || null);
 		if (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);
 		return this.upnpMay.then(function(may) {
 			if (may !== true) { self.upnpOff = true; return null; }
 			var asked = Date.now();
-			return callUpnp().then(function(v) {
+			var call = self.upnpCall = callUpnp().then(function(v) {
 				return { reply: v && typeof v === 'object' && !Array.isArray(v) ? v : null };
 			}, function(e) {
 				return { absent: WG_ABSENT.test(String(e && e.message)) };
 			}).then(function(a) {
 				var at = Date.now(), took = at - asked, last = self.upnpLast;
+				self.upnpCall = null;
 				if (a.absent && !self.upnpAnswered) { self.upnpOff = true; return null; }
 				if (a.reply) self.upnpAnswered = true;
 				self.upnpLast = a.reply ? { reply: a.reply, at: at } : !a.absent && last && last.reply && at - last.at < WG_RETRY_MS ? last : { reply: null, at: at };
 				var wait = a.absent ? WG_RETRY_MS : Math.max(slowWait(took, UPNP_SLOW_MS), a.reply ? UPNP_MS : 0);
 				self.upnpWait = wait ? { from: at, until: at + wait } : null;
 				return self.upnpLast;
+			});
+			return new Promise(function(resolve) {
+				var timer = setTimeout(function() { resolve(self.upnpLast || null); }, UPNP_WAIT_MS);
+				call.then(function(v) { clearTimeout(timer); resolve(v); });
 			});
 		});
 	},
@@ -2074,15 +2087,17 @@ return view.extend({
 		if (Object.keys(r.rates).length || !Object.keys(counters).length) st.wgRates = r.rates;
 	},
 
-	/* UPnP: the maps of the poll's answer (upnp: { reply, at } or null)
-	   and when it came in, or null where there is none to read (a failed
-	   call, a reply not in the plugin's form): not "no maps". The first
-	   one that can be read makes the tile, which then stays for the
-	   session (m.upnp), as a tunnel keeps the WireGuard tile */
+	/* UPnP: the maps of the poll's answer (upnp: { reply, at } or null),
+	   whether the reply had more than were looked at, and when it came
+	   in; or null where there is none to read (a failed call, a reply
+	   not in the plugin's form, rules of which none can be read): not
+	   "no maps". The first one that can be read makes the tile, which
+	   then stays for the session (m.upnp), as a tunnel keeps the
+	   WireGuard tile */
 	noteUpnp: function(m, u) {
-		var st = this.st, maps = u && u.reply ? model.upnp(u.reply) : null;
-		st.upnp = maps ? { maps: maps, at: u.at } : null;
-		if (maps) st.upnpSeen = true;
+		var st = this.st, r = u && u.reply ? model.upnp(u.reply) : null;
+		st.upnp = r ? { maps: r.maps, more: r.more, at: u.at } : null;
+		if (r) st.upnpSeen = true;
 		m.upnp = st.upnpSeen === true;
 	},
 
@@ -5718,13 +5733,17 @@ return view.extend({
 	   Only read, and neutral: each map passed the router's own rules
 	   for them, and a port says nothing certain of what listens there.
 	   A reply that cannot be read, or none, says so in words, never
-	   that there are no maps */
+	   that there are no maps. LuCI's plugin lists the IPv4 maps only:
+	   the count and the empty tile say IPv4, and a footnote that
+	   openings for IPv6 addresses are not listed. A reply cut at the
+	   model's cap counts "or more" */
 	paintUpnp: function() {
 		if (!this.m.upnp) return;
-		var self = this, u = this.st.upnp, el = this.el;
-		txt(el.upnpSum, u && u.maps.length ? fmt.N_(u.maps.length, '%d port map', '%d port maps').format(u.maps.length) : '');
-		if (!u || !u.maps.length) {
-			patch(el.upnp, [ E('p', { 'class': 'vt-empty-inline' }, [ u ? _('No port maps right now.') : _('Can\'t tell right now: the port maps could not be read.') ]) ]);
+		var self = this, u = this.st.upnp, el = this.el, n = u ? u.maps.length : 0;
+		txt(el.upnpSum, !n ? '' : (u.more ? fmt.N_(n, '%d or more IPv4 port map', '%d or more IPv4 port maps') : fmt.N_(n, '%d IPv4 port map', '%d IPv4 port maps')).format(n));
+		var foot = E('p', { 'class': 'vt-hint vt-upnp-foot' }, [ _('Ports opened for IPv6 addresses are not listed here.') ]);
+		if (!n) {
+			patch(el.upnp, [ E('p', { 'class': 'vt-empty-inline' }, [ u ? _('No IPv4 port maps right now.') : _('Can\'t tell right now: the port maps could not be read.') ]), u ? foot : '' ]);
 			return;
 		}
 		var who = Object.create(null), age = (Date.now() - u.at) / 1000, all = this.ui.upnpOpen === true;
@@ -5748,7 +5767,8 @@ return view.extend({
 				]);
 			})),
 			u.maps.length > UPNP_ROWS ? E('button', { 'type': 'button', 'class': 'vt-upnp-more', 'aria-expanded': String(all), 'click': function() { self.toggleUpnp(); } },
-				[ all ? _('Show fewer') : _('+%d more').format(u.maps.length - UPNP_ROWS) ]) : ''
+				[ all ? _('Show fewer') : _('+%d more').format(u.maps.length - UPNP_ROWS) ]) : '',
+			foot
 		]);
 	},
 

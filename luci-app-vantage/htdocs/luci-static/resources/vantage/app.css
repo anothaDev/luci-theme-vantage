@@ -1548,6 +1548,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-upnp-host { font-weight: var(--vt-fw-semibold); line-height: 1.3; }
 .vt-app .vt-upnp-desc { font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
 .vt-app .vt-upnp-port { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); white-space: nowrap; }
+/* what the tile cannot list (IPv6 openings): a quiet last line */
+.vt-app .vt-upnp-foot { margin: 4px 0 0; }
 
 /* Ports: a cell per Ethernet port, as many in a row as fit and no wider
    than they need, so two ports do not stretch over a wide tile. A port

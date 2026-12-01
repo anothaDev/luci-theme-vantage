@@ -3,8 +3,9 @@
    of LuCI's own luci.upnp get_status (luci-app-upnp's rpcd plugin, the
    call of its status page); the view, which asks only where LuCI's menu
    lets this login open the UPnP page (the entry the firewall overview
-   looks for), with the slow part of the poll and at most every 30 s, and
-   draws the maps read-only; the layout, where the tile exists only then;
+   looks for), with the slow part of the poll and at most every 30 s, in
+   a request of its own that no poll waits on for more than 2 s, and
+   draws the maps read-only (IPv4 ones: the plugin lists no others); the layout, where the tile exists only then;
    and the replay's --upnp scene. Without the package, or for a login
    without its group, nothing changes: no call, the same layouts. The
    view runs with stub LuCI modules, as in view.test.js; its helpers for
@@ -98,7 +99,7 @@ const GONE = 'RPC call to luci.upnp/get_status failed with error -32000: Object 
 
 test('model.upnp: the plugin\'s answer, checked: by external port, then protocol; the lease\'s end only where it has one', () => {
 	const now = 1700000000;
-	const maps = model.upnp({ rules: [
+	const r = model.upnp({ rules: [
 		rule('UDP', 51413, '192.0.2.23', 51413, { num: '1', descr: ' Transmission at 51413 ', expires: -now, host_hint: 'laptop.lan' }),
 		rule('TCP', 51413, '192.0.2.23', 51413, { num: '2', descr: 'Transmission at 51413', expires: -now, host_hint: 'laptop.lan' }),
 		rule('udp', '3074', '192.0.2.41', '3074', { num: '3', descr: 'Game console', expires: 3480.6, host_hint: 'console' }),
@@ -106,7 +107,8 @@ test('model.upnp: the plugin\'s answer, checked: by external port, then protocol
 		/* a map no lease line names (24.10's plugin, or a lease file not read): no description, no end, no hint */
 		rule('UDP', 9308, '192.0.2.88', 9308)
 	] });
-	assert.deepEqual(maps, [
+	assert.equal(r.more, false);
+	assert.deepEqual(r.maps, [
 		{ proto: 'UDP', extport: 3074, addr: '192.0.2.41', intport: 3074, descr: 'Game console', hint: 'console', expires: 3480 },
 		{ proto: 'TCP', extport: 8443, addr: '192.0.2.250', intport: 443, descr: 'Camera', hint: null, expires: 86400 },
 		{ proto: 'UDP', extport: 9308, addr: '192.0.2.88', intport: 9308, descr: '', hint: null, expires: null },
@@ -114,12 +116,16 @@ test('model.upnp: the plugin\'s answer, checked: by external port, then protocol
 		{ proto: 'UDP', extport: 51413, addr: '192.0.2.23', intport: 51413, descr: 'Transmission at 51413', hint: 'laptop', expires: null }
 	]);
 	/* an end below zero: the plugin's arithmetic for a map without one (0 less now), or one just run out */
-	assert.deepEqual([ -1, 0, -now, 1, 604800, 2 ** 32, Infinity, NaN, '600', null ].map(e => model.upnp({ rules: [ rule('TCP', 80, '192.0.2.5', 80, { expires: e }) ] })[0].expires),
+	assert.deepEqual([ -1, 0, -now, 1, 604800, 2 ** 32, Infinity, NaN, '600', null ].map(e => model.upnp({ rules: [ rule('TCP', 80, '192.0.2.5', 80, { expires: e }) ] }).maps[0].expires),
 		[ null, null, null, 1, 604800, null, null, null, null, null ]);
 	/* no reply in the plugin's form is not "no maps" */
 	for (const r of [ null, undefined, 'x', 7, [], [ rule('TCP', 80, '192.0.2.5', 80) ], {}, { rules: 'x' }, { rules: {} }, { result: 'OK' } ])
 		assert.equal(model.upnp(r), null, JSON.stringify(r));
-	assert.deepEqual(model.upnp({ rules: [] }), []);
+	assert.deepEqual(model.upnp({ rules: [] }), { maps: [], more: false });
+	/* the answer of a real router (OpenWrt 24.10.8, luci-app-upnp 26.301), its form exactly: num as text, a lease
+	   with its end, host_hint null where no hint names the address */
+	const real = JSON.parse('{ "rules": [ { "num": "1", "proto": "TCP", "extport": 51413, "intaddr": "192.0.2.23", "intport": 51413, "descr": "Transmission at 51413", "expires": 592, "host_hint": null } ] }');
+	assert.deepEqual(model.upnp(real), { maps: [ { proto: 'TCP', extport: 51413, addr: '192.0.2.23', intport: 51413, descr: 'Transmission at 51413', hint: null, expires: 592 } ], more: false });
 });
 
 test('model.upnp: junk is left out, one external port and protocol once, at most 256, text made safe', () => {
@@ -127,21 +133,27 @@ test('model.upnp: junk is left out, one external port and protocol once, at most
 	const junk = [ null, 'x', 7, [ ok ], rule('', 80, '192.0.2.5', 80), rule('T', 81, '192.0.2.5', 80), rule('TCP-IP', 82, '192.0.2.5', 80), rule(6, 83, '192.0.2.5', 80),
 		rule('TCP', 0, '192.0.2.5', 80), rule('TCP', 65536, '192.0.2.5', 80), rule('TCP', 84.5, '192.0.2.5', 80), rule('TCP', '85x', '192.0.2.5', 80), rule('TCP', 86, '192.0.2.5', 0),
 		rule('TCP', 87, '192.0.2.256', 80), rule('TCP', 88, '2001:db8::5', 80), rule('TCP', 89, null, 80), rule('TCP', 90, '192.0.2.05', 80), rule('TCP', 91, ' 192.0.2.5', 80) ];
-	assert.deepEqual(model.upnp({ rules: junk.concat([ ok ]) }).map(m => m.extport), [ 80 ]);
+	assert.deepEqual(model.upnp({ rules: junk.concat([ ok ]) }).maps.map(m => m.extport), [ 80 ]);
+	/* rules of which none can be read say nothing: not "no maps" */
+	assert.equal(model.upnp({ rules: junk }), null);
+	assert.equal(model.upnp({ rules: [ null ] }), null);
 	/* the same external port and protocol twice (nft and iptables both listing it): the first */
 	const two = model.upnp({ rules: [ rule('TCP', 80, '192.0.2.5', 8080, { descr: 'first' }), rule('TCP', 80, '192.0.2.6', 80, { descr: 'second' }), rule('UDP', 80, '192.0.2.6', 80) ] });
-	assert.deepEqual(two.map(m => [ m.proto, m.extport, m.descr ]), [ [ 'TCP', 80, 'first' ], [ 'UDP', 80, '' ] ]);
-	/* a router with thousands: the first 256 are read */
-	const many = Array.from({ length: 3000 }, (x, i) => rule('UDP', 1000 + i, '192.0.2.7', 1000 + i));
-	const read = model.upnp({ rules: many });
-	assert.equal(read.length, 256);
-	assert.deepEqual([ read[0].extport, read[255].extport ], [ 1000, 1255 ]);
+	assert.deepEqual(two.maps.map(m => [ m.proto, m.extport, m.descr ]), [ [ 'TCP', 80, 'first' ], [ 'UDP', 80, '' ] ]);
+	/* a router with thousands: the first 256 are read, and the answer says there were more */
+	const many = n => Array.from({ length: n }, (x, i) => rule('UDP', 1000 + i, '192.0.2.7', 1000 + i));
+	const read = model.upnp({ rules: many(3000) });
+	assert.deepEqual([ read.maps.length, read.more ], [ 256, true ]);
+	assert.deepEqual([ read.maps[0].extport, read.maps[255].extport ], [ 1000, 1255 ]);
+	assert.deepEqual([ model.upnp({ rules: many(256) }).more, model.upnp({ rules: many(257) }).more ], [ false, true ]);
+	/* and where none of those looked at can be read, nothing can be told, whatever lies past them */
+	assert.equal(model.upnp({ rules: Array(256).fill(junk[4]).concat(many(10)) }), null);
 	/* a client's description and a host hint are text, made safe and cut; an address is no name */
 	const t = model.upnp({ rules: [ rule('TCP', 80, '192.0.2.5', 80, { descr: '<img src=x onerror=alert(1)>‮' + 'x'.repeat(100), host_hint: '192.0.2.5' }),
 		rule('TCP', 81, '192.0.2.5', 80, { descr: 7, host_hint: { name: 'x' } }) ] });
-	assert.equal(t[0].descr, '<img src=x onerror=alert(1)>�' + 'x'.repeat(34) + '…');
-	assert.equal(Array.from(t[0].descr).length, 64);
-	assert.deepEqual([ t[0].hint, t[1].descr, t[1].hint ], [ null, '', null ]);
+	assert.equal(t.maps[0].descr, '<img src=x onerror=alert(1)>�' + 'x'.repeat(34) + '…');
+	assert.equal(Array.from(t.maps[0].descr).length, 64);
+	assert.deepEqual([ t.maps[0].hint, t.maps[1].descr, t.maps[1].hint ], [ null, '', null ]);
 });
 
 /* ---------------------------------------------------------------- polls */
@@ -216,7 +228,42 @@ test('UPnP: with the slow poll, without arguments, then not for 30 s; between, t
 	await c.poll(5e3);
 	assert.equal(c.asked, 4);
 	/* its declaration: LuCI's object and method, no parameters, a failed call rejected */
-	assert.ok(VIEW_SRC.includes("var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true });"));
+	assert.ok(VIEW_SRC.includes("var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true, nobatch: true });"));
+}));
+
+/* the call in a request of its own (nobatch), and no poll waits for it more than 2 s: here the wait is cut short */
+test('UPnP: a slow call holds up no poll: the last answer meanwhile, no second call while it is out, its late answer the next poll\'s', () => upnpPolls(async c => {
+	const saved = global.setTimeout;
+	global.setTimeout = (f, ms) => saved(f, ms === 2000 ? 5 : ms);
+	try {
+		const one = { rules: [ rule('TCP', 80, '192.0.2.5', 80) ] }, two = { rules: [] };
+		let late = null;
+		c.answer = () => new Promise(r => { late = r; });
+		/* the page's first poll: no answer in time, no tile yet; it does not wait on */
+		assert.equal(await c.poll(0), null);
+		assert.equal(c.asked, 1);
+		late(one);
+		await new Promise(r => saved(r, 0));
+		const a = await c.poll(5e3);
+		assert.deepEqual(a, { reply: one, at: 1e12 }, 'the late answer is the next poll\'s');
+		assert.equal(c.asked, 1, 'and asks nothing then');
+		/* thirty seconds on: out again; the last answer, and no second call beside it */
+		c.answer = () => new Promise(r => { late = r; });
+		assert.equal(await c.poll(30e3), a);
+		assert.equal(await c.poll(5e3), a);
+		assert.equal(c.asked, 2);
+		c.t += 10e3;
+		late(two);
+		await new Promise(r => saved(r, 0));
+		assert.deepEqual(await c.poll(0), { reply: two, at: c.t });
+		/* it took 15 s: the next question ten times as late */
+		c.answer = () => Promise.resolve(one);
+		for (let i = 0; i < 29; i++) await c.poll(5e3);
+		assert.equal(c.asked, 2);
+		await c.poll(5e3);
+		assert.equal(c.asked, 3);
+	} finally { global.setTimeout = saved; }
+	assert.match(VIEW_SRC, /^var UPNP_WAIT_MS = 2 \* 1000;$/m);
 }));
 
 test('UPnP: where the first answer says the call is not there, never again; any other failure is asked at the next poll', () => upnpPolls(async c => {
@@ -282,12 +329,12 @@ function noted(self, u) { const m = {}; self.noteUpnp(m, u); return m.upnp; }
 test('UPnP: the tile exists from the first answer that can be read, maps or none, and stays for the session', () => {
 	const self = Object.create(view);
 	self.st = {};
-	for (const u of [ null, { reply: null, at: 1 }, { reply: {}, at: 1 }, { reply: { rules: 'x' }, at: 1 } ]) {
+	for (const u of [ null, { reply: null, at: 1 }, { reply: {}, at: 1 }, { reply: { rules: 'x' }, at: 1 }, { reply: { rules: [ 'x', {} ] }, at: 1 } ]) {
 		assert.equal(noted(self, u), false, JSON.stringify(u));
 		assert.equal(self.st.upnp, null);
 	}
 	assert.equal(noted(self, { reply: { rules: [] }, at: 5 }), true, 'the service on with no map, or off: no map either way');
-	assert.deepEqual(self.st.upnp, { maps: [], at: 5 });
+	assert.deepEqual(self.st.upnp, { maps: [], more: false, at: 5 });
 	/* a failed call, an answer that cannot be read: the tile stays and has nothing to read (not "no maps") */
 	assert.equal(noted(self, { reply: null, at: 10 }), true);
 	assert.equal(self.st.upnp, null);
@@ -333,7 +380,7 @@ const rows = self => self.el.upnp.find('vt-upnp-map').map(r => ({
 
 test('UPnP tile: a row a map, by external port; the device by the dashboard\'s own name for its address, else LuCI\'s hint, else the address', () => withDom(() => {
 	const self = tile(EIGHT(), 25);
-	assert.equal(self.el.upnpSum.textContent, '8 port maps');
+	assert.equal(self.el.upnpSum.textContent, '8 IPv4 port maps');
 	const r = rows(self);
 	assert.deepEqual(r.map(x => [ x.port, x.host, x.desc, x.left ]), [
 		[ 'TCP 3074', 'Living room console', 'Game console', 'Expires in 59m 35s' ],
@@ -354,6 +401,21 @@ test('UPnP tile: a row a map, by external port; the device by the dashboard\'s o
 	/* the rest behind "+n more" */
 	const more = self.el.upnp.find('vt-upnp-more');
 	assert.deepEqual(more.map(b => [ b.tag, b.getAttribute('type'), b.textContent, b.getAttribute('aria-expanded') ]), [ [ 'button', 'button', '+2 more', 'false' ] ]);
+	/* last, quietly: what the tile cannot list */
+	const last = self.el.upnp.children.slice(-1)[0];
+	assert.deepEqual([ last.tag, last.getAttribute('class'), last.textContent ], [ 'p', 'vt-hint vt-upnp-foot', 'Ports opened for IPv6 addresses are not listed here.' ]);
+}));
+
+test('UPnP tile: a reply cut at the model\'s cap is counted as "or more", never as an exact number', () => withDom(() => {
+	const many = n => ({ rules: Array.from({ length: n }, (x, i) => rule('UDP', 1000 + i, '192.0.2.7', 1000 + i)) });
+	const self = tile(many(3000));
+	assert.equal(self.el.upnpSum.textContent, '256 or more IPv4 port maps');
+	assert.equal(self.el.upnp.find('vt-upnp-more')[0].textContent, '+250 more');
+	assert.equal(tile(many(256)).el.upnpSum.textContent, '256 IPv4 port maps', 'all of them read: the count');
+	/* a cut reply where some of those looked at cannot be read: those that can, "or more" */
+	const mixed = many(300);
+	mixed.rules[0].intaddr = 'x';
+	assert.equal(tile(mixed).el.upnpSum.textContent, '255 or more IPv4 port maps');
 }));
 
 test('UPnP tile: "+n more" opens the other maps and "Show fewer" folds them; a poll keeps the choice; six or fewer fold nothing', () => withDom(() => {
@@ -369,8 +431,8 @@ test('UPnP tile: "+n more" opens the other maps and "Show fewer" folds them; a p
 	assert.equal(rows(self).length, 6);
 	const six = { rules: EIGHT().rules.slice(0, 6) };
 	const few = tile(six, 5);
-	assert.deepEqual([ rows(few).length, few.el.upnp.find('vt-upnp-more').length, few.el.upnpSum.textContent ], [ 6, 0, '6 port maps' ]);
-	assert.equal(tile({ rules: six.rules.slice(0, 1) }).el.upnpSum.textContent, '1 port map');
+	assert.deepEqual([ rows(few).length, few.el.upnp.find('vt-upnp-more').length, few.el.upnpSum.textContent ], [ 6, 0, '6 IPv4 port maps' ]);
+	assert.equal(tile({ rules: six.rules.slice(0, 1) }).el.upnpSum.textContent, '1 IPv4 port map');
 }));
 
 test('UPnP tile: no map, or nothing to read, said in words, never an all-clear for a failed call; only text from the data, nothing to delete', () => withDom(() => {
@@ -378,7 +440,9 @@ test('UPnP tile: no map, or nothing to read, said in words, never an all-clear f
 	const off = tile(undefined);
 	assert.deepEqual([ off.m.upnp, off.el.upnp.childNodes.length, off.el.upnpSum.textContent ], [ false, 0, '' ]);
 	const self = tile({ rules: [] });
-	assert.deepEqual(self.el.upnp.children.map(n => [ n.tag, n.getAttribute('class'), n.textContent ]), [ [ 'p', 'vt-empty-inline', 'No port maps right now.' ] ]);
+	/* none: of IPv4, which is all the reply lists; that IPv6 openings are not listed, said beside it */
+	assert.deepEqual(self.el.upnp.children.map(n => [ n.tag, n.getAttribute('class'), n.textContent ]),
+		[ [ 'p', 'vt-empty-inline', 'No IPv4 port maps right now.' ], [ 'p', 'vt-hint vt-upnp-foot', 'Ports opened for IPv6 addresses are not listed here.' ] ]);
 	assert.equal(self.el.upnpSum.textContent, '');
 	/* then the call fails long enough: the maps cannot be read, which is not "no maps" */
 	tile(EIGHT(), 0, self);
@@ -386,6 +450,9 @@ test('UPnP tile: no map, or nothing to read, said in words, never an all-clear f
 	assert.equal(self.el.upnp.textContent, 'Can\'t tell right now: the port maps could not be read.');
 	assert.equal(self.el.upnpSum.textContent, '', 'and no count');
 	tile({ rules: 'x' }, 65, self);
+	assert.equal(self.el.upnp.textContent, 'Can\'t tell right now: the port maps could not be read.');
+	/* and rules of which none can be read: not "none" either */
+	tile({ rules: [ rule('TCP', 0, '192.0.2.5', 80), rule('TCP', 80, 'x', 80) ] }, 70, self);
 	assert.equal(self.el.upnp.textContent, 'Can\'t tell right now: the port maps could not be read.');
 	/* what a client put in its description, and what the hints say, reach the page as text only */
 	tile({ rules: [ rule('TCP', 80, '192.0.2.5', 80, { descr: '<img src=x onerror=alert(1)>', host_hint: '<b>x</b>' }) ] }, 0, self);
@@ -519,11 +586,11 @@ test('--upnp: eight maps in the form luci-app-upnp\'s plugin gives, for the repl
 	}
 	assert.deepEqual(r.rules.map(x => x.host_hint || null), [ 'desktop', 'desktop', 'nas', 'nas', 'nas', 'printer', 'nas', null ]);
 	/* what the dashboard makes of it: every map, ends that run down, none for the torrent client's */
-	const m = model.upnp(r);
+	const m = model.upnp(r).maps;
 	assert.equal(m.length, 8);
 	assert.deepEqual(m.filter(x => x.expires == null).map(x => x.proto + ' ' + x.extport), [ 'UDP 9308', 'TCP 51413', 'UDP 51413' ]);
 	assert.ok(m.every(x => x.expires == null || (x.expires > 0 && x.expires <= 86400)));
-	for (const dt of [ 0, 1, 3599, 3600, 86400 ]) assert.equal(model.upnp(upnp.status(hints, now + dt)).length, 8, '+' + dt);
+	for (const dt of [ 0, 1, 3599, 3600, 86400 ]) assert.equal(model.upnp(upnp.status(hints, now + dt)).maps.length, 8, '+' + dt);
 	/* without named hosts (the recording in --demo): documentation addresses no hint names, and no host_hint */
 	const bare = upnp.status({ 'AA:BB': { ipaddrs: [ '192.0.2.88' ] } }, now);
 	assert.deepEqual([ ...new Set(bare.rules.map(x => x.intaddr)) ], [ '192.0.2.101', '192.0.2.102', '192.0.2.103', '192.0.2.250' ]);

@@ -64,9 +64,9 @@ port, and a fifth, optional, a Tailscale tile.
   name, with the time since their last handshake and their live traffic.
   For logins that may open LuCI's own WireGuard status.
 - **UPnP port maps.** Where LuCI's UPnP app is installed, a tile lists
-  the ports devices on your network opened through UPnP, NAT-PMP or PCP:
-  which device, which port, what for and how long. Read-only, for
-  logins that may open LuCI's UPnP page.
+  the IPv4 ports devices on your network opened through UPnP, NAT-PMP
+  or PCP: which device, which port, what for and how long. Read-only,
+  for logins that may open LuCI's UPnP page.
 - **Every port.** On a device with two Ethernet ports or more, a tile
   shows each one: link and speed, live traffic, the wired devices behind
   it and which port your internet line leaves through. Errors and drops

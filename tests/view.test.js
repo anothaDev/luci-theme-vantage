@@ -3197,8 +3197,9 @@ test('paired access points: the collector\'s call is a request of its own, and a
 	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
 	/* LuCI sends the calls of one moment as one request and answers them together, unless one says nobatch */
 	const alone = [ ...src.matchAll(/rpc\.declare\(\{ object: '([^']+)', method: '([^']+)'[^\n]*\bnobatch: true[^\n]*\}\)/g) ].map(m => m[1] + ' ' + m[2]);
-	/* and the switch chip's counters (#156), which start ethtool on the router */
-	assert.deepEqual(alone, [ 'vantage.collector report', 'luci.vantage.traffic hosts', 'luci.vantage.ports counters' ]);
+	/* and the switch chip's counters (#156), which start ethtool on the router; and LuCI's UPnP status (#185), whose
+	   plugin runs nft inside rpcd */
+	assert.deepEqual(alone, [ 'vantage.collector report', 'luci.vantage.traffic hosts', 'luci.vantage.ports counters', 'luci.upnp get_status' ]);
 
 	/* it does not answer: the device's own calls are made and answered as always */
 	const first = c.poll();

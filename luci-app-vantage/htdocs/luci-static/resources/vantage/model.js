@@ -1091,12 +1091,16 @@ return baseclass.extend({
 	   file: descr is the client's own text, '' without a lease; expires
 	   the seconds from the answer to the lease's end, which for a map
 	   without one (its end 0) is below zero; host_hint the name the
-	   host hints give the address) -> the maps, checked here whatever
-	   the plugin did, at most MAX_UPNP_MAPS: [ { proto, extport, addr,
-	   intport, descr, hint, expires } ] by external port, then
-	   protocol, an external port and protocol once; expires null where
-	   the reply gives no end (none, or a plugin without the field). No
-	   reply in that form (no rules list): null, which is not "no maps" */
+	   host hints give the address; null where none does) -> the maps,
+	   checked here whatever the plugin did, the first MAX_UPNP_MAPS
+	   looked at: { maps: [ { proto, extport, addr, intport, descr, hint,
+	   expires } ] by external port, then protocol, an external port and
+	   protocol once; more: true where the reply had more rules than
+	   were looked at }. expires null where the reply gives no end (none,
+	   or a plugin without the field). No reply in that form (no rules
+	   list), or rules of which none can be read: null, which is not "no
+	   maps". The plugin lists the IPv4 maps only (its nat chain): IPv6
+	   pinholes are in no reply */
 	upnp: function(reply) {
 		var self = this, out = [], seen = Object.create(null);
 		if (!reply || typeof reply !== 'object' || Array.isArray(reply) || !Array.isArray(reply.rules)) return null;
@@ -1117,7 +1121,11 @@ return baseclass.extend({
 				expires: finite(r.expires) && r.expires > 0 && r.expires <= 0xffffffff ? Math.floor(r.expires) : null
 			});
 		});
-		return out.sort(function(a, b) { return a.extport - b.extport || (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0); });
+		if (reply.rules.length && !out.length) return null;
+		return {
+			maps: out.sort(function(a, b) { return a.extport - b.extport || (a.proto < b.proto ? -1 : a.proto > b.proto ? 1 : 0); }),
+			more: reply.rules.length > MAX_UPNP_MAPS
+		};
 	},
 
 	/* --------------------------------------------------- provider tiles */

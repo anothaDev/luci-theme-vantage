@@ -327,11 +327,13 @@ const WIREGUARD_DECLARE = "var callWireguard = rpc.declare({ object: 'luci.wireg
    the plugin takes no argument and writes nothing. No group of the
    dashboard grants it: LuCI's group for it does (UPNP_GROUP, read), so
    the call fails for a login without that group, and where the package
-   is not installed. This one method only, declared in this one form:
-   the object's other, delete_rule, removes a map and restarts miniupnpd. */
+   is not installed. This one method only, declared in this one form, a
+   request of its own (the plugin runs nft inside rpcd: no poll waits on
+   it): the object's other, delete_rule, removes a map and restarts
+   miniupnpd. */
 const UPNP_CALL = 'luci.upnp get_status';
 const UPNP_GROUP = 'luci-app-upnp';
-const UPNP_DECLARE = "var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true });";
+const UPNP_DECLARE = "var callUpnp = rpc.declare({ object: 'luci.upnp', method: 'get_status', expect: { '': {} }, reject: true, nobatch: true });";
 /* And the provider tiles (#129): another package's ubus object
    vantage.tile.<id>, its method status, which takes nothing and answers
    data the dashboard checks and draws as text. No group of the dashboard
@@ -1081,13 +1083,13 @@ test('LuCI\'s UPnP status: this one read, declared once without parameters, aske
 	assert.deepEqual(upnpProblems(sources), []);
 	const view = sources.find(s => s.file.endsWith('view/vantage/overview.js')).text;
 	assert.ok(view.includes('\n' + UPNP_DECLARE + '\n'), 'the declare, a line of its own');
-	assert.doesNotMatch(UPNP_DECLARE, /\b(params|filter|nobatch)\b/);
+	assert.doesNotMatch(UPNP_DECLARE, /\b(params|filter)\b/);
 	/* one call, behind LuCI's own answer: the UPnP page in this login's menu, which LuCI gives only to a holder of
 	   the package's group (its menu.d entry depends on it); any other login, and a router without the package,
 	   asks for nothing */
 	assert.equal([ ...view.matchAll(/\bcallUpnp\s*\(/g) ].length, 1, 'called in one place');
 	assert.ok(view.includes("\t\tif (!this.upnpMay) this.upnpMay = L.resolveDefault(ui.menu.load(), null).then(upnpPage);\n" +
-		"\t\treturn this.upnpMay.then(function(may) {\n\t\t\tif (may !== true) { self.upnpOff = true; return null; }\n\t\t\tvar asked = Date.now();\n\t\t\treturn callUpnp().then("),
+		"\t\treturn this.upnpMay.then(function(may) {\n\t\t\tif (may !== true) { self.upnpOff = true; return null; }\n\t\t\tvar asked = Date.now();\n\t\t\tvar call = self.upnpCall = callUpnp().then("),
 		'the call follows a yes from the menu, and nothing else');
 	assert.equal([ ...view.matchAll(/\b\w+\.upnpMay\b/g) ].length, 3, 'the menu\'s answer is set in one place and read in one');
 	assert.ok(view.includes("var LUCI_UPNP = [ 'admin', 'services', 'upnp' ];\n"), 'the page luci-app-upnp\'s menu.d file names');

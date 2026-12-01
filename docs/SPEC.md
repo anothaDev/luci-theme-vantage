@@ -659,11 +659,12 @@ text around it so it looks the same size.
   entry, hidden or not, where it was. A handshake dated ahead of the
   browser's clock counts as now.
 - **UPnP tile** (#185): where LuCI's UPnP app (`luci-app-upnp`) is
-  installed and the login may open its page, a tile lists the port maps
-  clients on the network made through UPnP IGD, PCP or NAT-PMP, as
+  installed and the login may open its page, a tile lists the IPv4 port
+  maps clients on the network made through UPnP IGD, PCP or NAT-PMP, as
   LuCI's own Status → Overview section and Services → UPnP IGD & PCP
-  page list them: the number of maps in its head, then a row a map by
-  external port (then protocol): the device it leads to, the client's
+  page list them: the number of maps in its head ("8 IPv4 port maps";
+  "256 or more IPv4 port maps" where the reply had more than the view
+  looked at), then a row a map by external port (then protocol): the device it leads to, the client's
   description of it (or, without one, its address and port), the
   protocol and external port (with the device's port where that is
   another, "TCP 8443 → 443") and the time left on its lease, counted by
@@ -677,13 +678,19 @@ text around it so it looks the same size.
   a client only for itself), and a port number says nothing certain of
   what listens behind it, so no map is a warning or a health check.
   With the service on and no map, or off (the answer cannot tell the
-  two apart: both list none), it says "No port maps right now."; when
-  the maps cannot be read it says it cannot tell, never that there are
-  none. The data is LuCI's own `luci.upnp get_status` (luci-app-upnp's
+  two apart: both list none), it says "No IPv4 port maps right now.";
+  when the maps cannot be read (no answer, or none of its rules can be
+  read) it says it cannot tell, never that there are none. LuCI's
+  plugin reads the IPv4 maps only (fw4's `upnp_prerouting` chain, or
+  iptables' `MINIUPNPD`); what miniupnpd opens for a device's IPv6
+  address (a pinhole, unless `ipv6_disable` is set) is in no reply the
+  tile gets, and in none of LuCI's pages: a quiet last line says that
+  ports opened for IPv6 addresses are not listed here, under the maps
+  and under "No IPv4 port maps right now.", not with "can't tell". The data is LuCI's own `luci.upnp get_status` (luci-app-upnp's
   rpcd plugin: `{ rules: [ { proto, extport, intaddr, intport, descr,
   expires, host_hint } ] }`, read from LuCI 25.12's), checked again by
-  the view: protocol, ports, IPv4 address, text made safe and cut, at
-  most 256 maps, one external port and protocol once; `expires` (the
+  the view: protocol, ports, IPv4 address, text made safe and cut, the
+  first 256 rules looked at, one external port and protocol once; `expires` (the
   lease's end less now, below zero for a map without an end) and the
   description only where the lease file names the map, as the plugin
   gives them. The dashboard's ACL grants nothing for it: the view asks
@@ -698,7 +705,11 @@ text around it so it looks the same size.
   every call and inside rpcd: the view asks with the slow part of the
   poll, at most every 30 s (maps change when a client asks, and the
   time left runs on in the browser), and after an answer that took
-  over a second ten times as long, four minutes at most. Where the
+  over a second ten times as long, four minutes at most. The call is a
+  request of its own, and a poll waits for it 2 s at most, with the
+  last answer meanwhile: a slow answer holds up neither the page's
+  first paint nor a poll, no second call is made beside one that is
+  out, and a late answer is the next poll's. Where the
   first answer says the call is not there it is not asked again on
   that page; an object that goes away later is asked for once a minute.
   A call that fails otherwise is asked again with the next slow poll;

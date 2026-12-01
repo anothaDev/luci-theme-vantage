@@ -24,12 +24,14 @@ packages are listed at
   install notes.
 - **Dashboard: a UPnP tile** (#185,
   [@HyperdrivzZ](https://github.com/HyperdrivzZ)). Where LuCI's UPnP app
-  is installed, a tile lists the port maps devices have opened through
-  UPnP IGD, PCP or NAT-PMP: the device under its dashboard name, protocol
-  and port, the client's description and the time left. It only reads,
-  from LuCI's own UPnP status, for a login that may open LuCI's UPnP
-  page; Vantage's permissions do not change. With the service off, or on
-  with no map, it says "No port maps right now."
+  is installed, a tile lists the IPv4 port maps devices have opened
+  through UPnP IGD, PCP or NAT-PMP: the device under its dashboard name,
+  protocol and port, the client's description and the time left. It only
+  reads, from LuCI's own UPnP status, for a login that may open LuCI's
+  UPnP page; Vantage's permissions do not change. With the service off,
+  or on with no map, it says "No IPv4 port maps right now." Ports the
+  service opens for IPv6 addresses are in no list LuCI gives, so the
+  tile cannot show them, and says so.
 - **Dashboard: a network leads to its own port, and clients grouped by
   network** (#178, [@Omoinemie](https://github.com/Omoinemie)). On a
   router whose networks sit on adapters of their own (no bridge), the
