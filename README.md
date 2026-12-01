@@ -254,12 +254,12 @@ the [spec](docs/SPEC.md#6-security-requirements).
   MAC address and two byte counts per device, and it has its own permission
   (`luci-app-vantage-traffic`), since it shows how much each device
   sends and receives.
-- **The Tailscale tile reads, as nobody.** `luci-app-vantage-tailscale`
-  runs a small service as the account nobody, which tailscaled lets read
-  its status and change nothing; it asks for that status while someone
-  looks at the tile and passes on names, addresses, routes and counts,
-  never the login link or keys. Its permission is its own
-  (`vantage-tile-tailnet`).
+- **The Tailscale tile only reads.** `luci-app-vantage-tailscale` runs a
+  small service as root, as OpenWrt's other services run. It sends
+  tailscaled one request, its status, while someone looks at the tile,
+  and nothing else; nothing a dashboard sends reaches tailscaled. It
+  passes on names, addresses, routes and counts, never the login link or
+  keys. Its permission is its own (`vantage-tile-tailnet`).
 - **Extras are separate permissions.** Naming devices and silencing a
   device's signal warning (`luci-app-vantage-names`) and reverse DNS
   (`luci-app-vantage-rdns`) are their own groups, so you can leave them

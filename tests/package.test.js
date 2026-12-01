@@ -447,15 +447,17 @@ test('traffic postrm: removes its state directory, that and nothing else, and ha
 });
 
 /* luci-app-vantage-tailscale (#188): a service, its module, its init
-   script, ubusd's rule that lets it publish its object as nobody, and the
-   tile's ACL group; a removal script that has ubusd and rpcd let go */
+   script and the tile's ACL group; a removal script that has rpcd let go
+   of that group. The service runs as root, procd's default, which may
+   publish its object without a rule of ubusd's: the package brings none
+   (/usr/share/acl.d), and nothing of it signals ubusd, whose second read
+   of its rules works from freed memory in OpenWrt 24.10 and 25.12 */
 const TAILSCALE = path.join(ROOT, 'luci-app-vantage-tailscale');
-test('tailscale: it ships exactly its service, module, init script and two ACL files; nothing else depends on it', () => {
+test('tailscale: it ships exactly its service, module, init script and the tile\'s ACL file, no ubusd rule; nothing else depends on it', () => {
 	const files = tree(path.join(TAILSCALE, 'root'), path.join(TAILSCALE, 'root'));
 	assert.deepEqual(files, [
 		'etc/init.d/vantage-tailnet',
 		'usr/libexec/vantage/tailnet',
-		'usr/share/acl.d/vantage-tailnet.json',
 		'usr/share/rpcd/acl.d/vantage-tile-tailnet.json',
 		'usr/share/ucode/vantage/tailnet.uc'
 	]);
@@ -463,11 +465,8 @@ test('tailscale: it ships exactly its service, module, init script and two ACL f
 		const st = fs.lstatSync(path.join(TAILSCALE, 'root', f)), must = /^(etc\/init\.d|usr\/libexec)\//.test(f);
 		assert.ok(st.isFile(), f + ' is a plain file');
 		assert.equal((st.mode & 0o111) !== 0, must, f + (must ? ' must be executable' : ' must not be executable'));
-		/* ubusd refuses a rule file others may write */
-		if (/acl\.d/.test(f)) assert.equal(st.mode & 0o022, 0, f);
 	}
-	/* ubusd's rule: nobody may publish that one object, nothing more */
-	assert.deepEqual(JSON.parse(fs.readFileSync(path.join(TAILSCALE, 'root/usr/share/acl.d/vantage-tailnet.json'), 'utf8')), { user: 'nobody', publish: [ 'vantage.tile.tailnet' ] });
+	assert.ok(!fs.existsSync(path.join(TAILSCALE, 'root/usr/share/acl.d')), 'no rule of ubusd\'s');
 	const mk = V.parseMakefile(fs.readFileSync(path.join(TAILSCALE, 'Makefile'), 'utf8'), 'luci-app-vantage-tailscale/Makefile');
 	/* not tailscale: the tile says when it is not running */
 	assert.deepEqual(mk.depends, [ 'luci-app-vantage', 'ucode', 'ucode-mod-socket', 'ucode-mod-ubus', 'ucode-mod-uloop' ]);
@@ -479,7 +478,7 @@ test('tailscale: it ships exactly its service, module, init script and two ACL f
 		assert.doesNotMatch(fs.readFileSync(path.join(ROOT, pkg, 'Makefile'), 'utf8'), /tailscale|tailnet/, pkg);
 });
 
-test('tailscale: the init script runs the service as nobody, after having ubusd read its rule, and nothing else', () => {
+test('tailscale: the init script runs the service, as root (no user of its own), and nothing else: no signal to ubusd', () => {
 	const init = fs.readFileSync(path.join(TAILSCALE, 'root/etc/init.d/vantage-tailnet'), 'utf8');
 	assert.ok(init.startsWith('#!/bin/sh /etc/rc.common\n'));
 	/* the whole script, comments aside: a command anywhere else runs as root at boot, at stop or on every upgrade */
@@ -487,10 +486,8 @@ test('tailscale: the init script runs the service as nobody, after having ubusd 
 		'START=99',
 		'USE_PROCD=1',
 		'start_service() {',
-		'killall -HUP ubusd 2>/dev/null',
 		'procd_open_instance',
 		'procd_set_param command /usr/libexec/vantage/tailnet',
-		'procd_set_param user nobody',
 		'procd_set_param file /usr/libexec/vantage/tailnet /usr/share/ucode/vantage/tailnet.uc',
 		'procd_set_param respawn 3600 5 5',
 		'procd_set_param stderr 1',
@@ -505,7 +502,7 @@ test('tailscale: the init script runs the service as nobody, after having ubusd 
 		'procd_set_param() { echo "param $*" >> "$LOG"; }', init, 'start_service', '' ].join('\n'));
 	const r = spawnSync('/bin/sh', [ path.join(dir, 'run.sh') ], { env: { PATH: path.join(dir, 'bin') + ':' + process.env.PATH, LOG: log }, encoding: 'utf8' });
 	assert.equal(r.status, 0, r.stderr);
-	assert.equal(fs.readFileSync(log, 'utf8'), 'killall -HUP ubusd\nopen\nparam command /usr/libexec/vantage/tailnet\nparam user nobody\n' +
+	assert.equal(fs.readFileSync(log, 'utf8'), 'open\nparam command /usr/libexec/vantage/tailnet\n' +
 		'param file /usr/libexec/vantage/tailnet /usr/share/ucode/vantage/tailnet.uc\nparam respawn 3600 5 5\nparam stderr 1\nclose\n');
 	/* `file`: every program file of the service, each a file of the package */
 	for (const f of [ '/usr/libexec/vantage/tailnet', '/usr/share/ucode/vantage/tailnet.uc' ]) assert.ok(fs.statSync(path.join(TAILSCALE, 'root', f)).isFile(), f);
@@ -514,10 +511,11 @@ test('tailscale: the init script runs the service as nobody, after having ubusd 
 });
 
 /* its postrm, run as the package managers run it, with killall the test's */
-test('tailscale postrm: has ubusd and rpcd let go of what the package brought on a removal, not on an upgrade; removes nothing', () => {
+test('tailscale postrm: has rpcd let go of the tile\'s group on a removal, not on an upgrade; never signals ubusd; removes nothing', () => {
 	const mk = V.parseMakefile(fs.readFileSync(path.join(TAILSCALE, 'Makefile'), 'utf8'), 'tailscale');
 	const POSTRM = mk.script.postrm;
 	assert.doesNotMatch(POSTRM, /\brm\b/, 'it wrote nothing: nothing to remove');
+	assert.doesNotMatch(POSTRM, /ubusd/, 'no signal to ubusd');
 	const run = (args, env) => {
 		const dir = tmp(), log = path.join(dir, 'killall.log');
 		fs.mkdirSync(path.join(dir, 'bin'));
@@ -527,8 +525,8 @@ test('tailscale postrm: has ubusd and rpcd let go of what the package brought on
 		assert.equal(r.status, 0, r.stderr);
 		return fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
 	};
-	assert.deepEqual(run([ 'remove' ]), [ '-HUP ubusd', '-HUP rpcd' ]);
-	assert.deepEqual(run([ '1.2.2-r1' ]), [ '-HUP ubusd', '-HUP rpcd' ]);
+	assert.deepEqual(run([ 'remove' ]), [ '-HUP rpcd' ]);
+	assert.deepEqual(run([ '1.2.2-r1' ]), [ '-HUP rpcd' ]);
 	assert.deepEqual(run([ 'upgrade', '1.2.3-r1' ]), []);
 	assert.deepEqual(run([ '1.2.2-r1' ], { PKG_UPGRADE: '1' }), []);
 	assert.deepEqual(run([ 'remove' ], { IPKG_INSTROOT: '/build/root' }), []);

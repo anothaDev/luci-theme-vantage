@@ -872,10 +872,11 @@ opkg install luci-app-vantage-tailscale   # OpenWrt 24.10
 From release files, copy `luci-app-vantage-tailscale-<version>.apk` with
 the others and install it the same way. Then reload the dashboard.
 
-How it reads: a small service, `vantage-tailnet`, runs as the account
-`nobody`, which tailscaled lets read its status and change nothing (a
-change needs root or Tailscale's operator). While a dashboard shows the
-tile it asks tailscaled for its status every 10 s, on its socket
+How it reads: a small service, `vantage-tailnet`, runs as root, as
+OpenWrt's other services do. Over tailscaled's socket root could change
+Tailscale; the service sends one request, the status, and nothing else,
+and nothing a dashboard sends reaches tailscaled. While a dashboard
+shows the tile it asks tailscaled for its status every 10 s, on its socket
 (`/var/run/tailscale/tailscaled.sock`, without starting the `tailscale`
 program), and answers the dashboard from memory; a minute after the
 last dashboard is closed it stops asking. It passes on names (one DNS
@@ -886,11 +887,11 @@ devices) and waits 1.5 s at most; the tile says so when that was not
 enough, when tailscaled is not running, logged out or stopped.
 
 What it installs: the service (`/usr/libexec/vantage/tailnet`,
-`/usr/share/ucode/vantage/tailnet.uc`, `/etc/init.d/vantage-tailnet`),
-ubusd's rule that lets `nobody` publish the tile's object
-(`/usr/share/acl.d/vantage-tailnet.json`) and the tile's permission
-(`/usr/share/rpcd/acl.d/vantage-tile-tailnet.json`). It writes no file
-and keeps no state.
+`/usr/share/ucode/vantage/tailnet.uc`, `/etc/init.d/vantage-tailnet`)
+and the tile's permission
+(`/usr/share/rpcd/acl.d/vantage-tile-tailnet.json`). The tile is there
+right after the install, without a reboot. It writes no file and keeps
+no state.
 
 Its permission is its own: `vantage-tile-tailnet`. An administrator has
 it; to show the tile to a login you restricted to the dashboard, add
@@ -905,8 +906,8 @@ apk del luci-app-vantage-tailscale        # OpenWrt 25.12
 opkg remove luci-app-vantage-tailscale    # OpenWrt 24.10
 ```
 
-Nothing stays behind: the removal stops the service and has ubusd and
-rpcd let go of its rule and its permission.
+Nothing stays behind: the removal stops the service, which takes its
+object with it, and has rpcd let go of its permission.
 
 A community package of the same name, built from source, has a page
 with Tailscale's settings as well. The two cannot be installed
@@ -1361,9 +1362,9 @@ Then reload the page. To remove Vantage entirely, see
   device sends and receives. See
   [Per-device traffic](#per-device-traffic-optional-experimental).
 - **The Tailscale tile.** `luci-app-vantage-tailscale` (optional) runs a
-  service as `nobody`, which tailscaled lets read its status and change
-  nothing; it sends tailscaled one request, its status, and passes on
-  names, addresses, routes and counts, never the login link or keys.
+  service as root, as OpenWrt's other services run; it sends tailscaled
+  one request, its status, and nothing else, and passes on names,
+  addresses, routes and counts, never the login link or keys.
   Whoever holds its permission (`vantage-tile-tailnet`) sees the
   tailnet's devices and their addresses. See
   [Tailscale tile](#tailscale-tile-optional).

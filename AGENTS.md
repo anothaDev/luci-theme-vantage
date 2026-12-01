@@ -17,7 +17,7 @@ add-ons to it) plus offline tooling. No npm, no
 | `luci-app-vantage/` | Dashboard at `admin/dashboard`: views (`htdocs/.../view/vantage/overview.js`; `firewall.js`, the Network → Firewall → Overview tab), modules (`htdocs/.../vantage/*.js`), `app.css`, menu entry, rpcd ACL (`root/usr/share/rpcd/acl.d/`), rpcd ucode plugin `luci.vantage` (`root/usr/share/rpcd/ucode/luci.vantage`), executable rpcd plugin `luci.vantage.ports` (`root/usr/libexec/rpcd/luci.vantage.ports`: a DSA switch's own port counters, through `ethtool`), default `/etc/config/vantage`, `root/etc/uci-defaults/30_luci-app-vantage` (removes the packaged copy an upgrade leaves beside it) |
 | `luci-app-vantage-aps/` | Optional add-on: the access points a router's dashboard shows, read over SSH. Pairing page (`htdocs/.../view/vantage/aps.js`, Network → Access points), rpcd ucode plugin `luci.vantage.pair` (`root/usr/share/rpcd/ucode/luci.vantage-pair`), shared checks (`root/usr/share/ucode/vantage/aps.uc`), the collector daemon and the report command (`root/usr/libexec/vantage/`), init script, its own ACL groups and catalogue |
 | `luci-app-vantage-traffic/` | Optional, experimental add-on: per-device traffic from the router's connection tracking. Executable rpcd plugin `luci.vantage.traffic` (`root/usr/libexec/rpcd/luci.vantage.traffic`, a ucode script rpcd runs as a process), its removal script (`postrm` in the `Makefile`), its own ACL group and catalogue; nothing in `htdocs/` (the dashboard draws it); `dev/traffic/bench.uc` measures a read on a device |
-| `luci-app-vantage-tailscale/` | Optional add-on: a provider tile (`docs/TILES.md`) with the router's tailnet. Its service (`root/usr/libexec/vantage/tailnet`, ucode under procd as nobody, `root/etc/init.d/vantage-tailnet`) publishes `vantage.tile.tailnet`; its module (`root/usr/share/ucode/vantage/tailnet.uc`) reads tailscaled's LocalAPI and makes the tile; ubusd's rule that lets nobody publish that object (`root/usr/share/acl.d/vantage-tailnet.json`), the tile's ACL group (`vantage-tile-tailnet`), its removal script (`postrm` in the `Makefile`) and catalogue; nothing in `htdocs/` |
+| `luci-app-vantage-tailscale/` | Optional add-on: a provider tile (`docs/TILES.md`) with the router's tailnet. Its service (`root/usr/libexec/vantage/tailnet`, ucode under procd as root, `root/etc/init.d/vantage-tailnet`) publishes `vantage.tile.tailnet`; its module (`root/usr/share/ucode/vantage/tailnet.uc`) reads tailscaled's LocalAPI and makes the tile; the tile's ACL group (`vantage-tile-tailnet`), its removal script (`postrm` in the `Makefile`) and catalogue; no rule of ubusd's; nothing in `htdocs/` |
 | `dev/replay/` | Offline LuCI server that replays a recording; see its README |
 | `dev/build/` | `sdk-build.sh`: reproducible build in the OpenWrt SDK image (podman) |
 | `dev/icons/build.js` | Generates the status icon set; edit the generator, not the SVGs |
@@ -118,15 +118,23 @@ add-ons to it) plus offline tooling. No npm, no
    answer holds MACs and byte counts only, and its one call is its own
    group's; the dashboard's groups grant nothing of it. The Tailscale
    add-on (`luci-app-vantage-tailscale`) runs nothing and writes
-   nothing: its service runs as nobody (which tailscaled lets read its
-   status and change nothing), ubusd's rule lets that account publish
-   `vantage.tile.tailnet` alone, and its module opens tailscaled's
-   socket (`/var/run/tailscale/tailscaled.sock`) and sends it one
-   request, `GET /localapi/v0/status`, within a time budget and a size
-   cap; the tile is made of the fields its module lists (never the login
-   link, keys, endpoints or owners), and its call is its own provider
-   group's (`vantage-tile-tailnet`). `test_acl_policy.js` pins the
-   service, the request and every line that reads a field.
+   nothing: its service runs as root, procd's default, as OpenWrt's other
+   services do, and publishes `vantage.tile.tailnet` without a rule of
+   ubusd's (the package ships none: one would let another account
+   publish the object while the service is down and be handed the
+   viewers' sessions); nothing of the package signals ubusd (a hangup
+   makes ubusd read its rules again, from freed memory in OpenWrt 24.10
+   and 25.12). Over tailscaled's socket
+   (`/var/run/tailscale/tailscaled.sock`) root could change Tailscale:
+   what keeps the service to a read is its module, which sends one
+   constant request, `GET /localapi/v0/status`, within a time budget and
+   a size cap, with nothing a caller sends reaching the socket; the tile
+   is made of the fields its module lists (never the login link, keys,
+   endpoints or owners), and its call is its own provider group's
+   (`vantage-tile-tailnet`). `test_acl_policy.js` pins the service, the
+   request, every line that reads a field, the absence of a ubusd rule
+   and of a user, and every signal the package sends (rpcd's hangup on
+   removal alone).
 7. **Theme and app stay independent.** The app is styled only through the
    theme's `--v-*` custom properties, each with a fallback, and its classes
    are `vt-*` scoped under `.vt-app`. The theme doesn't style app

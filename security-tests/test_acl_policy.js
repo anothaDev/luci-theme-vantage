@@ -220,10 +220,17 @@
  * - one group, `vantage-tile-tailnet` (a provider's, docs/TILES.md):
  *   vantage.tile.tailnet status to read and nothing else, no write
  *   section; no group of the dashboard or the other add-ons grants it;
- *   ubusd's rule (/usr/share/acl.d/vantage-tailnet.json) lets the account
- *   nobody publish that one object and says nothing else; the init
- *   script runs the service as nobody, which tailscaled lets read its
- *   status and change nothing;
+ * - the service runs as root, procd's default, which may publish its
+ *   object without a rule of ubusd's: the package brings no such rule
+ *   (/usr/share/acl.d, which would let another account publish the
+ *   object in its place while the service is down, and be handed the
+ *   viewers' sessions), its init script names no user, and nothing of
+ *   it signals ubusd (a second read of ubusd's rules, which a hangup
+ *   makes, works from freed memory in OpenWrt 24.10 and 25.12); its
+ *   removal sends rpcd alone a hangup, to let go of the group. As root
+ *   it could change Tailscale over its socket: what keeps it to the one
+ *   read is the code below, with nothing a caller sends reaching the
+ *   socket;
  * - the service (/usr/libexec/vantage/tailnet) imports uloop, ubus's
  *   connect and the module alone, publishes that one object with its one
  *   method, which takes nothing (rpcd's session is named and never
@@ -2848,12 +2855,20 @@ const tailnetFile = rel => fs.readFileSync(path.join(TAILNET_PKG, rel), 'utf8');
 const TAILNET_GROUP = 'vantage-tile-tailnet';
 const TAILNET_OBJECT = 'vantage.tile.tailnet';
 const tailnetAcl = JSON.parse(tailnetFile('root/usr/share/rpcd/acl.d/vantage-tile-tailnet.json'));
-const tailnetPublish = JSON.parse(tailnetFile('root/usr/share/acl.d/vantage-tailnet.json'));
 const tailnetInit = tailnetFile('root/etc/init.d/vantage-tailnet');
+const tailnetMakefile = tailnetFile('Makefile');
+/* the package's files, by path under root/ */
+const tailnetFiles = (function walk(dir, out) {
+	for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+		const p = path.join(dir, e.name);
+		if (e.isDirectory()) walk(p, out); else out.push(path.relative(path.join(TAILNET_PKG, 'root'), p));
+	}
+	return out;
+})(path.join(TAILNET_PKG, 'root'), []).sort();
 const tailnetService = tailnetFile('root/usr/libexec/vantage/tailnet');
 const tailnetModule = tailnetFile('root/usr/share/ucode/vantage/tailnet.uc');
 
-test('tailscale: one group, vantage.tile.tailnet status to read, named as a provider\'s; ubusd lets nobody publish that object alone; no other group of Vantage grants it', () => {
+test('tailscale: one group, vantage.tile.tailnet status to read, named as a provider\'s; no other group of Vantage grants it', () => {
 	assert.deepEqual(Object.keys(tailnetAcl), [ TAILNET_GROUP ]);
 	const g = tailnetAcl[TAILNET_GROUP];
 	assert.deepEqual(Object.keys(g).sort(), [ 'description', 'read' ]);
@@ -2862,17 +2877,53 @@ test('tailscale: one group, vantage.tile.tailnet status to read, named as a prov
 	/* the dashboard asks it as any provider: an object of TILE_OBJ's form, granted by its own group */
 	assert.match(TAILNET_OBJECT, new RegExp(TILE_OBJ_LINE.slice('var TILE_OBJ = /'.length, -2)));
 	assert.equal(TAILNET_GROUP, 'vantage-tile-' + TAILNET_OBJECT.slice('vantage.tile.'.length));
-	/* ubusd: the service's account may publish this one object, and nothing else is said of it */
-	assert.deepEqual(tailnetPublish, { user: 'nobody', publish: [ TAILNET_OBJECT ] });
 	for (const [ name, grp ] of Object.entries(acl).concat(Object.entries(apsAcl), Object.entries(trafficAcl))) {
 		assert.notEqual(name, TAILNET_GROUP);
 		for (const kind of [ 'read', 'write' ])
 			for (const k of pairs((grp[kind] || {}).ubus)) assert.ok(!k.startsWith(TAILNET_OBJECT + ' '), `${name}.${kind}: ${k}`);
 	}
 	assert.ok(!grantedCalls().has(TAILNET_OBJECT + ' status'));
-	/* the service runs as that account, never as root */
-	assert.deepEqual(tailnetInit.split('\n').filter(l => /\bprocd_set_param (?:command|user)\b/.test(l)).map(l => l.trim()),
-		[ 'procd_set_param command /usr/libexec/vantage/tailnet', 'procd_set_param user nobody' ]);
+});
+
+/* No account but root publishes the object, and nothing signals ubusd:
+   no rule of ubusd's among the package's files, no user in the init
+   script, no kill of any kind there or in the service and module, and
+   in the removal script one hangup, rpcd's */
+const TAILNET_POSTRM_KILL = '[ "$${1:-}" = upgrade ] || [ "$${PKG_UPGRADE:-}" = 1 ] || killall -HUP rpcd 2>/dev/null';
+function tailnetPostrm(makefile) {
+	const m = /^define Package\/luci-app-vantage-tailscale\/postrm\n([\s\S]*?)\nendef$/m.exec(makefile);
+	assert.ok(m, 'the removal script');
+	return m[1];
+}
+function checkTailnetPackage(p) {
+	assert.deepEqual(p.files.filter(f => /^usr\/share\/acl\.d\//.test(f)), [], 'no rule of ubusd\'s');
+	const init = p.init.split('\n').filter(l => !/^\s*#/.test(l));
+	assert.deepEqual(init.filter(l => /\b(?:user|group|ubusd|kill|killall|pkill|HUP|SIG\w+)\b|procd_add_jail|-[0-9]+\b/.test(l)), [], 'the init script: no user, no signal');
+	const rm = tailnetPostrm(p.makefile).split('\n').filter(l => !/^\s*#/.test(l));
+	assert.deepEqual(rm.filter(l => /\b(?:ubusd|kill|killall|pkill|HUP|SIG\w+)\b/.test(l)).map(l => l.trim()), [ TAILNET_POSTRM_KILL ], 'the removal: rpcd\'s hangup alone');
+	for (const [ what, src ] of [ [ 'service', p.service ], [ 'module', p.module ] ])
+		assert.doesNotMatch(codeOf(src.replace(/^#![^\n]*\n/, ''), 'the Tailscale ' + what), /\b(?:ubusd|kill|signal|setuid|setgid)\b/, 'the ' + what + ': no signal, no account');
+}
+
+test('tailscale: the service runs as root without a rule of ubusd\'s, and nothing of the package signals ubusd', () => {
+	const p = { files: tailnetFiles, init: tailnetInit, makefile: tailnetMakefile, service: tailnetService, module: tailnetModule };
+	checkTailnetPackage(p);
+	assert.deepEqual(tailnetInit.split('\n').filter(l => /\bprocd_set_param\b/.test(l)).map(l => l.trim()).filter(l => /^procd_set_param (?:command|user)\b/.test(l)),
+		[ 'procd_set_param command /usr/libexec/vantage/tailnet' ]);
+	const MUTANTS = {
+		'a ubusd rule back': Object.assign({}, p, { files: p.files.concat('usr/share/acl.d/vantage-tailnet.json').sort() }),
+		'a user of its own': Object.assign({}, p, { init: p.init.replace('\tprocd_set_param command', '\tprocd_set_param user nobody\n\tprocd_set_param command') }),
+		'a hangup to ubusd at start': Object.assign({}, p, { init: p.init.replace('start_service() {\n', 'start_service() {\n\tkillall -HUP ubusd 2>/dev/null\n') }),
+		'a signal to ubusd by number': Object.assign({}, p, { init: p.init.replace('start_service() {\n', 'start_service() {\n\tkill -1 "$(pidof ubusd)"\n') }),
+		'a procd jail (an account and ubus rules of its own)': Object.assign({}, p, { init: p.init.replace('\tprocd_close_instance', '\tprocd_add_jail tailnet ubus\n\tprocd_close_instance') }),
+		'a hangup to ubusd at removal': Object.assign({}, p, { makefile: p.makefile.replace('killall -HUP rpcd 2>/dev/null', 'killall -HUP ubusd 2>/dev/null; killall -HUP rpcd 2>/dev/null') }),
+		'ubusd signalled by number at removal': Object.assign({}, p, { makefile: p.makefile.replace('\nexit 0\nendef', '\nkillall -1 ubusd\nexit 0\nendef') }),
+		'a signal from the service': Object.assign({}, p, { service: p.service.replace('uloop.run();', 'system(\'killall -HUP ubusd\');\nuloop.run();') })
+	};
+	for (const [ name, m ] of Object.entries(MUTANTS)) {
+		assert.notDeepEqual(m, p, name + ': the mutation applies');
+		assert.throws(() => checkTailnetPackage(m), assert.AssertionError, name);
+	}
 });
 
 /* The service's lines that mention these names (comment lines left out):
@@ -2886,7 +2937,7 @@ const TAILNET_SERVICE_PINS = [
 	] ],
 	[ '\\b(?:read|tile)\\s*\\(|\\bvantage\\.tailnet\\b', [ 'import { read, tile } from \'vantage.tailnet\';', 'last = tile(read());' ] ],
 	[ '\\b(?:args|req|call)\\b', [ 'call: function(req) {', 'args: { ubus_rpc_session: \'\' }' ] ],
-	[ '\\buloop\\b', [ 'import * as uloop from \'uloop\';', 'ticker = uloop.timer(READ_MS, tick);', 'uloop.init();', 'ticker = uloop.timer(READ_MS, tick);', 'uloop.run();' ] ],
+	[ '\\buloop\\b', [ 'import * as uloop from \'uloop\';', 'uloop.init();', 'ticker = uloop.timer(READ_MS, tick);', 'uloop.run();' ] ],
 	[ '\\blast\\b', [ 'let last = null, at = null, viewed = null, ticker = null;', 'last = tile(read());', 'return last;' ] ]
 ];
 function checkTailnetService(src) {
@@ -2903,7 +2954,7 @@ function checkTailnetService(src) {
    every bound; and every line that reads a field of tailscaled's status,
    each of the fields the tile shows */
 const TAILNET_REQUEST = 'const REQUEST = \'GET /localapi/v0/status HTTP/1.0\\r\\nHost: local-tailscaled.sock\\r\\n\\r\\n\';';
-const TAILNET_FIELDS = [ 'BackendState', 'DNSName', 'ExitNodeOption', 'ExitNodeStatus', 'Health', 'HostName', 'ID', 'Online', 'Peer', 'PrimaryRoutes', 'Relay', 'Self', 'TailscaleIPs' ];
+const TAILNET_FIELDS = [ 'BackendState', 'DNSName', 'ExitNodeOption', 'ExitNodeStatus', 'Health', 'HostName', 'ID', 'Online', 'Peer', 'PrimaryRoutes', 'Relay', 'Self', 'ShareeNode', 'TailscaleIPs' ];
 const TAILNET_MODULE_PINS = [
 	[ '\\bsocket\\b', [
 		'import * as socket from \'socket\';',
@@ -2943,6 +2994,7 @@ const TAILNET_MODULE_PINS = [
 		'let self = (type(st.Self) == \'object\') ? st.Self : {};',
 		'let exit = (type(st.ExitNodeStatus) == \'object\' && type(st.ExitNodeStatus.ID) == \'string\') ? st.ExitNodeStatus : null;',
 		'for (let k, p in (type(st.Peer) == \'object\') ? st.Peer : {}) {',
+		'if (type(p) != \'object\' || p.ShareeNode === true)',
 		'if (exit && p.ID === exit.ID)',
 		'if (p.Online !== true)',
 		'let warnings = (type(st.Health) == \'array\') ? length(st.Health) : 0;',
@@ -3009,6 +3061,7 @@ test('tailscale: the service and module rules catch each breach', () => {
 		'the socket itself': svc('import { connect } from \'ubus\';', 'import { connect } from \'ubus\';\nimport * as socket from \'socket\';'),
 		'the status kept whole': svc('last = tile(read());', 'last = read();'),
 		'its input read': svcAdd('let x = req.args.cmd;'),
+		'an argument handed to the read': svc('last = tile(read());', 'last = tile(read(viewed));'),
 		'no first line': tailnetService.replace(/^#![^\n]*\n/, '')
 	};
 	for (const [ name, src ] of Object.entries(SERVICE)) {

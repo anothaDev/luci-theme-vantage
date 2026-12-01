@@ -23,7 +23,10 @@
 // Of the status, tile() reads BackendState, the length of Health (never
 // its text), Self's DNSName, HostName, TailscaleIPs, PrimaryRoutes,
 // ExitNodeOption and Relay, ExitNodeStatus' ID and Online, and each
-// peer's ID, DNSName, HostName, TailscaleIPs and Online. Nothing else,
+// peer's ShareeNode, ID, DNSName, HostName, TailscaleIPs and Online. A
+// peer with ShareeNode is a device of someone outside the tailnet this
+// router is shared to: tailscale status hides it, and so does the tile,
+// before it counts, names or lists anything. Nothing else,
 // so never the login link (AuthURL), a key, an endpoint, an owner or the
 // tailnet's name. What it passes on has a form: a name is one DNS label
 // (the first of the MagicDNS name, else a host name that is one), an
@@ -225,7 +228,7 @@ function tile(r) {
 	let peers = [], all = 0, online = 0, via = null;
 
 	for (let k, p in (type(st.Peer) == 'object') ? st.Peer : {}) {
-		if (type(p) != 'object')
+		if (type(p) != 'object' || p.ShareeNode === true)
 			continue;
 
 		all++;

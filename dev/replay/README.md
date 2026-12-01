@@ -401,8 +401,9 @@ package as `--app-dir` (its ACL group) and this fixtures directory, the
 session holds `vantage-tile-tailnet` and `vantage.tile.tailnet status`
 answers `tile.json`: what the add-on's module makes of `status.json`, a
 status in the shape tailscaled's LocalAPI answers (a router that serves
-a subnet and sends its traffic through an exit node, twelve peers, nine
-online, one health warning). `tests/tailscale.test.js` keeps the two
+a subnet and sends its traffic through an exit node, eleven peers, eight
+online, one health warning, and a device of someone the router is shared
+to, which the tile leaves out as `tailscale status` does). `tests/tailscale.test.js` keeps the two
 alike. Addresses are documentation values, names invented. Combine it
 with `--tiles` for three providers.
 

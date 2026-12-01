@@ -16,10 +16,12 @@ packages are listed at
   warnings, DERP region, subnet routes, the exit node in use, and the
   devices online with their IPv4 and IPv6 addresses. A small service
   reads tailscaled's status while someone looks at the dashboard. It
-  runs as `nobody`, an account tailscaled lets read and nothing more,
-  and never passes on the login link or a key. No page, no settings:
-  Tailscale itself is set up as before. Install it beside the dashboard;
-  see the install notes.
+  runs as root, as OpenWrt's services do, sends tailscaled one request,
+  its status, and nothing else, and never passes on the login link or a
+  key. Devices of people the router is shared to are left out, as
+  `tailscale status` leaves them out. No page, no settings: Tailscale
+  itself is set up as before. Install it beside the dashboard; see the
+  install notes.
 - **Dashboard: a UPnP tile** (#185,
   [@HyperdrivzZ](https://github.com/HyperdrivzZ)). Where LuCI's UPnP app
   is installed, a tile lists the port maps devices have opened through

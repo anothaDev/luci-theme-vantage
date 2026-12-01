@@ -1791,15 +1791,21 @@ any provider's.
   (`/usr/libexec/vantage/tailnet`, ucode under procd,
   `/etc/init.d/vantage-tailnet`) publishes the object on ubus and
   answers `status` from memory; rpcd only checks the caller's ACL. It
-  runs as `nobody`: tailscaled serves its LocalAPI socket to every local
-  account with peer credentials and lets one that is not root, its
-  operator or its own account read and nothing more, so the service
-  cannot change Tailscale whatever it sends. ubusd lets `nobody` publish
-  that one object (`/usr/share/acl.d/vantage-tailnet.json`, read at a
-  hangup the init script sends). Each call is a viewer: for 60 s after
-  the last one the service reads every 10 s (the tile's `every`); a
-  call that finds no reading younger than 15 s reads first; with no
-  viewer it reads nothing. It keeps the last tile, never the status.
+  runs as root, procd's default, as OpenWrt's other services do: root
+  may publish the object without a rule of ubusd's, so the package
+  ships none (a rule for another account would let any process of that
+  account publish the object while the service is down, and LuCI hands
+  the object the viewer's session), and nothing of it signals ubusd (a
+  hangup makes ubusd read its rules again, from freed memory in OpenWrt
+  24.10 and 25.12). Over tailscaled's socket root could change
+  Tailscale: what keeps the service to a read is that its request is one
+  constant and nothing a caller sends reaches the socket (rpcd's session
+  is named in the method and never read). Each call is a viewer: for
+  60 s after the last one the service reads every 10 s (the tile's
+  `every`), on one timer armed again after each read and cancelled when
+  no one looks; a call that finds no reading younger than 15 s reads
+  first; with no viewer it reads nothing. It keeps the last tile, never
+  the status.
 - **The read.** One request on tailscaled's socket,
   `/var/run/tailscale/tailscaled.sock`:
   `GET /localapi/v0/status HTTP/1.0` with the Host tailscale's client
@@ -1816,6 +1822,9 @@ any provider's.
   `ExitNodeOption` (offered and approved) and `Relay` (its home DERP
   region), `ExitNodeStatus` (the exit node in use, by its name, and
   whether it is online), and each peer's name, addresses and `Online`.
+  A peer with `ShareeNode` (a device of someone outside the tailnet this
+  router is shared to, which `tailscale status` hides) is left out
+  before anything is counted, named or listed.
   A name is one DNS label (the first of the MagicDNS name, else a host
   name that is one, else the device goes by its address), an address
   and a prefix as ucode writes them, a region a short code: no text of
@@ -1823,18 +1832,18 @@ any provider's.
   (`Addrs`, `CurAddr`), an owner or the tailnet's name. The list
   (`rows`) is this router, then the peers online by name; `total` counts
   all of them, so "+n more" is true past the eighth.
-- **Pinned** in `security-tests/test_acl_policy.js`: the group, ubusd's
-  rule, the account, the service's one object and method, the one
-  request, the bounds, and every line that reads a field of the status.
+- **Pinned** in `security-tests/test_acl_policy.js`: the group, no
+  ubusd rule, no user of its own, no signal to ubusd (rpcd's hangup on
+  removal alone), the service's one object and method, the one request,
+  the bounds, and every line that reads a field of the status.
   `tests/tailscale.test.js` runs the module against a fake LocalAPI on a
   unix socket (running with peers, logged out with a login link, stopped,
   a reply of more than 1 MiB, one that never comes or drips, garbage, a
   403, a socket it may not open) and the service under doubles of ubus
   and uloop.
-- **Not verified here**, only on a device: the socket's mode and
-  tailscaled's answer to `nobody` on OpenWrt's build, procd's `user`,
-  ubusd taking the rule at the hangup, and `ucode-mod-socket` on
-  OpenWrt 24.10.
+- **Not verified here**, only on a device: the object there right
+  after an install without a reboot, and `ucode-mod-socket` on OpenWrt
+  24.10.
 
 ### Per-device traffic (`luci-app-vantage-traffic`, experimental)
 

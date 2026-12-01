@@ -54,17 +54,19 @@ const status = edit => { const s = clone(STATUS); if (edit) edit(s); return s; }
 
 /* The tile of the fixture's status (a router that sends
    its traffic through avocet, serves 192.0.2.0/24, one health warning,
-   nine of twelve peers online, one with a host name that is no DNS label
-   and no MagicDNS name): this router first, then the peers by name */
+   eight of eleven peers online, one with a host name that is no DNS label
+   and no MagicDNS name, and shrike, online, a device of someone this
+   router is shared to, which the tile leaves out): this router first,
+   then the peers by name */
 const RUNNING = {
 	v: 1, title: 'Tailscale', icon: 'lock', every: 10, state: 'warn',
 	items: [
-		{ label: 'Peers online', value: 9, max: 12 },
+		{ label: 'Peers online', value: 8, max: 11 },
 		{ label: 'Warnings', value: 1, level: 'warn' },
 		{ label: 'DERP region', text: 'fra' },
 		{ label: 'Subnet routes', text: '192.0.2.0/24' },
 		{ label: 'Exit node', text: 'avocet' },
-		{ label: 'Devices online', total: 10, rows: [
+		{ label: 'Devices online', total: 9, rows: [
 			[ 'heron', '198.51.100.1', '2001:db8:7a::1' ],
 			[ '198.51.100.19', '2001:db8:7a::13' ],
 			[ 'avocet', '198.51.100.14', '2001:db8:7a::e' ],
@@ -82,7 +84,7 @@ const answer = (state, note) => ({ v: 1, title: 'Tailscale', icon: 'lock', every
    login link, keys, endpoints, the owners, the tailnet's name, the host
    name that is no label, the peers' systems, capabilities, the health
    text, the version */
-const SECRETS = [ 'login.example.com', 'nodekey:', 'example.com', '203.0.113.', 'someone', 'Some One', 'example-tailnet', 'ts.net', '<img', 'onerror',
+const SECRETS = [ 'login.example.com', 'nodekey:', 'example.com', '203.0.113.', 'someone', 'Some One', 'example-tailnet', 'ts.net', '<img', 'onerror', 'shrike', '198.51.100.20',
 	'macOS', 'iOS', 'android', 'windows', 'tag:server', 'file-sharing', 'accept-routes', '1.96.4', '40000', 'CNTRL', 'OpenWrt' ];
 function noSecrets(text) {
 	for (const s of SECRETS) assert.ok(!text.includes(s), 'the answer holds ' + JSON.stringify(s));
@@ -168,7 +170,7 @@ test('tailscale read: one GET of the LocalAPI\'s status, as tailscale\'s client 
 	/* the dashboard reads it all: the list's eight rows, "+2 more" */
 	const d = model.tile(r.reply);
 	assert.deepEqual(d.items.map(x => x.label), [ 'Peers online', 'Warnings', 'DERP region', 'Subnet routes', 'Exit node', 'Devices online' ]);
-	assert.deepEqual([ d.items[5].rows.length, d.items[5].more, d.state, d.note ], [ 8, 2, 'warn', null ]);
+	assert.deepEqual([ d.items[5].rows.length, d.items[5].more, d.state, d.note ], [ 8, 1, 'warn', null ]);
 });
 
 test('tailscale read: logged out with a login link waiting, stopped, waiting for approval, starting, a state it does not know: the state in words, no link', { skip: NO_SOCKET }, async () => {
@@ -269,7 +271,7 @@ test('tailscale tile: the exit node, offered or in use and offline; routes, regi
 	]);
 	/* in use and offline: amber, said; the exit node is still named, and is no longer online */
 	assert.deepEqual([ off.state, off.note, item(off, 'Exit node') ], [ 'warn', 'The exit node is offline', { label: 'Exit node', text: 'avocet', level: 'warn' } ]);
-	assert.deepEqual(item(off, 'Peers online'), { label: 'Peers online', value: 8, max: 12 });
+	assert.deepEqual(item(off, 'Peers online'), { label: 'Peers online', value: 7, max: 11 });
 	assert.ok(!item(off, 'Devices online').rows.some(r => r[0] === 'avocet'));
 	/* offered: a note; no warning left: green */
 	assert.deepEqual([ offered.state, offered.note, item(offered, 'Exit node'), item(offered, 'Warnings') ], [ 'ok', 'Offered as an exit node', undefined, { label: 'Warnings', value: 0 } ]);
@@ -341,6 +343,26 @@ test('tailscale tile: more peers online than the list shows: this router and sev
 	assert.deepEqual(model.tile(t).items.find(x => x.rows).more, 23);
 });
 
+test('tailscale tile: a device of someone this router is shared to (ShareeNode) is not counted, named or listed, as tailscale status hides it', { skip: NO_SOCKET }, () => {
+	const sharee = (o) => Object.assign({ ID: 'nSharee', DNSName: 'aardvark.other-tailnet.ts.net.', HostName: 'aardvark', Online: true, ShareeNode: true,
+		TailscaleIPs: [ '198.51.100.99', '2001:db8:7a::99' ] }, o);
+	const [ plain, shared, exitShared, notShared ] = tiles([
+		{ status: status(s => { s.Peer = { a: { ID: 'n1', DNSName: 'kite.ts.net.', Online: true, TailscaleIPs: [ '198.51.100.31' ] } }; delete s.ExitNodeStatus; }) },
+		{ status: status(s => { s.Peer = { a: { ID: 'n1', DNSName: 'kite.ts.net.', Online: true, TailscaleIPs: [ '198.51.100.31' ] }, z: sharee() }; delete s.ExitNodeStatus; }) },
+		/* the exit node's id is the sharee's: no peer of the tailnet has it, so it goes unnamed */
+		{ status: status(s => { s.Peer = { z: sharee() }; s.ExitNodeStatus = { ID: 'nSharee', Online: true }; }) },
+		/* ShareeNode other than true is an ordinary peer */
+		{ status: status(s => { s.Peer = { z: sharee({ ShareeNode: false }) }; delete s.ExitNodeStatus; }) }
+	]);
+	assert.deepEqual(shared, plain, 'as if it were not there');
+	assert.deepEqual([ item(shared, 'Peers online'), item(shared, 'Devices online').total ], [ { label: 'Peers online', value: 1, max: 1 }, 2 ]);
+	for (const t of [ shared, exitShared ]) for (const bad of [ 'aardvark', '198.51.100.99', '2001:db8:7a::99' ]) assert.ok(!JSON.stringify(t).includes(bad), bad);
+	assert.deepEqual([ item(exitShared, 'Exit node'), item(exitShared, 'Peers online') ], [ { label: 'Exit node', text: '—' }, { label: 'Peers online', value: 0 } ]);
+	assert.deepEqual(item(notShared, 'Devices online').rows[1], [ 'aardvark', '198.51.100.99', '2001:db8:7a::99' ]);
+	/* the fixture has one: shrike, online */
+	assert.ok(Object.values(STATUS.Peer).some(p => p.ShareeNode === true && p.Online === true && p.HostName === 'shrike'));
+});
+
 /* ------------------------------------------------------ the service */
 
 /* The service as procd runs it, under doubles of ubus, uloop and
@@ -369,13 +391,38 @@ test('tailscale service: publishes vantage.tile.tailnet status alone; answers fr
 	   and a call then reads first (its reading was 60 s old) */
 	assert.deepEqual(answered, [ 1, 1, 2, 9, 12 ]);
 	assert.deepEqual(r.out.reads, [ 0, 10000, 20000, 30000, 40000, 50000, 60000, 70000, 130000, 140000, 150000, 160000, 170000, 180000, 190000, 200000, 210000, 220000 ]);
-	assert.equal(r.out.timers, 0, 'nothing left running');
-	/* nobody asks: nothing is read */
+	assert.deepEqual([ r.out.made, r.out.live ], [ 2, 0 ], 'one timer each time someone looks, cancelled when nobody does');
+	/* no one asks: nothing is read, no timer made */
 	const idle = service([ wait(600000) ]);
-	assert.deepEqual([ idle.out.reads, idle.out.timers ], [ [], 0 ]);
+	assert.deepEqual([ idle.out.reads, idle.out.made ], [ [], 0 ]);
 	/* without ubus it ends, having read nothing */
 	const none = spawnSync(UCODE, [ '-L', path.join(__dirname, 'ucode/tailnet-stubs'), '-D', 'NO_UBUS=1', '-D', 'CASES=/nonexistent', SERVICE ], { encoding: 'utf8' });
 	assert.deepEqual([ none.status, none.stdout ], [ 1, '' ]);
+});
+
+test('tailscale service: one timer, armed again after each read, however long someone looks; cancelled when no one does, and one more when someone looks again', { skip: NO_UCODE }, () => {
+	const call = { call: true }, wait = ms => ({ advance: ms }), timers = { timers: true };
+	/* a dashboard open for two hours, asking every 10 s (360 reads), then on a Low-power router every 30 s */
+	const steps = [ call, timers ];
+	for (let i = 0; i < 720; i++) steps.push(wait(10000), call);
+	steps.push(timers);
+	for (let i = 0; i < 60; i++) steps.push(wait(30000), call);
+	steps.push(timers, wait(120000), timers, call, timers, wait(30000), call, timers, wait(600000), timers);
+	const r = service(steps);
+	assert.equal(r.status, 0, r.err);
+	const counts = r.out.steps.filter(x => x && x.made != null);
+	assert.deepEqual(counts, [
+		{ made: 1, live: 1 },     /* the first call arms it */
+		{ made: 1, live: 1 },     /* two hours of ticks: the same one */
+		{ made: 1, live: 1 },     /* and half an hour at 30 s */
+		{ made: 1, live: 0 },     /* a minute without a call: cancelled */
+		{ made: 2, live: 1 },     /* someone looks again: one new timer */
+		{ made: 2, live: 1 },
+		{ made: 2, live: 0 }
+	]);
+	/* it kept reading while asked: every 10 s, a read a call when a reading went stale */
+	assert.ok(r.out.reads.length > 720, r.out.reads.length + ' reads');
+	assert.ok(r.out.steps.filter(x => x && x.reading != null).every(x => x.at != null));
 });
 
 /* ------------------------------------- from the dashboard's poll to its model */

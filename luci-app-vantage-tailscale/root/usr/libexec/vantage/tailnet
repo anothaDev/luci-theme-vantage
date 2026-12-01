@@ -3,23 +3,25 @@
 // (#188), a provider tile (docs/TILES.md).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Run by /etc/init.d/vantage-tailnet (procd) as the account nobody.
-// Publishes the ubus object vantage.tile.tailnet (ubusd lets nobody
-// publish that one: /usr/share/acl.d/vantage-tailnet.json), with one
+// Run by /etc/init.d/vantage-tailnet (procd) as root, as OpenWrt's other
+// services run. Publishes the ubus object vantage.tile.tailnet, with one
 // method, which takes nothing:
 //
 //   status   the tile, vantage.tailnet's tile(read()), from memory: the
 //            last reading of tailscaled's status, never older than
 //            FRESH_MS (a call that finds none as young reads first,
 //            vantage.tailnet's BUDGET_MS at most). Each call is a viewer:
-//            for VIEW_MS after the last one it reads every READ_MS; with
-//            no viewer, nothing runs.
+//            for VIEW_MS after the last one it reads every READ_MS, on
+//            one timer armed again after each read; with no viewer the
+//            timer is cancelled and nothing runs.
 //
-// As nobody, tailscaled lets it read its LocalAPI and nothing more: a
-// change of Tailscale's needs root or Tailscale's operator. It reads that
-// socket and nothing else, writes nothing, starts nothing, and keeps the
-// last tile alone, never the status it came from. rpcd only checks the
-// caller's ACL (the group vantage-tile-tailnet) and runs none of this.
+// Over tailscaled's socket root may change anything of Tailscale's. What
+// keeps this service to a read is its code: the one request is a
+// constant of vantage.tailnet's, and nothing a caller sends reaches the
+// socket (the session rpcd adds is never read). It reads that socket and
+// nothing else, writes nothing, starts nothing, and keeps the last tile
+// alone, never the status it came from. rpcd only checks the caller's
+// ACL (the group vantage-tile-tailnet) and runs none of this.
 
 'use strict';
 
@@ -44,14 +46,17 @@ function refresh() {
 	at = now();
 }
 
+// one timer while someone looks: uloop keeps a timer until it is
+// cancelled, fired or not, so it is armed again, never made anew
 function tick() {
 	if (now() - viewed > VIEW_MS) {
+		ticker.cancel();
 		ticker = null;
 		return;
 	}
 
 	refresh();
-	ticker = uloop.timer(READ_MS, tick);
+	ticker.set(READ_MS);
 }
 
 uloop.init();
