@@ -46,6 +46,10 @@ packages are listed at
   slower router it reads as often as it can afford, and the details say
   how often). The default stays 5 s; Low-power router turns the choice
   off. Switch-chip ports and paired access points keep their own pace.
+- **Traffic add-on: no average over a pause.** The first reading after a
+  hidden tab or any pause showed each device's rate averaged over the
+  whole pause. It now starts over: the first reading is the baseline and
+  the next one gives the rate.
 - **Dashboard: Wi-Fi client traffic on Qualcomm vendor firmware** (#182,
   [@milkman-wang](https://github.com/milkman-wang)). On QSDK-based
   firmware (qcawificfg80211 radios) every Wi-Fi client showed 0 traffic:
