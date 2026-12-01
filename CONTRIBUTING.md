@@ -102,7 +102,7 @@ fetches LuCI's i18n scripts at the commit the pinned SDK builds with
 dev/i18n/update.sh --add de
 ```
 
-This creates the four catalogues from the templates. Translate them with any
+This creates the five catalogues from the templates. Translate them with any
 PO editor (Poedit, Lokalize, or a text editor): fill in each `msgstr`. An
 empty `msgstr` keeps the English text, so you can translate in several
 steps.
@@ -227,7 +227,7 @@ request. It then builds the packages with the pinned SDK.
 ## Releases
 
 1. Add the release to `CHANGELOG.md` (user-visible changes, newest
-   first), bump `PKG_VERSION` in the four Makefiles and the `VERSION`
+   first), bump `PKG_VERSION` in the five Makefiles and the `VERSION`
    lines of `overview.js` and `menu-vantage.js`
    (`tests/version.test.js` checks them), with the version in
    `overview.js`'s `NEWS_URL` (the "what's new" link;

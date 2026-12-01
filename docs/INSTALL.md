@@ -279,7 +279,7 @@ in place stays trusted.
 
 ### Build from source
 
-`dev/build/sdk-build.sh` builds the four packages, and a language package for
+`dev/build/sdk-build.sh` builds the five packages, and a language package for
 each translation in the tree, inside the official OpenWrt SDK container
 image.
 
@@ -337,7 +337,7 @@ package with `security-tests/verify_built_apk.js`, using the SDK's own
 dependencies, install and remove scripts, and that every packaged file is
 the commit's source after LuCI's build transforms (JavaScript minification,
 `?v=<version>` in templates, catalogues compiled by `po2lmo`). The set of
-packages must be exactly the four plus one language package per
+packages must be exactly the five plus one language package per
 `po/<lang>/` directory of each, named the way the SDK's `luci.mk` names
 them. Then it replaces the previous contents of `dist/<release>/` (only its
 own file names) with:
