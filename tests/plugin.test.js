@@ -477,6 +477,11 @@ const staReply = (rx, tx, rxp, txp, extra) => ({ ifindex: 9, dev: 'ath0', mac: S
 	signal: -52, signal_avg: -53, chain_signal_avg: [ -54, -56 ], connected_time: 3600, assoc_at_boottime: 4000000000,
 	bss_param: { dtim_period: 2, beacon_interval: 100 }, sta_flags: { authorized: true }, rx_bitrate: { bitrate32: 12010 }, tx_bitrate: { bitrate32: 24020 } }, extra) });
 const stationsOf = (device, macs, replies, extra) => Object.assign({ method: 'stations', args: { device, macs }, wireless_uci: QCA }, replies ? { stations: replies } : {}, extra);
+/* QCA with ath0 on a PPE VP of type vp (ppe_vp: 2 active, 3 DS) and a
+   qcawifi section with ppe_ds_enable ds (none when null), as QSDK 12.5
+   writes them on a BE10000 */
+const qcaDs = (vp, ds) => QCA.map(x => x['.name'] === 'ath0' ? Object.assign({}, x, { ppe_vp: vp }) : x)
+	.concat(ds == null ? [] : [ { '.name': 'qcawifi', '.type': 'qcawifi', ppe_ds_enable: ds, ppeds_wifi_soc_cfg: '0xff' } ]);
 const MANY_STA = Array.from({ length: 200 }, (_, i) => '02:00:5e:00:' + (i >> 8).toString(16).padStart(2, '0') + ':' + (i & 255).toString(16).padStart(2, '0'));
 const STATION_CASES = [
 	/* 0: a MAC as iwinfo or a browser writes it; a station that left (no reply) is left out */
@@ -497,6 +502,12 @@ const STATION_CASES = [
 	stationsOf('ath0', [], {}),
 	/* 6: ath1 is named by its second section's ifname */
 	stationsOf('ath1', [ STA[0] ], { ath1: { [STA[0]]: staReply(10, 20, 1, 2) } }),
+	/* 7-8: Wi-Fi DS turned off in the qcawifi section, or the interface on an active VP: asked */
+	stationsOf('ath0', [ STA[0] ], { ath0: { [STA[0]]: staReply(1, 2, 3, 4) } }, { wireless_uci: qcaDs('3', '0') }),
+	stationsOf('ath0', [ STA[0] ], { ath0: { [STA[0]]: staReply(1, 2, 3, 4) } }, { wireless_uci: qcaDs('2', '1') }),
+	/* 9-10: Wi-Fi DS (ppe_vp 3), on by default or by the qcawifi section: never asked */
+	stationsOf('ath0', [ STA[0] ], null, { wireless_uci: qcaDs('3', null) }),
+	stationsOf('ath0', [ STA[0] ], null, { wireless_uci: qcaDs('3', '1') }),
 	/* not asked (the nl80211 double stops the run if it is): an interface
 	   of no qcawificfg80211 radio, no wireless config, a device cfg80211
 	   does not drive, or not an interface name */
@@ -674,8 +685,9 @@ test('stand-in: stations asks a qcawificfg80211 interface\'s driver for each sta
 	assert.deepEqual(Object.keys(r[4].reply.stations), MANY_STA.slice(0, shim.MAX_STATIONS));
 	assert.deepEqual(r[5].reply, { stations: {} });
 	assert.deepEqual(r[6].reply, { stations: { [STA[0]]: { rx_bytes: 10, tx_bytes: 20, rx_packets: 1, tx_packets: 2 } } });
-	for (const x of r.slice(7, 23)) assert.deepEqual([ x.status, x.reply ], [ 0, { stations: {} } ]);
-	assert.deepEqual(r.slice(23).map(x => x.status), [ 2, 2, 2, 2 ], 'rpcd refuses a number, a string or an object for an array, an unknown argument');
+	for (const x of r.slice(7, 9)) assert.deepEqual(x.reply, { stations: { [STA[0]]: { rx_bytes: 1, tx_bytes: 2, rx_packets: 3, tx_packets: 4 } } }, 'no Wi-Fi DS on the interface');
+	for (const x of r.slice(9, 27)) assert.deepEqual([ x.status, x.reply ], [ 0, { stations: {} } ]);
+	assert.deepEqual(r.slice(27).map(x => x.status), [ 2, 2, 2, 2 ], 'rpcd refuses a number, a string or an object for an array, an unknown argument');
 	for (const x of r) for (const c of Object.values((x.reply || {}).stations || {}))
 		for (const v of Object.values(c)) assert.ok(Number.isSafeInteger(v) && v >= 0, JSON.stringify(c));
 	/* the replay has no nl80211: no stations, and the view keeps iwinfo's counters */

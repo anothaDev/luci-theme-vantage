@@ -541,8 +541,9 @@ function checkPluginSource(src) {
 	assert.match(src, /\breadfile\(BOARD, BOARD_MAX\)/, 'board.json read with its bound');
 
 	/* uci: four cursors made without arguments, `uci` on CONFIG
-	   ('vantage', set_alias and set_quiet), `wl`, which only loads and
-	   walks WIRELESS ('wireless'), and `nw`, which only loads NETWORK
+	   ('vantage', set_alias and set_quiet), `wl`, which only loads
+	   WIRELESS ('wireless') and walks its qcawifi (whether Wi-Fi DS is
+	   turned off, for stations), wifi-device and wifi-iface sections, and `nw`, which only loads NETWORK
 	   ('network') and walks its switch_vlan sections; every other mention
 	   of these names is one of those calls */
 	assert.deepEqual([ ...src.matchAll(/^.*\bcursor\b.*$/gm) ].map(m => m[0].trim()), [ 'import { cursor } from \'uci\';', 'let wl = cursor();', 'let uci = cursor();', 'let uci = cursor();', 'let nw = cursor();' ],
@@ -553,9 +554,11 @@ function checkPluginSource(src) {
 	assert.ok(calls.length >= 5, 'found the uci calls');
 	for (const m of calls) assert.equal(m[2], 'CONFIG', `"${m[0]}": "uci" may appear only as uci.<method>(CONFIG, ...)${REWORD}`);
 	assert.match(src, /^const WIRELESS = 'wireless';/m);
-	assert.deepEqual([ ...body.matchAll(/\bwl\b(?:\.(\w+)\(([^,)]*))?/g) ].map(m => m[0]), [ 'wl.load(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS' ],
-		`"wl" may appear only as wl.load(WIRELESS) and two wl.foreach(WIRELESS, ...)${REWORD}`);
-	assert.equal([ ...src.matchAll(/\bWIRELESS\b/g) ].length, 4, 'WIRELESS: its definition and the three wl calls');
+	assert.deepEqual([ ...body.matchAll(/\bwl\b(?:\.(\w+)\(([^,)]*))?/g) ].map(m => m[0]), [ 'wl.load(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS' ],
+		`"wl" may appear only as wl.load(WIRELESS) and three wl.foreach(WIRELESS, ...)${REWORD}`);
+	assert.deepEqual([ ...body.matchAll(/\bwl\.foreach\(WIRELESS, '([^']*)'/g) ].map(m => m[1]), [ 'qcawifi', 'wifi-device', 'wifi-iface' ],
+		'the wireless config walked by section type: qcawifi, wifi-device and wifi-iface only');
+	assert.equal([ ...src.matchAll(/\bWIRELESS\b/g) ].length, 5, 'WIRELESS: its definition and the four wl calls');
 	assert.match(src, /^const NETWORK = 'network';/m);
 	assert.deepEqual([ ...body.matchAll(/\bnw\b(?:\.(\w+)\(([^)]*?)(?:, \(|\)))?/g) ].map(m => m[0]), [ 'nw.load(NETWORK)', 'nw.foreach(NETWORK, \'switch_vlan\', (' ],
 		`"nw" may appear only as nw.load(NETWORK) and nw.foreach(NETWORK, 'switch_vlan', ...)${REWORD}`);

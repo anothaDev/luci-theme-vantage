@@ -387,16 +387,26 @@ function survey(dev, dump, wireless) {
    the MACs in macs on dev, as the plugin's stations(): only where
    wireless(dev) says cfg80211 drives dev (its phy80211 check) and the uci
    wireless sections give it a qcawificfg80211 radio (as configRadios()
-   names its interfaces, exists(name): the device is there). Each unicast
+   names its interfaces, exists(name): the device is there), and Wi-Fi DS
+   does not carry that interface's frames (qcaDs). Each unicast
    MAC is asked for once, MAX_STATIONS at most, of station(mac), which
    stands for one NL80211_CMD_GET_STATION (its reply, as ucode's nl80211
    gives it); a station without a counter is left out */
 const MAX_STATIONS = 128, MAX_COUNTER = Number.MAX_SAFE_INTEGER;
+/* whether Wi-Fi DS carries the frames of an interface (its wifi-iface
+   section c), as the plugin's qca_ds(): ppe_vp 3, unless a qcawifi
+   section turns ppe_ds_enable off */
+function qcaDs(c, sections) {
+	if (String(c && c.ppe_vp) !== '3') return false;
+	const list = Array.isArray(sections) ? sections.filter(s => s && typeof s === 'object') : [];
+	return !list.some(s => s['.type'] === 'qcawifi' && [ '0', 'off', 'false', 'no', 'disabled' ].includes(s.ppe_ds_enable));
+}
 function stations(dev, macs, sections, exists, wireless, station) {
 	const out = {}, asked = new Set();
 	if (typeof dev !== 'string' || !/^[A-Za-z0-9_.-]{1,15}$/.test(dev) || dev === '.' || dev === '..' || !wireless(dev) || !Array.isArray(macs)) return out;
-	const qca = [ ...configRadios(sections, exists).values() ].some(r => r.config.type === 'qcawificfg80211' && r.interfaces.some(i => i.ifname === dev));
-	if (!qca) return out;
+	const r = [ ...configRadios(sections, exists).values() ].find(r => r.config.type === 'qcawificfg80211' && r.interfaces.some(i => i.ifname === dev));
+	const ic = r ? r.interfaces.find(i => i.ifname === dev).config : null;
+	if (!ic || qcaDs(ic, sections)) return out;
 	const counter = v => Number.isInteger(v) && v >= 0 && v <= MAX_COUNTER ? v : null;
 	for (const m of macs.slice(0, MAX_STATIONS)) {
 		const mac = normMac(m);

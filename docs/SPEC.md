@@ -994,8 +994,12 @@ text around it so it looks the same size.
   station, which the plugin sends once for each unicast MAC, at most
   128, never as a dump. Only for an interface that cfg80211 drives and
   that the wireless config gives a `qcawificfg80211` radio (as the
-  config fallback names its interfaces); any other device gets no
-  stations without the kernel being asked. The MACs come from the view's
+  config fallback names its interfaces), and not where Qualcomm's Wi-Fi
+  DS carries its frames past the host (`ppe_vp` 3 on the interface,
+  unless the `qcawifi` section turns `ppe_ds_enable` off): the driver
+  then counts a station's bytes only for the few frames that reach the
+  host, a number that would read as real; any other device, and such an
+  interface, gets no stations without the kernel being asked. The MACs come from the view's
   own `assoclist`: iwinfo is served by rpcd itself, which the plugin
   cannot wait on. The view asks only for an interface of a radio read
   from the config whose stations all read 0 bytes, and uses the counters
