@@ -274,10 +274,11 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   and is not used, and where LuCI's view cannot draw a rule the step
   shows no conditions); the System and Kernel Log filters
   are wrapping rows, and the log (a read-only viewer) keeps its own text
-  size on touch and wraps on phones. Phone cards use one inset for every
-  cell, hide empty cells, and give LuCI's wide columns (descriptions,
-  addresses) the card's width. A tooltip is never clipped by the box
-  that holds it and is sized to its text.
+  size on touch and wraps on phones, where it grows to its text so that
+  LuCI's Scroll to tail and Scroll to head reach its ends. Phone cards
+  use one inset for every cell, hide empty cells, and give LuCI's wide
+  columns (descriptions, addresses) the card's width. A tooltip is never
+  clipped by the box that holds it and is sized to its text.
 - **LuCI 24.10** markup is supported where it differs, detected by
   markup, never by version: Status → Overview's bare section headings
   (header row, memory and storage meters) and named table sections whose

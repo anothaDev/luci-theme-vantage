@@ -33,6 +33,13 @@ packages are listed at
   where they were.
 - **Provider tiles: two lists.** A tile may carry two lists instead of
   one ([TILES.md](docs/TILES.md)).
+- **System Log and Kernel Log on phones: Scroll to tail and Scroll to
+  head reach the log's ends again** (#195,
+  [@HyperdrivzZ](https://github.com/HyperdrivzZ)). The theme wraps the
+  log's long lines on a narrow screen, and the wrapped log scrolled
+  inside its box, so the two buttons stopped at the box's edge. The log
+  now grows to its text. Browsers without CSS `field-sizing` (before
+  Chrome and Edge 123, Firefox 152, Safari 26.2) behave as before.
 - **Dashboard: a client that moved between two of the router's Wi-Fi
   networks** no longer shows one wrong traffic rate right after the move
   (the difference between the two connections' counters).
