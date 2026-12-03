@@ -1947,10 +1947,10 @@ return view.extend({
 		/* station counters */
 		var staCounters = Object.create(null), local = m.clients.filter(function(c) { return !c.ap; });
 		/* a paired access point's stations have no counters here */
-		/* src: whose counters (stationCounters), so that a station's rate
-		   is never of iwinfo's bytes against the driver's */
+		/* src: whose counters (stationCounters), of which interface: never
+		   iwinfo's bytes against the driver's, nor two associations' */
 		local.forEach(function(c) {
-			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: c.bytesFrom };
+			staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: counterId(c.bytesFrom, c.vlanIf || c.ifname) };
 			if (c.bytesFrom === 'driver') st.driverIfs[c.vlanIf || c.ifname] = true;
 		});
 		var sr = model.rates(st.staPrev, staCounters, at);
