@@ -558,9 +558,10 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	display: flex; align-items: center; gap: var(--sp-4);
 	height: var(--top-h);
 	padding: 0 var(--sp-5);
-	background: color-mix(in srgb, var(--bg) 88%, transparent);
-	backdrop-filter: saturate(1.2) blur(10px);
-	-webkit-backdrop-filter: saturate(1.2) blur(10px);
+	/* solid: Safari 26 colours its own top bar from a fixed or sticky element at the
+	   page's edge, and takes nothing from a translucent one (it ignores theme-color
+	   in a normal tab), so the bar stayed the other theme's colour after a switch */
+	background: var(--bg);
 	border-bottom: 1px solid var(--line);
 }
 
@@ -3381,9 +3382,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 		padding-bottom: env(safe-area-inset-bottom);
 		flex-direction: row;
 		border-right: 0; border-top: 1px solid var(--line);
-		background: color-mix(in srgb, var(--bg-rail) 94%, transparent);
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
+		background: var(--bg-rail);	/* solid, for Safari's bottom bar (see .vt-topbar) */
 	}
 	.vt-rail > .vt-brand, .vt-rail-foot { display: none; }
 	body.vt-auth .vt-shell::before { display: none; }

@@ -602,3 +602,14 @@ test('a plain dialog is sized by max-width, so a page can widen it; LuCI\'s own 
 	const empty = themeRules.find(r => r.sel.includes('#modal_overlay > .modal > h4:first-child:empty'));
 	assert.match(empty.body, /display:\s*none/);
 });
+
+test('top bar and phone bottom bar are solid: Safari 26 colours its own bars from them', () => {
+	/* a translucent edge element gives Safari nothing to sample, and its bars
+	   kept the other theme's colour after a switch in the page */
+	const top = themeRules.find(r => r.sel.includes('.vt-topbar') && r.body.includes('sticky'));
+	assert.match(top.body, /background:\s*var\(--bg\);/);
+	const bottom = themeRules.find(r => r.sel.includes('.vt-rail') && /max-width: 720px/.test(r.media) && r.body.includes('bottom: 0'));
+	assert.match(bottom.body, /background:\s*var\(--bg-rail\);/);
+	for (const r of [ top, bottom ])
+		assert.doesNotMatch(r.body, /backdrop-filter/, `${r.sel.join(', ')}: a blur only shows through a translucent background`);
+});
