@@ -1976,7 +1976,7 @@ msgstr "Открыто из интернета: %d"
 msgid "Open network"
 msgstr "Открытая сеть"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js:2205
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js:2207
 msgid "OpenWrt device"
 msgstr "Устройство OpenWrt"
 
@@ -2195,7 +2195,7 @@ msgstr "Сброс"
 msgid "Reverse DNS of its address"
 msgstr "Обратный DNS его адреса"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js:2218
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js:2220
 msgid "Root (overlay)"
 msgstr "Корень (overlay)"
 
@@ -2421,7 +2421,7 @@ msgstr "Температура"
 msgid "Temperature %s"
 msgstr "Температура %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js:2218
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js:2220
 msgid "Temporary (RAM)"
 msgstr "Временное (ОЗУ)"
 
