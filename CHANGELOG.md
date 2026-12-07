@@ -9,6 +9,13 @@ packages are listed at
 
 ## 1.3.2 - unreleased
 
+- **Dashboard: Top talkers ranks a paired access point's clients too**
+  (#204, [@MohdMusab](https://github.com/MohdMusab)). With
+  `luci-app-vantage-aps` the Clients list showed a satellite's clients
+  and their live rates, while Top talkers ranked only this router's own,
+  so the busiest device of the network could be missing from it. They
+  now rank together, and such a row says "via" and the access point's
+  name. Mesh peers and the access points themselves stay out, as before.
 - **Theme: a table's header no longer covers its first rows in a list
   that scrolls on its own** (#206,
   [@qiyuey](https://github.com/qiyuey),
