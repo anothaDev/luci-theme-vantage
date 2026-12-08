@@ -115,6 +115,9 @@ jobs:
       - name: Private address check
         run: node security-tests/check_private_addresses.js
 
+      - name: Documentation links and screenshots
+        run: node security-tests/check_doc_links.js
+
   build:
     # named by OpenWrt line, not point release: the main branch's ruleset
     # requires these names, so an SDK update does not change them

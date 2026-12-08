@@ -92,7 +92,12 @@
    answered (DNS rebinding), cross-site POSTs are refused (CSRF), ubus
    calls need the session the login created (or fall under rpcd's
    "unauthenticated" ACL of the rootfs), and request-derived text is escaped
-   before it reaches HTML or the terminal. */
+   before it reaches HTML or the terminal.
+
+   A phone: the width rules are the browser's (below 720 px the phone layout),
+   and pointer: coarse / hover: none come from the device, which no server can
+   set. There is no --mobile flag that would pretend to; the help says so,
+   and README, Phone and touch, has viewport presets and a page list. */
 
 const fs = require('fs');
 const http = require('http');
@@ -133,8 +138,15 @@ function parseArgs(argv) {
 }
 
 const USAGE = 'usage: server.js --mirror <dir> [--port 8025] [--theme-dir <htdocs/luci-static/name>] [--theme <name>] [--templates <dir>] [--rootfs <dir>] [--app-dir <pkg>]... [--keep-uniwrt] [--no-synthetic] [--demo] [--wired | --routed | --big] [--dsa] [--multiwan] [--fullvpn] [--aps] [--wg] [--upnp] [--tiles] [--traffic] [--lang <lang>] [--fixtures <dir>]...';
+/* no --mobile: a server cannot set a media feature, and the theme has no
+   class hook to force the phone layout (README, Phone and touch) */
+const PHONE_HELP = 'phone layout: the width rules apply below 720 px; pointer: coarse and hover: none\ncome from the device and need the browser\'s device emulation (Chrome DevTools,\nFirefox touch simulation, Safari Responsive Design Mode). The replay cannot set\nthem. See dev/replay/README.md, Phone and touch, for viewport presets and pages.';
 const opts = parseArgs(process.argv.slice(2));
-if (opts.help || opts.bad || !opts.mirror) {
+if (opts.help) {
+	console.error(`${USAGE}\n${PHONE_HELP}`);
+	process.exit(2);
+}
+if (opts.bad || !opts.mirror) {
 	console.error(opts.bad ? `unknown argument ${opts.bad}\n${USAGE}` : USAGE);
 	process.exit(2);
 }

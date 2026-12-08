@@ -599,6 +599,59 @@ The recorded device still runs the old UniWRT theme; its menu entries
 (Dashboard, System → Vantage Theme) are views that only work with that
 theme's CSS, so they are dropped from the menu unless `--keep-uniwrt`.
 
+## Phone and touch
+
+The phone layout is the browser's, not the replay's: the theme's rules are
+`@media (max-width: 720px)` (the desktop side `width > 720px`), so resizing
+the window below 720 px shows it. `@media (pointer: coarse)` and
+`@media (hover: none)` follow the pointer and hover of the device, which a
+desktop browser keeps however narrow the window is. The replay sets no
+viewport or pointer and has no `--mobile` flag: a server cannot change a
+media feature, and the theme has no class hook that would force the layout,
+so such a flag could only pretend. Emulate a phone in the browser instead:
+
+- **Chrome, Edge, Chromium**: DevTools -> Toggle device toolbar
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) -> pick a device or type a
+  size; keep touch emulation on (the device settings' "Touch", on by
+  default for a phone preset).
+- **Firefox**: Responsive Design Mode
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) -> touch simulation (the
+  finger icon).
+- **Safari**: Develop -> Enter Responsive Design Mode, then pick a device;
+  it emulates its touch.
+
+Not emulated even then: `@supports (-webkit-touch-callout: none)` (the
+solid bars on iPhones and iPads; only WebKit on Apple's touch systems knows
+it), `env(safe-area-inset-*)` (0 without a notch), and real touch
+scrolling, inertia and zoom. Read those rules, or check on the device you
+have.
+
+Viewport presets (CSS pixels; the breakpoints are 720/721 and 1180, so use
+these exact widths):
+
+| Preset | Size | What it shows |
+|---|---|---|
+| small phone | 320 x 568 | the narrowest layout; action buttons wrap |
+| phone | 390 x 844 | the common iPhone size (`docs/screenshots/mobile.png`) |
+| large phone | 412 x 915 | a Pixel-sized one |
+| tablet, portrait | 820 x 1180 | the 721-1180 band: the rail is back, tables scroll inside their card |
+| desktop | 1280 x 800 | the desktop side |
+
+Pages worth a pass at 390 px (from the replay's menu; any login works):
+
+- the login page (logged out),
+- the dashboard (`admin/dashboard`),
+- Status -> Overview,
+- Network -> Interfaces,
+- Network -> Firewall,
+- Status -> Processes (a long table becomes cards),
+- System -> System (a form: stacked fields, the action bar),
+- the changes dialog (Save & Apply after an edit) and the command palette
+  (<kbd>Ctrl</kbd>+<kbd>K</kbd>),
+- Status -> Firewall (the theme's flow chart).
+
+Screenshots: only from `--demo` mode, as everywhere (AGENTS.md rule 3).
+
 ## Recording format
 
 A mirror is a directory of recordings. The replay loads every
