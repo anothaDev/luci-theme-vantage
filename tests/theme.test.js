@@ -587,6 +587,11 @@ test('Appearance: the templates and the login page read the same keys, in the sa
 	assert.deepEqual(LOOK.units.ok, [ 'bits', 'bytes' ], 'traffic reads in bits unless picked');
 	assert.deepEqual(LOOK.rates.ok, [ '5', '2' ], 'clients are rated every 5 s unless picked');
 	assert.ok(!login.includes('vt-look-brand'), 'the login page shows no device name');
+	/* the browser's own controls follow the pick, as the templates set them
+	   before the first paint (#203): one line in applyTheme, after the
+	   attributes, from the same `dark` the attributes take */
+	assert.match(src, /applyTheme\(\) \{[\s\S]*?this\.root\.setAttribute\('data-darkmode', dark \? 'true' : 'false'\);\n\t\tthis\.root\.setAttribute\('data-theme', pref\);\n\t\t\/\*[\s\S]*?#203[\s\S]*?\*\/\n\t\tthis\.root\.style\.colorScheme = dark \? 'dark' : 'light';/);
+	assert.equal(src.split('this.root.style.colorScheme = dark ? \'dark\' : \'light\';').length, 2, 'the pick is set in one place only');
 	/* saved in config vantage_theme, section appearance, and nowhere else */
 	assert.deepEqual([ ...src.matchAll(/callLook(?:Set|Commit|Revert)\(([^)]*?)[,)]/g) ].map(m => m[1]), [ "'vantage_theme'", "'vantage_theme'", "'vantage_theme'", "'vantage_theme'" ]);
 	/* rpcd refuses revert while an apply is pending, as it does commit, so nothing is set that could not be taken back */
@@ -595,6 +600,71 @@ test('Appearance: the templates and the login page read the same keys, in the sa
 	assert.match(src, /callLookCommit\('vantage_theme'\)\.catch\(e => callLookRevert\('vantage_theme'\)/);
 	assert.match(src, /callLookSet\('vantage_theme', 'appearance', values\)/);
 	assert.match(src, /lookWrite\(\{ \[name\]: value \}\)/);
+});
+
+/* #203: the browser's own controls (form fields, scrollbars, apps that
+   set no colour scheme of their own) follow the mode the theme settled
+   on, not the system's alone. applyTheme() runs at page load, on a
+   toggle, on a system change while on auto, and on another tab's pick */
+test('theme: applyTheme keeps the page colour scheme with the pick it made', () => {
+	const at = src.indexOf('\tapplyTheme() {'), to = src.indexOf('\n\t},', at);
+	assert.ok(at > 0 && to > at, 'found applyTheme');
+	const body = src.slice(at, to);
+	assert.ok(body.includes("this.root.style.colorScheme = dark ? 'dark' : 'light';"), 'applyTheme sets the scheme');
+	/* one browser: this browser's own picks in storage, the router's as
+	   attributes, its system scheme behind matchMedia, no switch button */
+	const run = (own, before, router, sysDark) => {
+		const root = {
+			attrs: { 'data-vt-look-save': 'no', 'data-vt-look-theme': router || '' },
+			style: {},
+			getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+			setAttribute(k, v) { this.attrs[k] = String(v); }
+		};
+		const store = {};
+		if (own) store['vantage.theme.own'] = own;
+		if (before) store['vantage.theme'] = before;
+		const shell = Object.assign(Object.create(null), { root, syncAppearance() {} });
+		/* the theme's own lookValue, storageGet and lookPref: the same
+		   order the first-paint script reads (own, the router's, before) */
+		shell.lookPref = new Function('LOOK', 'localStorage', `
+			function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+			${src.slice(src.indexOf('function lookValue('), src.indexOf('\n}\n', src.indexOf('function lookValue(')) + 2)}
+			return function lookPref(name) {
+				const k = LOOK[name], mine = this.lookState() === 'yes' ? null : storageGet(k.own);
+				return lookValue(k.ok, [ (this.lookPending || {})[name], mine, this.root.getAttribute('data-vt-look-' + name), storageGet(k.before) ]);
+			};`)(
+			{ theme: { own: 'vantage.theme.own', before: 'vantage.theme', ok: [ 'auto', 'light', 'dark' ] } },
+			{ getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null) });
+		shell.lookState = () => 'no';
+		shell.themePref = new Function('return function themePref() { return this.lookPref("theme"); };')();
+		const apply = new Function('window', 'document', '_', 'localStorage', 'return function applyTheme() {' + body.replace(/^\tapplyTheme\(\) \{/, '').replace(/\t\},?\s*$/, '') + '}')
+			.call(null, { matchMedia: q => ({ matches: q === '(prefers-color-scheme: dark)' ? sysDark : false }) }, { getElementById: () => null }, t => t,
+				{ getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null) });
+		apply.call(shell);
+		return root;
+	};
+	/* the pick decides: dark stays dark whatever the system says, light stays light */
+	for (const sysDark of [ false, true ]) {
+		assert.equal(run('dark', null, null, sysDark).attrs['data-darkmode'], 'true', 'dark pick');
+		assert.equal(run('dark', null, null, sysDark).style.colorScheme, 'dark', 'dark pick');
+		assert.equal(run('light', null, null, sysDark).attrs['data-darkmode'], 'false', 'light pick');
+		assert.equal(run('light', null, null, sysDark).style.colorScheme, 'light', 'light pick');
+		/* auto follows the system */
+		assert.equal(run('auto', null, null, sysDark).style.colorScheme, sysDark ? 'dark' : 'light', 'auto, system ' + (sysDark ? 'dark' : 'light'));
+		assert.equal(run('auto', null, null, sysDark).attrs['data-darkmode'], sysDark ? 'true' : 'false', 'auto, system ' + (sysDark ? 'dark' : 'light'));
+		/* nothing picked (the default): auto, the system's scheme */
+		assert.equal(run(null, null, null, sysDark).style.colorScheme, sysDark ? 'dark' : 'light', 'no pick, system ' + (sysDark ? 'dark' : 'light'));
+	}
+	/* the router's pick counts when this browser has none of its own */
+	const router = run(null, null, 'dark', false);
+	assert.equal(router.attrs['data-darkmode'], 'true', 'the router\'s pick');
+	assert.equal(router.style.colorScheme, 'dark', 'the router\'s pick');
+	/* this browser's own pick counts over the router's (a login that may not save) */
+	const own = run('light', null, 'dark', true);
+	assert.equal(own.style.colorScheme, 'light', 'this browser\'s pick over the router\'s');
+	/* a pick from before, when neither the browser's nor the router's is set */
+	const before = run(null, 'dark', null, false);
+	assert.equal(before.style.colorScheme, 'dark', 'a pick from before');
 });
 
 /* Two tabs of one login share rpcd's staging: a save is revert, set,

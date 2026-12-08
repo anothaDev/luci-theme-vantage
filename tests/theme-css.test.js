@@ -121,6 +121,29 @@ test('720px: phone rules and desktop rules split without a gap, and the menu scr
 	assert.match(menuJs, /this\.mqMobile = window\.matchMedia\('\(max-width: 720px\)'\);/);
 });
 
+/* #203: the browser's own controls (form fields, scrollbars, bundled
+   apps that set no colour scheme of their own) follow the mode the theme
+   settled on, not the system's alone: the tokens carry it, light on
+   :root and dark on html[data-darkmode="true"], the one attribute the
+   templates' first-paint script and menu-vantage.js keep in step with
+   the pick. */
+test('colour scheme: the tokens follow the dark mode, not the system (#203)', () => {
+	const light = themeRules.find(r => r.sel.includes(':root'));
+	const dark = themeRules.find(r => r.sel.includes('html[data-darkmode="true"]'));
+	assert.ok(light && dark, 'found both token blocks');
+	assert.match(light.body, /color-scheme:\s*light;/);
+	assert.match(dark.body, /color-scheme:\s*dark;/);
+	/* nothing else declares it: no media query, no other selector */
+	const holders = themeRules.filter(r => /color-scheme\s*:/.test(r.body));
+	assert.deepEqual(holders.map(r => r.sel.join(', ')), [ ':root', 'html[data-darkmode="true"]' ]);
+	for (const r of holders) assert.equal(r.media, '', 'colour-scheme stays out of @media');
+	/* the dark block still carries the dark tokens: the comment between
+	   the scheme and them stays, and the palette is unchanged */
+	assert.match(dark.body, /--bg:\s*#0d0e10;/);
+	/* and the menu script keeps the inline style with the attributes */
+	assert.match(menuJs, /applyTheme\(\) \{[\s\S]*?data-darkmode[\s\S]*?this\.root\.style\.colorScheme = dark \? 'dark' : 'light';/);
+});
+
 test('only the refresh dot pulses besides spinners: softly, fast while the dashboard reconnects, warns or errs; no login dot (#100)', () => {
 	const endless = themeRules.filter(r => /animation(-iteration-count)?:[^;]*infinite/.test(r.body));
 	assert.ok(endless.length >= 4, 'found the spinners and the ring');

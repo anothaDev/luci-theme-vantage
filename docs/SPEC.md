@@ -106,7 +106,10 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   tab (section 4), so such a tab keeps the title it was left with until
   it is shown again.
 - **Theme toggle**: auto / light / dark, applied in `<head>` before CSS
-  (no flash), exposed as `html[data-darkmode]`. The top bar's switch
+  (no flash), exposed as `html[data-darkmode]`; the browser's own
+  `color-scheme` (form controls, scrollbars, apps that set none of their
+  own) follows the same pick, set before the first paint and kept with
+  it (#203). The top bar's switch
   shows the pick (auto, sun, moon) and cycles auto → the look the system
   doesn't have → the one it has → auto, so the first click always
   changes the page; it saves as Appearance does. Appearance sits under

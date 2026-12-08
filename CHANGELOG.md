@@ -9,6 +9,14 @@ packages are listed at
 
 ## 1.3.3 - unreleased
 
+- **Theme: the browser's own controls follow the theme's dark mode**
+  (#203). Form fields, scrollbars and apps bundled with a distribution
+  that set no colour scheme of their own were painted with the system's
+  scheme, so on a page the theme had turned dark they could stay light:
+  white cards and light-on-light text. The page's `color-scheme` now
+  follows the mode the theme settled on (the pick, `auto` following the
+  system), set before the first paint and kept with it; the light mode,
+  `auto`, printing and reduced motion are unchanged.
 - **Theme: text follows the browser's font size setting** (#208,
   [@hrw](https://github.com/hrw)). Every text size was fixed in pixels,
   so a larger default font size in the browser's settings changed

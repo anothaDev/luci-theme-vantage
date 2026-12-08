@@ -198,6 +198,15 @@ No core API. Convention: `<html data-darkmode="true|false">` set from
 `prefers-color-scheme` in `<head>` before CSS. Inline colours to handle:
 `.zonebadge[style]`, `.ifacebox-head[style]`, realtime graph SVG (white).
 
+Vantage additionally keys the browser's own `color-scheme` on the mode it
+settled on, not on the system's alone: its token blocks declare
+`color-scheme: light` on `:root` and `color-scheme: dark` on
+`html[data-darkmode="true"]`, and its first-paint script (and
+`menu-vantage.js`, for a toggle, a system change or another tab's pick)
+sets the same value as an inline style before any stylesheet loads, so
+form controls, scrollbars and bundled apps that set no colour scheme of
+their own are never painted in the wrong one (#203).
+
 Status icons are `<img src="…/resources/icons/<name>.svg">` owned by
 luci-base (built with `L.resource()`, re-created on every poll). A theme
 swaps them with `img[src*="/resources/icons/<name>.svg"]{content:url(…)}`

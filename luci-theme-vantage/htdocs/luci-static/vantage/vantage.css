@@ -31,6 +31,13 @@
 }
 
 :root {
+	/* the look of the browser's own controls (form fields, scrollbars,
+	   apps that set no colour scheme of their own, #203): follows the
+	   mode the theme settled on (html[data-darkmode], set by the
+	   templates' inline script before the first paint and kept by
+	   menu-vantage.js), never the system's alone; the inline script
+	   also sets this before the stylesheet loads, so nothing is ever
+	   painted in the wrong one */
 	color-scheme: light;
 
 	--font: system-ui, -apple-system, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;

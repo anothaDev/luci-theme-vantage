@@ -306,6 +306,71 @@ test('header: the contract hooks and script order are in place', () => {
 	}
 });
 
+/* #203: the page's colour scheme follows the mode the theme settled on,
+   not the system's alone, so the browser's own controls (form fields,
+   scrollbars, bundled apps that set no colour scheme of their own) are
+   not painted light on a dark page. The first-paint script sets
+   color-scheme with data-darkmode, before any stylesheet; the resolved
+   pick below is what the script computes from the page's attributes and
+   this browser's storage. */
+function firstPaint(html, { look = {}, store = {}, sysDark = false } = {}) {
+	const script = inlineScripts(html)[0];
+	assert.ok(script, 'found the first-paint script');
+	const root = {
+		attrs: Object.assign({ 'data-vt-look-save': 'no' }, Object.fromEntries(
+			tokenize(html).tags.find(t => t.name === 'html').attrs.filter(([ k ]) => /^data-vt-look-/.test(k)))),
+		style: {},
+		getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+		setAttribute(k, v) { this.attrs[k] = String(v); }
+	};
+	const window = { matchMedia: q => ({ matches: q === '(prefers-color-scheme: dark)' ? sysDark : false }) };
+	new Function('window', 'document', 'localStorage', 'matchMedia', script)
+		.call(null, window, { documentElement: root }, { getItem: k => (k in store ? store[k] : null) }, window.matchMedia);
+	return root;
+}
+
+test('colour scheme: the first paint follows the resolved dark mode, light, dark, auto both ways, and the login page (#203)', () => {
+	const page = o => renderPage({ authed: true, path: ADMIN, ...o }).html;
+	const login = o => renderLogin({ path: ADMIN, ...o }).html;
+	/* the pick decides: dark stays dark, light stays light, whatever the system says */
+	for (const sysDark of [ false, true ]) {
+		assert.equal(firstPaint(page({ look: { theme: 'dark' } }), { sysDark }).style.colorScheme, 'dark', `dark pick, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(page({ look: { theme: 'dark' } }), { sysDark }).attrs['data-darkmode'], 'true', `dark pick, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(page({ look: { theme: 'light' } }), { sysDark }).style.colorScheme, 'light', `light pick, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(page({ look: { theme: 'light' } }), { sysDark }).attrs['data-darkmode'], 'false', `light pick, system ${sysDark ? 'dark' : 'light'}`);
+		/* auto follows the system */
+		assert.equal(firstPaint(page({ look: { theme: 'auto' } }), { sysDark }).style.colorScheme, sysDark ? 'dark' : 'light', `auto, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(page({ look: { theme: 'auto' } }), { sysDark }).attrs['data-darkmode'], sysDark ? 'true' : 'false', `auto, system ${sysDark ? 'dark' : 'light'}`);
+		/* no pick anywhere (the default): auto, the system's scheme */
+		assert.equal(firstPaint(page(), { sysDark }).style.colorScheme, sysDark ? 'dark' : 'light', `no pick, system ${sysDark ? 'dark' : 'light'}`);
+	}
+	/* the router's pick, with no pick of this browser's own */
+	assert.equal(firstPaint(page({ look: { theme: 'dark' } })).style.colorScheme, 'dark', 'the router\'s pick');
+	/* this browser's own pick counts over the router's (a login that may not save it) */
+	assert.equal(firstPaint(page({ look: { theme: 'dark' } }), { store: { 'vantage.theme.own': 'light' } }).style.colorScheme, 'light', 'this browser\'s pick over the router\'s');
+	/* a pick from before, when neither the router's nor this browser's is set */
+	assert.equal(firstPaint(page(), { store: { 'vantage.theme': 'dark' } }).style.colorScheme, 'dark', 'a pick from before');
+	/* the login page, the same: its script reads the same keys in the same order */
+	for (const sysDark of [ false, true ]) {
+		assert.equal(firstPaint(login({ look: { theme: 'dark' } }), { sysDark }).style.colorScheme, 'dark', `login dark pick, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(login({ look: { theme: 'light' } }), { sysDark }).style.colorScheme, 'light', `login light pick, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(login({ look: { theme: 'auto' } }), { sysDark }).style.colorScheme, sysDark ? 'dark' : 'light', `login auto, system ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(firstPaint(login(), { sysDark }).style.colorScheme, sysDark ? 'dark' : 'light', `login no pick, system ${sysDark ? 'dark' : 'light'}`);
+	}
+	assert.equal(firstPaint(login({ look: { theme: 'dark' } }), { store: { 'vantage.theme.own': 'light' } }).style.colorScheme, 'light', 'login: this browser\'s pick over the router\'s');
+	/* the stylesheet agrees with what the script settled on: vantage.css
+	   follows html[data-darkmode], whose dark block declares the dark scheme */
+	const css = fs.readFileSync(path.join(__dirname, '..', 'luci-theme-vantage', 'htdocs', 'luci-static', 'vantage', 'vantage.css'), 'utf8');
+	assert.match(css, /html\[data-darkmode="true"\] \{\n\tcolor-scheme: dark;/, 'the dark tokens carry the dark scheme');
+	assert.match(css, /:root \{\n\t(?:\/\*[\s\S]*?\*\/\n\t)?color-scheme: light;/, 'the light tokens carry the light scheme');
+	/* and the scheme the script sets is the one the tokens use: same pick, same value */
+	for (const [ pick, sysDark, want ] of [ [ 'dark', false, 'dark' ], [ 'light', true, 'light' ], [ 'auto', true, 'dark' ], [ 'auto', false, 'light' ] ]) {
+		const root = firstPaint(page({ look: { theme: pick } }), { sysDark });
+		assert.equal(root.style.colorScheme, want, `${pick} on a system that is ${sysDark ? 'dark' : 'light'}`);
+		assert.equal(root.attrs['data-darkmode'], want === 'dark' ? 'true' : 'false', 'and data-darkmode with it');
+	}
+});
+
 test('login: fuser is never echoed, hostile inputs change no markup, the hostname and nothing else about the device', () => {
 	const good = renderLogin({ path: ADMIN, fuser: 'root' });
 	const evil = renderLogin({ path: EVIL_PATH, hostile: true, fuser: HOSTILE + 'FUSER-MARK' });

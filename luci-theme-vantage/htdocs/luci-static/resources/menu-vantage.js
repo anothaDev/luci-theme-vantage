@@ -1885,6 +1885,11 @@ return baseclass.extend({
 		const dark = pref === 'dark' || (pref === 'auto' && sysDark);
 		this.root.setAttribute('data-darkmode', dark ? 'true' : 'false');
 		this.root.setAttribute('data-theme', pref);
+		/* the browser's own controls follow the pick, as the templates set
+		   them before the first paint (#203); vantage.css follows
+		   data-darkmode too, this keeps the two in step while the page is
+		   open (a toggle, a system change, another tab's pick) */
+		this.root.style.colorScheme = dark ? 'dark' : 'light';
 
 		/* the switch shows the pick (auto, sun, moon) and cycles: auto, the
 		   look the system doesn't have, the one it has, auto again, so the

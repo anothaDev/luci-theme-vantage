@@ -104,6 +104,10 @@
 	var dark = (p === 'dark') || (p !== 'light' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
 	r.setAttribute('data-darkmode', dark ? 'true' : 'false');
 	r.setAttribute('data-theme', p);
+	/* the browser's own controls (form fields, scrollbars) follow the mode
+	   the page settled on, not the system's: the same pick the tokens use
+	   (vantage.css :root), before the first paint (#203) */
+	r.style.colorScheme = dark ? 'dark' : 'light';
 	/* the dashboard's network path background, read by luci-app-vantage */
 	r.setAttribute('data-vt-backdrop', look('backdrop', 'vantage.backdrop.own', 'vantage.backdrop.v1', [ 'grid', 'stars', 'none' ]));
 	/* Low-power router: the dashboard asks for the slow parts less often and nothing moves */
