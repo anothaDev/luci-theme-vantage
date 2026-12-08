@@ -743,7 +743,7 @@ test('the phone bar: a link is 44 px high at least, and the bar is that link and
 test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the theme toggle on their pages only, and stand back for the app\'s own switch', () => {
 	/* whole selectors: the helper above splits one at a comma before :has() */
 	const mine = [ ...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g) ].map((m) => ({ sel: m[1].trim(), body: m[2] })).filter((r) => /quickstart|network_guide/.test(r.sel));
-	assert.equal(mine.length, 24);
+	assert.equal(mine.length, 30);
 	/* every rule: a toggle state, then one of the two apps' pages. Nothing of it reaches another page */
 	for (const r of mine)
 		assert.match(r.sel, /^html\[data-darkmode="(true|false)"\] body(:is\(\[data-page\^="admin-quickstart"\], \[data-page\^="admin-network_guide"\]\)|\[data-page\^="admin-(quickstart|network_guide)"\])([: ]|$)/, r.sel);
@@ -757,7 +757,7 @@ test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the th
 	   where that switch says the opposite, or such a view is shown, palette, icons, dialogs and tiles stand back */
 	const VIEWS = ':has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface))';
 	const guarded = mine.filter((r) => r.sel.includes(VIEWS));
-	assert.equal(guarded.length, 12);
+	assert.equal(guarded.length, 15);
 	for (const r of guarded)
 		assert.ok(r.sel.includes(':not([data-quickstart-theme="' + (/data-darkmode="true"/.test(r.sel) ? 'light' : 'dark') + '"], ' + VIEWS), r.sel);
 	for (const r of pal) assert.ok(guarded.includes(r));
@@ -769,6 +769,10 @@ test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the th
 	assert.deepEqual(light.filter((r) => !r.sel.includes(VIEWS)).map((r) => [ r.sel, r.body.trim() ]),
 		[ [ 'html[data-darkmode="false"] body[data-page^="admin-network_guide"]', 'background: var(--bg); color: var(--text);' ] ]);
 	assert.match(bodyOf((s) => s === 'body'), /background:\s*var\(--bg\);\s*color:\s*var\(--text\);/, 'the page\'s own, as the theme sets it everywhere');
+	/* one rule reaches into a view the app rebuilt, where the theme is dark and the app shows light: 0.18's device
+	   management sets no background, so its light scheme's ink lay on the theme's dark page. Its own surface, its own variable */
+	assert.deepEqual(mine.filter((r) => /\.device-management$/.test(r.sel)).map((r) => [ r.sel, r.body.trim() ]),
+		[ [ 'html[data-darkmode="true"] body[data-page^="admin-quickstart"]:is([data-quickstart-theme="light"]) .device-management', 'background: var(--device-soft);' ] ]);
 	/* !important only against the apps' inline styles */
-	assert.deepEqual(mine.filter((r) => /!important/.test(r.body)).map((r) => /(\.item\[style\*="background-color"\]|\.device_container|\.custom-table thead|\.custom-table tbody tr)$/.test(r.sel)), [ true, true, true, true ]);
+	assert.deepEqual(mine.filter((r) => /!important/.test(r.body)).map((r) => /(\.item\[style\*="background-color"\]|\.device_container|\.custom-table thead|\.custom-table tbody tr|\.custom-table td span\[style\*="rgb\(85"\])$/.test(r.sel)), [ true, true, true, true, true ]);
 });

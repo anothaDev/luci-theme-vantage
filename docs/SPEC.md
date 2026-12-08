@@ -319,8 +319,10 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   (`body[data-page]` starting `admin-quickstart` or
   `admin-network_guide`), and under a dark theme
   repaints what they colour outside that palette (device management's
-  inline colours, the pager, dialogs, the home tiles, Network Guide's
-  headings and `<code>`) in the theme's tokens. From 0.18 the app names
+  inline colours, its active tab and row links, the pager, dialogs, the
+  home tiles, the quick action cards' titles, the Remote Domain card's
+  link, Network Guide's headings and `<code>`) in the theme's tokens.
+  From 0.18 the app names
   the scheme it shows on `body[data-quickstart-theme]` (the OS's, unless
   its own switch is set) and has rebuilt views with further palettes: on
   a page that shows one of those, or where the app shows the opposite
@@ -328,10 +330,15 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   there the app decides. Network Guide lies on the theme's page, not on
   a card, and follows the toggle in every state: 0.18's dark scheme
   darkens `body` and has no dark colours for the guide, so under a light
-  theme its page keeps the theme's background and ink. Not
+  theme its page keeps the theme's background and ink. One rule reaches
+  into a rebuilt view: 0.18's device management sets no background, so
+  under a dark theme while the app shows light its dark ink lay on the
+  theme's page; it gets the app's own soft surface (`--device-soft`)
+  there. Not
   reached: charts the app paints on a canvas, and its action dialogs.
   Written from the app's stylesheets (0.12.10 and 0.18.0) on
-  reconstructed markup; iStoreOS cannot be run here.
+  reconstructed markup, with the selectors of the reporter's own patch
+  (PR #226, tested on iStoreOS 24.10.8); iStoreOS cannot be run here.
 - **Row actions**: a table row with a main action (Edit, else LuCI's
   "important" button) and at least two others shows the main one and a ⋯
   menu with those, at one width so rows line up. Add, "important" and

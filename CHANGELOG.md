@@ -29,11 +29,12 @@ packages are listed at
   theme on a light system their cards stayed white with unreadable text,
   and the other way round. Their own palettes now follow the theme's
   switch on their pages, and the parts they colour by hand (the device
-  table, its pager and dialogs, the home tiles, Network Guide's
-  headings and code) are repainted under a dark theme. From QuickStart
-  0.18 its rebuilt home and device management follow the app's own
-  scheme (the system's, unless the app's switch is set), while Network
-  Guide follows the theme's switch; charts keep the app's colours.
+  table, its tabs, links, pager and dialogs, the home tiles and quick
+  action cards, Network Guide's headings and code) are repainted under
+  a dark theme. From QuickStart 0.18 its rebuilt home and device
+  management follow the app's own scheme (the system's, unless the
+  app's switch is set), while Network Guide follows the theme's switch;
+  charts keep the app's colours.
 - **Theme: a table that a page moves keeps its header in place.** Moved
   into or out of a box that scrolls on its own, or when that box starts
   or stops scrolling, its header stayed where it was until the window
