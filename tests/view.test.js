@@ -2409,7 +2409,7 @@ test('client table: by name until a header is clicked, and the pick is kept for 
 		const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
 		assert.ok(src.includes("'click': function() { self.setSort(c[0]); }"));
 		assert.ok(src.includes("var so = ui.sorts[ui.kind];") && src.includes("var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);"));
-		assert.ok(src.includes("{ external: true, unfocused: movesUnfocused }"));
+		assert.ok(src.includes("{ external: true, unfocused: movesUnfocused, unit: unitPx }"));
 		assert.ok(src.includes("window.addEventListener('vantage:unfocused', function() { self.paintLive(); });"));
 		/* a stored pick the list has no column for, or no direction: by name */
 		box.v = JSON.stringify({ wifi: { key: 'seen', dir: 1 }, wired: { key: 'link', dir: 2 } });
@@ -3019,7 +3019,7 @@ test('paired access points: a long name is cut in the list\'s pill and link cell
 	assert.match(css, /\.vt-app \.vt-phy\.vt-phy-ap \{ display: block;/);
 	for (const cls of [ 'vt-pill-ap', 'vt-phy.vt-phy-ap', 'vt-net-via' ]) {
 		const body = (new RegExp('\\.vt-app \\.' + cls.replace(/\./g, '\\.') + ' \\{([^}]*)\\}').exec(css) || [])[1] || '';
-		for (const decl of [ 'max-width: 150px;', 'overflow: hidden;', 'text-overflow: ellipsis;' ]) assert.ok(body.includes(decl), cls + ': ' + decl);
+		for (const decl of [ 'max-width: 9.375rem;', 'overflow: hidden;', 'text-overflow: ellipsis;' ]) assert.ok(body.includes(decl), cls + ': ' + decl);
 	}
 }));
 

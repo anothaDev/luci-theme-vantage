@@ -102,7 +102,10 @@ const LOOK = {
 	units: { own: 'vantage.units.own', before: 'vantage.units', ok: [ 'bits', 'bytes' ] },
 	/* how often the dashboard rates the clients it can rate faster, in
 	   seconds (#178); it reads data-vt-rates at each step */
-	rates: { own: 'vantage.rates.own', before: 'vantage.rates', ok: [ '5', '2' ] }
+	rates: { own: 'vantage.rates.own', before: 'vantage.rates', ok: [ '5', '2' ] },
+	/* the size of everything, in percent of the browser's own text size
+	   (vantage.css, html; text.js) */
+	text: { own: 'vantage.text.own', before: 'vantage.text', ok: [ '100', '125', '150', '200' ] }
 };
 const LOOK_SYNC = 'vantage.look';         /* another tab saved one: { name, value } */
 const LOOK_LOCK = 'vantage.look.save';    /* one tab saves at a time (lookWrite) */
@@ -228,9 +231,11 @@ function svgEl(tag, attrs) {
 	return el;
 }
 
+/* an icon of the theme's: its size is in the stylesheet's units, which
+   reads it from the width attribute (vantage.css, svg.vt-svg) */
 function svg(name, size) {
 	const s = svgEl('svg', {
-		'viewBox': '0 0 24 24', 'width': size || 20, 'height': size || 20, 'aria-hidden': 'true', 'focusable': 'false'
+		'viewBox': '0 0 24 24', 'width': size || 20, 'height': size || 20, 'class': 'vt-svg', 'aria-hidden': 'true', 'focusable': 'false'
 	});
 	(ICONS[name] || ICONS.generic).forEach(part => s.appendChild(svgEl(part[0], part[1])));
 	return s;
@@ -356,6 +361,7 @@ function setLookAttr(root, name, value) {
 	else if (name === 'brand') root.setAttribute('data-vt-look-brand', value);
 	else if (name === 'units') root.setAttribute('data-vt-look-units', value);
 	else if (name === 'rates') root.setAttribute('data-vt-look-rates', value);
+	else if (name === 'text') root.setAttribute('data-vt-look-text', value);
 }
 function storageSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 
@@ -1114,8 +1120,9 @@ function setupNftFlow() {
 return baseclass.extend({
 	__init__() {
 		this.root = document.documentElement;
-		this.mqMobile = window.matchMedia('(max-width: 720px)');
-		this.mqNarrow = window.matchMedia('(max-width: 900px)');
+		/* the stylesheet's widths, which count in the Text size (text.js) */
+		this.mqMobile = window.vantageText.media('(max-width: 720px)');
+		this.mqNarrow = window.vantageText.media('(max-width: 900px)');
 		this.closeTimer = null;
 		this.openTimer = null;
 		this.entries = [];
@@ -1491,7 +1498,9 @@ return baseclass.extend({
 		fly.setAttribute('role', 'region');
 		fly.setAttribute('aria-labelledby', 'vt-fly-title');
 
-		const x = Math.max(8, Math.min(btn.getBoundingClientRect().left - 8, window.innerWidth - 328));
+		/* kept inside the window: the dropdown is 20rem at its widest (vantage.css, .vt-flyout.is-switch) */
+		const rem = parseFloat(window.getComputedStyle(this.root).fontSize) || 16;
+		const x = Math.max(8, Math.min(btn.getBoundingClientRect().left - 8, window.innerWidth - 20 * rem - 8));
 		fly.style.setProperty('--x', x.toFixed(0) + 'px');
 		fly.classList.add('is-switch');
 		btn.setAttribute('aria-expanded', 'true');
@@ -2018,6 +2027,32 @@ return baseclass.extend({
 		this.syncAppearance();
 	},
 
+	textPref() {
+		return this.lookPref('text');
+	},
+
+	setTextPref(pref) {
+		this.setLook('text', pref, () => this.applyText());
+	},
+
+	/* the stylesheet scales every length by data-vt-text; text.js then
+	   scales the window widths of the media conditions, and whatever lays
+	   itself out when the window changes does so again. That resize
+	   closes what hangs off the page; Appearance, where the pick is
+	   made, opens again under its button's new place, so the sizes can be
+	   tried one after the other */
+	applyText() {
+		const v = this.textPref();
+		if (this.root.getAttribute('data-vt-text') !== v) {
+			const btn = this.appearBtn;
+			this.root.setAttribute('data-vt-text', v);
+			window.vantageText.apply();
+			window.dispatchEvent(new Event('resize'));
+			if (btn && btn.isConnected && btn.getClientRects().length) this.openAppearance(btn);
+		}
+		this.syncAppearance();
+	},
+
 	ratesPref() {
 		return this.lookPref('rates');
 	},
@@ -2076,6 +2111,7 @@ return baseclass.extend({
 			this.applyUnfocused();
 			this.applyUnits();
 			this.applyRates();
+			this.applyText();
 			this.applyBrand();
 		});
 		/* the dashboard's own picker (Customize), saved as Appearance's */
@@ -2102,6 +2138,7 @@ return baseclass.extend({
 		this.applyUnfocused();
 		this.applyUnits();
 		this.applyRates();
+		this.applyText();
 		this.applyBrand();
 		this.applyUpdate();
 	},
@@ -2114,7 +2151,7 @@ return baseclass.extend({
 	   scrolling the page close it. */
 	/* one of Appearance's radio groups */
 	appearGroup(name, legend, opts, set) {
-		const look = { 'vt-colour': 'theme', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-rates': 'rates', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
+		const look = { 'vt-colour': 'theme', 'vt-text': 'text', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-rates': 'rates', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
 		return E('fieldset', { 'class': 'vt-appear-set' }, [
 			E('legend', {}, [ legend ]),
 			E('div', { 'class': 'vt-appear-track' }, opts.map(o => {
@@ -2127,6 +2164,28 @@ return baseclass.extend({
 				return E('label', { 'class': 'vt-appear-opt' }, [ input ].concat(o[2] ? [ svg(o[2], 16) ] : [], [ E('span', { 'data-text': o[1] }, [ o[1] ]) ]));
 			}))
 		]);
+	},
+
+	/* Text size, with a line under it where the window holds the size down */
+	textGroup() {
+		const set = this.appearGroup('vt-text', _('Text size'), [ [ '100', '1×' ], [ '125', '1.25×' ], [ '150', '1.5×' ], [ '200', '2×' ] ], v => this.setTextPref(v));
+		set.setAttribute('aria-describedby', 'vt-text-help');
+		/* the browser's own text size, to compare with (vantage.css) */
+		this.textProbe = set.appendChild(E('span', { 'class': 'vt-text-probe', 'aria-hidden': 'true' }));
+		this.textNote = set.appendChild(E('p', { 'class': 'vt-appear-note', 'id': 'vt-text-help', 'hidden': 'hidden' }));
+		return set;
+	},
+
+	/* A narrow window holds the size down so the page keeps the width its
+	   layout needs (vantage.css, html): the line says what the pick
+	   comes to there, in tenths, rounded down */
+	syncTextNote() {
+		if (!this.textNote) return;
+		const base = parseFloat(window.getComputedStyle(this.textProbe).fontSize), now = parseFloat(window.getComputedStyle(this.root).fontSize);
+		const held = base > 0 && now > 0 && now < base * this.textPref() / 100 - 0.05;
+		const note = held ? _('This window is too narrow for more than %s×.').format(String(Math.floor(now / base * 10) / 10)) : '';
+		if (this.textNote.textContent !== note) this.textNote.textContent = note;
+		this.textNote.hidden = !note;
 	},
 
 	/* the network path's group, once the menu says the dashboard is here */
@@ -2161,6 +2220,7 @@ return baseclass.extend({
 			group('vt-colour', _('Colour theme'), [
 				[ 'auto', _('Auto', 'vantage-theme'), 'auto' ], [ 'light', _('Light', 'vantage-theme'), 'sun' ], [ 'dark', _('Dark', 'vantage-theme'), 'moon' ]
 			], v => this.setTheme(v)),
+			this.textGroup(),
 			group('vt-logo-name', _('Next to the logo'), [
 				[ 'none', _('Logo only') ], [ 'hostname', _('Hostname') ], [ 'model', _('Model') ]
 			], v => this.setBrandPref(v)),
@@ -2338,8 +2398,9 @@ return baseclass.extend({
 
 	syncAppearance() {
 		if (!this.appear) return;
-		const now = { 'vt-colour': this.themePref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
+		const now = { 'vt-colour': this.themePref(), 'vt-text': this.textPref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
 		Array.prototype.forEach.call(this.appear.querySelectorAll('input[type="radio"]'), r => { r.checked = (now[r.name] === r.value); });
+		this.syncTextNote();
 		const state = this.lookState();
 		const note = state === 'relogin' ? _('Log in again to save Appearance for every browser.')
 			: state !== 'yes' ? _('Saved in this browser only.')

@@ -110,7 +110,7 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   shows the pick (auto, sun, moon) and cycles auto → the look the system
   doesn't have → the one it has → auto, so the first click always
   changes the page; it saves as Appearance does. Appearance sits under
-  the gear next to it. Appearance (this mode, what
+  the gear next to it. Appearance (this mode, the Text size, what
   shows next to the logo after login, the login and network path
   backgrounds, Motion when not in focus and, with the dashboard, Speed
   units, Client rates and Low-power router) is saved on the router for every
@@ -363,22 +363,56 @@ The dashboard under another theme keeps the system's fixed-width font.
 
 One type scale for the theme and the dashboard: 10.5 / 12 / 13 / 14 /
 16 / 20 / 24 px at the browser's default text size of 16 px (`--fs-*`,
-shared as `--v-fs-*`). The theme sets it in rem, so text follows the
-browser's font size setting (since 1.3.3, #208; in px before, that
-setting changed nothing). Never in em: text under a parent of font size
-0 would be zero with it (the Wireless overview hides its separators
-so). The layout keeps its px: boxes, the page's breakpoints and control
-heights do not grow with the text, so with larger text a wide table
-scrolls inside its card sooner and a tight label is shortened sooner.
-What holds text gives way to it: a text box's line height is 20 px or
+shared as `--v-fs-*`), in rem, as every length of the theme's and the
+dashboard's stylesheets is (since 1.3.3, #208; in px before, when the
+browser's font size setting changed nothing). Never in em: text under a
+parent of font size 0 would be zero with it (the Wireless overview hides
+its separators so). One number, the root's font size, therefore scales
+the whole page, text, boxes, gaps, controls and icons alike: the
+browser's own text size times the **Text size** under Appearance (1×,
+1.25×, 1.5×, 2×; `html[data-vt-text]`, saved like the other picks, and
+read by the login page). A page at a larger size is the page of a
+narrower window, enlarged: 2× in a 1440 px window is the 720 px
+layout, twice as large.
+- What CSS cannot scale is a window's width in a media condition.
+  `text.js` (in the head, after the stylesheet) multiplies the px of
+  the theme's own `@media` conditions by root size / 16, and those of
+  the constructed sheets handed to it (the dashboard's); never another
+  app's. `window.vantageText`: `apply()` after the size changed,
+  `adopt(sheet)`, `media(query)` (as `matchMedia`, whose listeners also
+  hear a change of the size). Container conditions are in rem or em and
+  need none of it. A pick dispatches `resize`, for whatever lays itself
+  out by the window; scripts that measure work in units (px / root
+  size × 16: `layout.unit()`).
+- A narrow window holds the size down: the root's size is at most the
+  window's width / 16.25, which leaves every page 260 units, where the
+  phone layout still holds (a 390 px phone comes to 1.5×), and never
+  under the browser's own size. Appearance then says what the pick
+  comes to ("This window is too narrow for more than 1.5×."). The rule
+  is `!important`: an app's stylesheet with a root size of its own
+  would otherwise resize every page of the theme.
+- Kept in px, and listed by `tests/tokens.test.js`, which fails on any
+  other: hairlines (0 and 1 px), `@media` conditions, icon strokes, the
+  16 px floor of a field, a touch control's 44 px (a finger does not
+  grow with the text: on a touch screen a control is 44 px or 2.25rem,
+  whichever is more), pill radii and what is parked off-screen.
+- Not scaled, because LuCI draws them in pixels of its own: the plot of
+  the Realtime graphs (300 px high) and of Channel Analysis (400 px),
+  and inline margins of a few views. Their text and frames scale.
+- The dashboard under another theme has the same stylesheets, so it
+  follows that theme's root size: the browser's where the theme sets
+  none (Bootstrap, Material and most others), and no Text size.
+What holds text gives way to it: a text box's line height is 1.25rem or
 1.25 em, whichever is more; two container rules are in em and move with
-the text (a path leaf drops its address column below 27em, a chart band
-its "no data" label below 5.72em of its own text, 60 px at the
-default); the Throughput chart's minute labels are measured once laid
-out, and one that runs into an end label or into the minute before it
-is hidden; a Channel Analysis label wider than the plot keeps its
-beginning. The dashboard
-under another theme keeps the sizes in px. Every font size comes from
+the text of their own box (a path leaf drops its address column below
+27em, a chart band its "no data" label below 5.72em of its own text,
+60 px at the default); the Throughput chart's minute labels are
+measured once laid out, and one that runs into an end label or into
+the minute before it is hidden; a Channel Analysis label wider than the
+plot keeps its beginning. On a phone the top bar's title gives way
+before a button leaves the screen, a client table narrower than one
+card gets one as wide as it is, and joined buttons wider than the page
+share its width. Every font size comes from
 the scale; a field on a touch screen or a phone is 16 px at least (iOS
 zooms into anything smaller) and `--fs-lg` above that: the fields of
 pages and dialogs, the login's, the dashboard's, and the search
@@ -1013,9 +1047,10 @@ percent smaller than the text around it so it looks the same size.
   apply if traffic reaches them as configured), except for a rule whose
   set it cannot find.
 - **Controls** (buttons, filter, chips, sort headers, icon buttons) take
-  the theme's control height through `--v-ctl-h` (36 px, 44 px on
-  touch) and the theme's control radius (`--v-r`); under another theme
-  the app falls back to the same 36/44 px by pointer type. Text sizes come
+  the theme's control height through `--v-ctl-h` (2.25rem, 36 px at
+  the default; 44 px at least on touch) and the theme's control radius
+  (`--v-r`); under another theme
+  the app falls back to the same by pointer type. Text sizes come
   from the theme's type scale (`--v-fs-*`). The layout itself stays the
   app's own: container queries on its own width, one column below
   700 px. On a 721–803 px screen the dashboard is therefore still one
@@ -2222,8 +2257,8 @@ measured on few devices so far.
   nothing about the device but the login page's hostname and the HTTPS
   ports its script may move to (none with `luci.main.vantage_https`
   `stay`), and of the
-  Appearance only the colour mode, the login background, whether
-  Low-power router is on and Motion when not in focus. Not in the theme's control: LuCI's core
+  Appearance only the colour mode, the Text size, the login background,
+  whether Low-power router is on and Motion when not in focus. Not in the theme's control: LuCI's core
   `header.ut` prints `L = new LuCI({...})` after the theme header on every
   page, with the LuCI build and package-database time in the `luci.js`
   URL and `nodespec: dispatched`, which on an anonymous 404 is the whole

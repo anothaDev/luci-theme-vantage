@@ -9,11 +9,22 @@ packages are listed at
 
 ## 1.3.3 - unreleased
 
-- **Theme: text follows the browser's font size setting** (#208,
-  [@hrw](https://github.com/hrw)). Every text size was fixed in pixels,
-  so a larger default font size in the browser's settings changed
-  nothing. The sizes now scale with that setting; with the browser's
-  default of 16 px they are the same as before.
+- **Theme: Text size under Appearance** (#208,
+  [@hrw](https://github.com/hrw)): 1×, 1.25×, 1.5× or 2×, for the whole
+  page: text, controls, icons, the dashboard and the login page. It is
+  saved on the router like the other picks. A larger size lays the page
+  out as a narrower window would, so nothing is cut off; a narrow window
+  or a phone holds the size down to what its width can show, and
+  Appearance says so. LuCI's own pixel-drawn plots (the Realtime graphs,
+  Channel Analysis) keep their size.
+- **Theme: the page follows the browser's font size setting** (#208).
+  Every size was fixed in pixels, so a larger default font size in the
+  browser's settings changed nothing. The page now scales with that
+  setting as it does with Text size; with the browser's default of
+  16 px it is the same as before.
+- **Phones: nothing reaches past the screen's edge on a narrow phone**.
+  On a 320 px touch screen the top bar's buttons and the dashboard's
+  client cards were wider than the page.
 - **Network path: every address of this device** (#213,
   [@hrw](https://github.com/hrw)). The device's node showed one address,
   whatever the number of its networks. It now counts the others beside

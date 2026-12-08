@@ -114,6 +114,30 @@ test('form chrome: never stands between LuCI nodes, never changes their text', (
 	assert.match(repeats, /h\.querySelector\('a, button, input, select, \[data-clickable\], \[tabindex\]'\)\) return;/);
 });
 
+test('Text size: a line under the options says what a pick comes to where the window holds it down', () => {
+	require('./luci-stub');      /* String.prototype.format */
+	const start = src.indexOf('\tsyncTextNote() {'), end = src.indexOf('\n\t},\n', start);
+	assert.ok(start > 0 && end > start);
+	/* the browser's own size is the probe's (font-size: medium), the page's the root's */
+	const run = (pref, base, now) => {
+		const self = { textNote: { textContent: 'old', hidden: false }, textProbe: 'probe', root: 'root', textPref: () => pref };
+		const window = { getComputedStyle: el => ({ fontSize: (el === 'probe' ? base : now) + 'px' }) };
+		new Function('window', '_', 'return function ' + src.slice(start, end).trim() + '\n}')(window, t => t).call(self);
+		return self.textNote;
+	};
+	assert.deepEqual(run('200', 16, 32), { textContent: '', hidden: true }, 'the pick in force: no line');
+	assert.deepEqual(run('200', 16, 24), { textContent: 'This window is too narrow for more than 1.5×.', hidden: false }, 'a 390 px phone');
+	assert.deepEqual(run('150', 16, 22.1538), { textContent: 'This window is too narrow for more than 1.3×.', hidden: false }, 'tenths, rounded down');
+	assert.deepEqual(run('125', 20, 25), { textContent: '', hidden: true }, 'a browser with larger text of its own');
+	assert.deepEqual(run('200', 20, 30), { textContent: 'This window is too narrow for more than 1.5×.', hidden: false });
+	assert.deepEqual(run('100', 16, 16), { textContent: '', hidden: true });
+	/* the stylesheet's part: the probe keeps the browser's size, and the line is announced with the group */
+	const css = fs.readFileSync(path.join(__dirname, '../luci-theme-vantage/htdocs/luci-static/vantage/vantage.css'), 'utf8');
+	assert.match(css, /\.vt-text-probe \{ position: absolute; visibility: hidden; font-size: medium; \}/);
+	assert.ok(src.includes("set.setAttribute('aria-describedby', 'vt-text-help');") && src.includes("'class': 'vt-appear-note', 'id': 'vt-text-help', 'hidden': 'hidden'"));
+	assert.ok(src.includes('this.syncTextNote();'), 'with every sync of the panel');
+});
+
 /* a top-level function of menu-vantage.js, with the ones it calls */
 function fn(name, ...deps) {
 	const body = [ name ].concat(deps).map(n => {
@@ -525,7 +549,7 @@ test('Appearance: the templates and the login page read the same keys, in the sa
 	const table = /\nconst LOOK = (\{[\s\S]*?\n\});\n/.exec(src);
 	assert.ok(table, 'found LOOK');
 	const LOOK = new Function('THEME_KEY', 'LOGIN_KEY', 'BACKDROP_KEY', 'return ' + table[1])('vantage.theme', 'vantage.login', 'vantage.backdrop.v1');
-	assert.deepEqual(Object.keys(LOOK), [ 'theme', 'login', 'backdrop', 'power', 'unfocused', 'brand', 'units', 'rates' ]);
+	assert.deepEqual(Object.keys(LOOK), [ 'theme', 'login', 'backdrop', 'power', 'unfocused', 'brand', 'units', 'rates', 'text' ]);
 	assert.ok(header.includes("look('brand', [ 'none', 'hostname', 'model' ])"), 'the template keeps the same brand values');
 	assert.ok(header.includes("look('units', [ 'bits', 'bytes' ])"), 'the template keeps the same units values');
 	assert.ok(header.includes("look('theme', 'vantage.theme.own', 'vantage.theme', [ 'auto', 'light', 'dark' ])"));
@@ -574,6 +598,27 @@ test('Appearance: the templates and the login page read the same keys, in the sa
 	assert.ok(app.includes("root.getAttribute('data-vt-rates') === '2'"), 'the dashboard reads the attribute this sets, and the faster value');
 	assert.ok(src.includes("this.root.setAttribute('data-vt-rates', v);"));
 	assert.ok(src.includes("'vt-unfocused': this.unfocusedPref()"), 'the panel shows the pick in force');
+	/* Text size: the router's pick and this browser's, set before the stylesheet is read, on the login page too; text.js
+	   follows the stylesheet it scales the window widths of */
+	const SIZES = "[ '100', '125', '150', '200' ]";
+	assert.ok(header.includes(`look('text', ${SIZES})`) && login.includes(`look('text', ${SIZES})`), 'the templates keep the same sizes');
+	assert.ok(header.includes(`r.setAttribute('data-vt-text', look('text', 'vantage.text.own', 'vantage.text', ${SIZES}));`), 'this browser\'s pick, before the first paint');
+	assert.ok(login.includes('data-vt-look-text="{{ look_text }}"'));
+	assert.ok(login.includes(`ok = ${SIZES}; p = '100';\n\ttry { v[0] = localStorage.getItem('vantage.text.own'); v[2] = localStorage.getItem('vantage.text'); } catch (e) {}`), 'the login page picks by the same order');
+	assert.ok(login.includes("r.setAttribute('data-vt-text', p);"));
+	for (const [ name, page ] of [ [ 'header.ut', header ], [ 'sysauth.ut', login ] ]) {
+		const css = page.indexOf('<link rel="stylesheet" href="{{ media }}/vantage.css'), js = page.indexOf('<script src="{{ media }}/text.js"></script>');
+		assert.ok(css > 0 && js > css && page.indexOf("setAttribute('data-vt-text'") < css, `${name}: the attribute, the stylesheet, then text.js`);
+	}
+	assert.equal(src.split('this.applyText();').length, 3, 'applied when the page opens and when another tab picks');
+	assert.ok(src.includes("else if (name === 'text') root.setAttribute('data-vt-look-text', value);"), 'a saved pick becomes the page\'s');
+	assert.ok(src.includes("'vt-text': this.textPref()"), 'the panel shows the pick in force');
+	assert.equal(src.split("'vt-text': 'text'").length, 2, 'a failed save can be tried again');
+	assert.ok(src.includes("this.appearGroup('vt-text', _('Text size'), [ [ '100', '1×' ], [ '125', '1.25×' ], [ '150', '1.5×' ], [ '200', '2×' ] ], v => this.setTextPref(v));"));
+	assert.ok(src.indexOf("group('vt-colour'") < src.indexOf('this.textGroup(),') && src.indexOf('this.textGroup(),') < src.indexOf("group('vt-logo-name'"), 'Text size sits under Colour theme');
+	/* a pick: the attribute, the media conditions again, and a resize for whatever lays itself out by the window */
+	assert.ok(src.includes("this.root.setAttribute('data-vt-text', v);\n\t\t\twindow.vantageText.apply();\n\t\t\twindow.dispatchEvent(new Event('resize'));\n\t\t\tif (btn && btn.isConnected && btn.getClientRects().length) this.openAppearance(btn);"),
+		'and Appearance, which that resize closes, opens again under its button: the sizes can be tried in a row');
 	for (const [ name, k ] of Object.entries(LOOK)) {
 		assert.match(k.own, /^vantage\.[a-z]+\.own$/, name);
 		assert.ok(header.includes(`data-vt-look-${name}="{{ look_${name} }}"`), `header hands over ${name}`);
@@ -1076,7 +1121,7 @@ test('daily update check: nothing asked from a hidden tab or the login page', as
 		assert.doesNotMatch(body, /vantage\.update|vt-update|L\.require|fetch\(|XMLHttpRequest/, name);
 	assert.ok(!login.includes('menu-vantage'), 'the login page loads no menu script');
 	assert.deepEqual([ ...(login + loginJs).matchAll(/localStorage\.getItem\('([^']+)'\)/g) ].map(m => m[1]).sort(),
-		[ 'vantage.login', 'vantage.login.own', 'vantage.power', 'vantage.power.own', 'vantage.theme', 'vantage.theme.own', 'vantage.unfocused', 'vantage.unfocused.own' ],
+		[ 'vantage.login', 'vantage.login.own', 'vantage.power', 'vantage.power.own', 'vantage.text', 'vantage.text.own', 'vantage.theme', 'vantage.theme.own', 'vantage.unfocused', 'vantage.unfocused.own' ],
 		'what the login page reads from this browser');
 	assert.match(footer, /\{% if \(ctx\.authsession && !blank_page\): %\}\n<script>L\.require\('menu-vantage'\);<\/script>/, 'the menu script loads for a session only');
 });
@@ -1243,7 +1288,7 @@ test('daily update check: the dot on the gear, its label, and the manual check\'
 	const dot = /\n#vt-look\[data-vt-update\]::after \{([^}]*)\}/.exec(css);
 	assert.ok(dot, 'the dot\'s rule');
 	assert.match(dot[1], /content:\s*"";/);
-	assert.match(dot[1], /width:\s*7px;\s*height:\s*7px;\s*border-radius:\s*50%/, 'the indicators\' size');
+	assert.match(dot[1], /width:\s*\.4375rem;\s*height:\s*\.4375rem;\s*border-radius:\s*50%/, 'the indicators\' size');
 	assert.match(dot[1], /background:\s*var\(--info\)/);
 	assert.doesNotMatch(dot[1], /animation|transition/);
 	/* the gear's own drawing is the template's, untouched: the script changes attributes only */
@@ -1335,7 +1380,7 @@ test('daily update check: this browser\'s alone: never saved for every browser, 
 	/* it is not one of the looks: setLook, the router's attributes and the other-tab sync never see it */
 	const table = /\nconst LOOK = (\{[\s\S]*?\n\});\n/.exec(src);
 	const LOOK = new Function('THEME_KEY', 'LOGIN_KEY', 'BACKDROP_KEY', 'return ' + table[1])('vantage.theme', 'vantage.login', 'vantage.backdrop.v1');
-	assert.deepEqual(Object.keys(LOOK), [ 'theme', 'login', 'backdrop', 'power', 'unfocused', 'brand', 'units', 'rates' ]);
+	assert.deepEqual(Object.keys(LOOK), [ 'theme', 'login', 'backdrop', 'power', 'unfocused', 'brand', 'units', 'rates', 'text' ]);
 	assert.doesNotMatch(JSON.stringify(LOOK), /update/);
 	const setPref = src.slice(src.indexOf('\tsetUpdatePref(pref) {'), src.indexOf('\tupdateGroup() {'));
 	assert.doesNotMatch(setPref, /setLook|lookWrite|callLook|LOOK_SYNC/);
@@ -1628,7 +1673,7 @@ test('daily update check: setupTheme applies what is kept, and another tab\'s st
 	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'document', 'window', 'localStorage', src)(
 		{ extend: x => x }, {}, { declare: () => () => Promise.resolve({}) }, {}, () => ({}), {}, t => t, document, window, localStorage);
 	const shell = Object.assign(Object.create(proto), { root: { getAttribute: () => null, setAttribute() {} } });
-	for (const k of [ 'applyTheme', 'applyBackdrop', 'applyPower', 'applyUnfocused', 'applyUnits', 'applyBrand' ]) shell[k] = () => {};
+	for (const k of [ 'applyTheme', 'applyBackdrop', 'applyPower', 'applyUnfocused', 'applyUnits', 'applyBrand', 'applyText' ]) shell[k] = () => {};
 	shell.setupTheme();
 	assert.ok(gear.hasAttribute('data-vt-update'), 'applied with the theme, at page load');
 	delete store['vantage.update.auto'];

@@ -344,6 +344,10 @@ function slowWait(took, slow) {
 /* versioned as LuCI versions its scripts (LuCI's version and the time
    packages last changed, from its script tag): kept by the browser until
    a package changes, so the new view never meets a cached app.css */
+/* Pixels per unit of length: the numbers here (a wire's corner, a width
+   that picks the layout) are in the stylesheet's units (layout.unit) */
+function unitPx() { return layout.unit(); }
+
 var cssPromise = null;
 function loadCss() {
 	if (cssPromise) return cssPromise;
@@ -352,6 +356,8 @@ function loadCss() {
 		var sheet = new CSSStyleSheet();
 		sheet.replaceSync(text);
 		document.adoptedStyleSheets = document.adoptedStyleSheets.concat([ sheet ]);
+		/* the Vantage theme's Text size scales the sheet's window widths (its text.js) */
+		if (window.vantageText) window.vantageText.adopt(sheet);
 	}).catch(function() {});
 	return cssPromise;
 }
@@ -2844,9 +2850,11 @@ return view.extend({
 		var self = this, grid = this.el.grid, tiles = this.tiles;
 		var width = grid.clientWidth;
 		if (!width || !this.m) return;
-		var tier = layout.tier(width), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra, upnp = !!this.m.upnp;
+		var tier = layout.tier(width / unitPx()), cols = layout.cols(tier), wired = !!this.m.wired, wg = !!this.m.wg, ports = !!this.m.portsTile, extra = this.m.extra, upnp = !!this.m.upnp;
 		var list = this.drag ? this.drag.list : this.layoutFor(tier, wired, wg, ports, extra, upnp);
-		var gap = parseFloat(window.getComputedStyle(grid).getPropertyValue('--vt-gap')) || 14;
+		/* --vt-gap in pixels: the grid's own row-gap is it, computed (app.css) */
+		var gap = parseFloat(window.getComputedStyle(grid).rowGap);
+		if (!(gap >= 0)) gap = 16 * unitPx();
 		var shown = list.filter(function(e) { return !e.hide; });
 		var on = Object.create(null);
 		shown.forEach(function(e) { on[e.id] = true; });
@@ -3637,7 +3645,7 @@ return view.extend({
 			el.path
 		]));
 		/* packets or stars behind the path, moved by the uplink's rate */
-		this.backdrop = backdrop.mount(tile, el.path, lowPower() ? 'none' : this.backdropStyle, { external: true, unfocused: movesUnfocused });
+		this.backdrop = backdrop.mount(tile, el.path, lowPower() ? 'none' : this.backdropStyle, { external: true, unfocused: movesUnfocused, unit: unitPx });
 		return tile;
 	},
 
@@ -4473,18 +4481,22 @@ return view.extend({
 		   none rebuilt by a poll until the path has a size again */
 		if (!box.width) { this.stopFlows(); return; }
 		this.flowsHidden = false;
-		var vb = '0 0 ' + Math.round(box.width) + ' ' + Math.round(box.height);
-		if (svg.getAttribute('viewBox') !== vb) {
+		/* the wires are drawn in the stylesheet's units (wires.js): the
+		   boxes divided by the pixels a unit takes, and the SVG's viewBox
+		   in units over its size in pixels */
+		var u = unitPx(), bw = Math.round(box.width), bh = Math.round(box.height);
+		var vb = '0 0 ' + +(bw / u).toFixed(2) + ' ' + +(bh / u).toFixed(2);
+		if (svg.getAttribute('viewBox') !== vb || svg.getAttribute('width') !== String(bw)) {
 			svg.setAttribute('viewBox', vb);
-			svg.setAttribute('width', String(Math.round(box.width)));
-			svg.setAttribute('height', String(Math.round(box.height)));
+			svg.setAttribute('width', String(bw));
+			svg.setAttribute('height', String(bh));
 		}
 		var rects = new Map();
 		function rect(el) {
 			var r = rects.get(el);
 			if (!r) {
 				var b = el.getBoundingClientRect();
-				r = { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top, cy: (b.top + b.bottom) / 2 - box.top };
+				r = { l: (b.left - box.left) / u, r: (b.right - box.left) / u, t: (b.top - box.top) / u, b: (b.bottom - box.top) / u, cy: ((b.top + b.bottom) / 2 - box.top) / u };
 				rects.set(el, r);
 			}
 			return r;
