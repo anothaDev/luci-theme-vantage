@@ -233,7 +233,8 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   list with a height, #206) it sticks at that box's top, which the
   theme's script tells from the box's overflow when the table comes,
   when it is moved, when a box around it changes its class or style, and
-  when the window is resized. In a dialog it sticks at the top of the
+  when the window is resized (a change of class or style alone asks only
+  the tables under it and reads no cell). In a dialog it sticks at the top of the
   overlay, which is what scrolls there (the offset takes the overlay's
   top padding off: a browser counts it from inside the padding; seen in
   Chromium).
@@ -319,11 +320,15 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   `admin-network_guide`), and under a dark theme
   repaints what they colour outside that palette (device management's
   inline colours, the pager, dialogs, the home tiles, Network Guide's
-  headings, links and `<code>`) in the theme's tokens. From 0.18 the app
-  has a light/dark switch of its own and rebuilt views with further
-  palettes: on a page that shows one of those, or where that switch says
-  the opposite of the toggle, the theme's rules stand back, so two
-  palettes are never mixed; there the app's own switch decides. Not
+  headings and `<code>`) in the theme's tokens. From 0.18 the app names
+  the scheme it shows on `body[data-quickstart-theme]` (the OS's, unless
+  its own switch is set) and has rebuilt views with further palettes: on
+  a page that shows one of those, or where the app shows the opposite
+  scheme, the palette rules stand back, so two palettes are never mixed;
+  there the app decides. Network Guide lies on the theme's page, not on
+  a card, and follows the toggle in every state: 0.18's dark scheme
+  darkens `body` and has no dark colours for the guide, so under a light
+  theme its page keeps the theme's background and ink. Not
   reached: charts the app paints on a canvas, and its action dialogs.
   Written from the app's stylesheets (0.12.10 and 0.18.0) on
   reconstructed markup; iStoreOS cannot be run here.
@@ -401,12 +406,18 @@ layout, twice as large.
   `text.js` (in the head, after the stylesheet) multiplies the px of
   the theme's own `@media` conditions by root size / 16, and those of
   the constructed sheets handed to it (the dashboard's); never another
-  app's. `window.vantageText`: `apply()` after the size changed,
+  app's. It does so again when the window is resized and when the
+  root's size changes without one (the browser's own text size, changed
+  under an open page): it watches a box one rem wide, `.vt-rem`, that it
+  puts in the body. `window.vantageText`: `apply()` after the size changed,
   `adopt(sheet)`, `media(query)` (as `matchMedia`, whose listeners also
   hear a change of the size). Container conditions are in rem or em and
   need none of it. A pick dispatches `resize`, for whatever lays itself
-  out by the window; scripts that measure work in units (px / root
-  size × 16: `layout.unit()`).
+  out by the window; Appearance, which that closes, opens again under
+  its button with the focus where it was (the picked size, or another
+  group's control); scripts that measure work in units (px / root
+  size × 16: `layout.unit()`). The login page's grid and its packets
+  are 2rem apart.
 - A narrow window holds the size down: the root's size is at most the
   window's width / 16.25, which leaves every page 260 units, where the
   phone layout still holds (a 390 px phone comes to 1.5×), and never
@@ -418,7 +429,13 @@ layout, twice as large.
   other: hairlines (0 and 1 px), `@media` conditions, icon strokes, the
   16 px floor of a field, a touch control's 44 px (a finger does not
   grow with the text: on a touch screen a control is 44 px or 2.25rem,
-  whichever is more), pill radii and what is parked off-screen.
+  whichever is more; the phone bar's and the phone menu's links, a rule
+  card's switch and the row that opens an nftables table are 44 px or
+  their rem height, whichever is more; on the dashboard a radio's
+  summary row, and on touch its stat tiles, top talker rows, Wi-Fi
+  network rows, client cards, the path's cards and a kind chip's width,
+  not the compact path's lines), pill radii and what is parked
+  off-screen.
 - Not scaled, because LuCI draws them in pixels of its own: the plot of
   the Realtime graphs (300 px high) and of Channel Analysis (400 px),
   and inline margins of a few views. Their text and frames scale.
@@ -435,7 +452,12 @@ the minute before it is hidden; a Channel Analysis label wider than the
 plot keeps its beginning. On a phone the top bar's title gives way
 before a button leaves the screen, a client table narrower than one
 card gets one as wide as it is, and joined buttons wider than the page
-share its width. Every font size comes from
+share its width. In the stacked network path no node is wider than its
+box; a paired access point's client rows in a node under 16em put the
+name on a line of its own, and so does every line of the compact path
+under 16.5rem (the name, then its count and its rate), where a
+network's band was cut before; a stat tile's part wider than its card
+breaks inside. Every font size comes from
 the scale; a field on a touch screen or a phone is 16 px at least (iOS
 zooms into anything smaller) and `--fs-lg` above that: the fields of
 pages and dialogs, the login's, the dashboard's, and the search
@@ -570,12 +592,15 @@ percent smaller than the text around it so it looks the same size.
   replaces the device's in the network path, the Ports tile (not a swconfig
   chip's ports) and the wired filter, and finds its hosts in the search;
   the device stays in the tooltip. The icon `ap` gives the port's box a
-  paired access point's look. A name whose port is neither a port of
-  the tile nor a wired host's (an adapter that was unplugged) is listed
+  paired access point's look. A name whose device the poll does not
+  report at all (an adapter that was unplugged) is listed
   on the tile's last line for a login that may name things; its details
   say that the port is not reported right now and remove the name
-  (`set_port` with an empty name). A device with one port has no tile,
-  so no such line.
+  (`set_port` with an empty name). Reported is a port of the tile or a
+  device behind it, a VLAN device of the switch map, a line's device, a
+  wired host's port and any device netifd lists as present; nothing is
+  listed while the poll names no ports, and the removal checks again at
+  the click. A device with one port has no tile, so no such line.
 - **Insight over decoration**: per-client experience score with a reason,
   Wi-Fi generation badges and legacy-client flags, top talkers by live
   throughput, new/recently-gone clients, busiest radio; each insight links
@@ -603,10 +628,12 @@ percent smaller than the text around it so it looks the same size.
   device, the tile says that none can be measured; where a paired access
   point's report gives a wired host no rate (it shares its port there,
   or has no second counter sample yet: the report does not say which),
-  it says that no rates are available right now. A paired access point
-  itself is no station for this text. The shares are shown in whole
-  percentage points handed out by largest remainder, so the rows never
-  total more than 100.
+  it says that no rates are available right now. "Nobody is moving data
+  right now." is said of measured rates only: a client without a rate
+  (a driver without byte counters, a first sample) is not idle. A paired
+  access point itself is no station for this text. The shares are shown
+  in whole percentage points handed out by largest remainder, a tie
+  going to the higher row, so the rows never total more than 100.
 - **Entity search**: under the Vantage theme the command palette (Ctrl+K
   or `/`) also finds, while the dashboard is open: the clients (Wi-Fi
   stations and wired hosts, a paired access point's with its name, and
@@ -731,14 +758,17 @@ percent smaller than the text around it so it looks the same size.
 - **This device's addresses** (#213): the device's node in the network
   path shows the one address that reaches it (the LAN's on a router, its
   line's on an access point). A device with more networks has an IPv4
-  address on each: the node counts them beside that address ("+3 more"),
-  and a click on the label lists them in the node, each with its
-  network's name, and closes the list again ("Show fewer"); the list
-  stays as it is over the polls. Only networks that are up, sixteen at
-  most. The label's click is its own and does not open the device's
+  address on each: the node counts every other IPv4 address of a network
+  that is up, an access point's own LAN addresses among them, beside
+  that address ("+3 more"), except those the path shows already (its own
+  and each line's first); a click on the label lists them in the node,
+  each with its network's name, and closes the list again ("Show
+  fewer"); the list stays as it is over the polls. It lists sixteen,
+  then "+N more". The label's click is its own and does not open the device's
   details; it is no control of its own for the keyboard, since the
   details hold the same: a "Networks" section with every network that is
-  up or has an address, its device where that has another name, and
+  up or has an address, the lines to the internet among them, its device
+  where that has another name, and
   each of its IPv4 addresses with its prefix and a Copy. Networks sharing
   one device (an alias) are one entry with the addresses of both; a
   network holds eight addresses at most here.
@@ -1397,7 +1427,8 @@ percent smaller than the text around it so it looks the same size.
   own `assoclist`: iwinfo is served by rpcd itself, which the plugin
   cannot wait on. The view asks only for an interface of a radio read
   from the config whose stations all read 0 bytes, and uses the counters
-  in iwinfo's place. A station the driver answers for without both
+  in iwinfo's place (the access points add-on's report asks the same on
+  an access point, as root on the local ubus socket). A station the driver answers for without both
   byte counters has no byte sample that poll: no rate, no byte totals,
   never iwinfo's 0; its interface stays the poll's. That driver's byte
   counters are 32 bits wide: one
@@ -1417,12 +1448,28 @@ percent smaller than the text around it so it looks the same size.
   and none when false, refuses a new one past 512, and likewise writes
   and commits config `vantage` only. The three load that config by its
   path (`/etc/config/vantage`), for which libuci keeps no staged
-  changes: a call reads what is committed, writes the file whole or not
-  at all, and neither commits nor drops what someone staged with
-  `uci set` (before 1.3.3 a name committed it, and a name that could not
-  be written dropped it); a call that fails leaves nothing staged, so
-  none reverts. Seen on 24.10 under rpcd and with libuci 2025.12 in the
-  tests. The plugin's regular expressions
+  changes: a call reads what is committed and neither commits nor drops
+  what someone staged with `uci set` (before 1.3.3 a name committed it,
+  and a name that could not be written dropped it); a call that fails
+  leaves nothing staged, so none reverts. A change is written by
+  libuci's commit, a new file renamed over the old one: a reader has the
+  old names or the new, and libuci does not check that the new file was
+  written in full, as for any `uci commit`. A name saved as it is stored
+  writes nothing. libuci does not read a config loaded by path again
+  under its lock, so the plugin reads the file's text before the names
+  and again right before the commit and starts over from a fresh read
+  where the two differ, three times, then `failed`; a commit that lands
+  between that second read and the write is still written over. A new
+  section is named after its key (`client_<MAC without colons>`,
+  `quiet_…`, `port_<device>` with `_` and two hex digits for each of
+  `.`, `-` and `_`), a name no other station or port gets, so what
+  someone staged for a removed section never lands on another device's;
+  sections of before keep their names, and where a section that is not
+  the key's holds that name the call is refused (`failed`). While a
+  runtime override `/var/run/uci/vantage` exists, which a read by name
+  returns in the file's place, the three refuse (`failed`). Seen on
+  24.10 under rpcd and with libuci 2025.12 in the tests. The plugin's
+  regular expressions
   are module constants: ucode compiles a literal each time it is
   reached, and a counted repeat costs milliseconds on a router.
   It imports rtnl and nl80211 before uci, ubus and fs, the modules
@@ -1781,7 +1828,15 @@ dashboard package itself stays read-only.
   (SSID, BSSID, frequency, channel); their stations (MAC, signal, link
   rates, byte counts, time connected; iwinfo, as the dashboard reads its
   own, and every station it lists: `authorized: false` leaves none out,
-  since MediaTek's and Qualcomm's vendor drivers say it of each, #214), those on the interface of a network's VLAN under that network
+  since MediaTek's and Qualcomm's vendor drivers say it of each, #214;
+  a MAC two of its interfaces list is listed once, on the one whose row
+  says `authorized: true` where only one does, else on the one it has
+  been connected to for the shorter time where both say how long, else
+  on the first; on an interface where iwinfo has no byte above 0 for any
+  station (Qualcomm's `qcawificfg80211`) the byte counts are the
+  driver's, asked of the access point's own `luci.vantage stations` for
+  at most 128 stations, and `null` for both where it gives none, never
+  iwinfo's 0), those on the interface of a network's VLAN under that network
   (#164: the one with the interface's BSSID); and the wired hosts behind its ports other than the ones towards
   its gateway or the router (none when those are not found) and the
   rest of such a port's wire, the device a VLAN is on and its other
@@ -1797,7 +1852,8 @@ dashboard package itself stays read-only.
   ports' speed and byte counts: the kernel's, and on a DSA switch its
   chip's own beside them (#156), as the access point's own
   `luci.vantage.ports` reads them; the report asks it, as it asks
-  `luci.vantage wired`, and runs nothing itself. Nothing from configuration, no keys; it
+  `luci.vantage wired` and `luci.vantage stations`, and runs nothing
+  itself. Nothing from configuration, no keys; it
   takes no input and changes nothing but its lock, and runs one at a
   time (an empty file, 0600, in `/var/run/vantage-report`, which it
   makes 0700 and takes only as root's alone, so many sessions of one key
@@ -1812,6 +1868,8 @@ dashboard package itself stays read-only.
   again (types, ranges, MAC form, UTF-8 without control characters; at
   most 16 SSIDs, 256 stations, 128 wired hosts and 32 ports an access
   point, 1024 stations in a reply) and turns byte counts into rates: a
+  station's only between two reports that both carry its counts (`null`
+  in either: no rate, never 0 bit/s); a
   port's from its chip's counters where both reports carry them, from
   the kernel's where neither does, and none across the two (an access
   point of an earlier version sends the kernel's only, and a router of

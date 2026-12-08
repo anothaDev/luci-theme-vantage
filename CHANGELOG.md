@@ -20,8 +20,9 @@ packages are listed at
 - **Theme: the page follows the browser's font size setting** (#208).
   Every size was fixed in pixels, so a larger default font size in the
   browser's settings changed nothing. The page now scales with that
-  setting as it does with Text size; with the browser's default of
-  16 px it is the same as before.
+  setting as it does with Text size, also when it is changed while a
+  page is open; with the browser's default of 16 px it is the same as
+  before. Touch targets stay 44 px with a smaller setting.
 - **Theme: iStoreOS's QuickStart and Network Guide follow the theme's
   dark mode** (#203, [@ET-010](https://github.com/ET-010)). The two apps
   chose light or dark by the system's colour scheme, so under a dark
@@ -31,7 +32,8 @@ packages are listed at
   table, its pager and dialogs, the home tiles, Network Guide's
   headings and code) are repainted under a dark theme. From QuickStart
   0.18 its rebuilt home and device management follow the app's own
-  light/dark switch; charts keep the app's colours.
+  scheme (the system's, unless the app's switch is set), while Network
+  Guide follows the theme's switch; charts keep the app's colours.
 - **Theme: a table that a page moves keeps its header in place.** Moved
   into or out of a box that scrolls on its own, or when that box starts
   or stops scrolling, its header stayed where it was until the window
@@ -47,13 +49,20 @@ packages are listed at
   open in the window's corner for an (i) that had just gone.
 - **Phones: nothing reaches past the screen's edge on a narrow phone**.
   On a 320 px touch screen the top bar's buttons and the dashboard's
-  client cards were wider than the page.
+  client cards were wider than the page. In the network path there, a
+  paired access point's client rows and the compact form's lines put
+  the name above its numbers; a network's band label could be cut off
+  beside them.
 - **Dashboard: naming a device or a port leaves other people's unsaved
   changes alone.** If someone had staged a change to
   `/etc/config/vantage` with `uci set` and not committed it, saving a
   name (or "Don't warn about its signal") committed it with the name,
   and a name that could not be written threw it away. Their change now
-  stays staged until their own `uci commit`.
+  stays staged until their own `uci commit`. A new entry's section is
+  named after its device (`config port 'port_lan3'`,
+  `config client 'client_00005e005321'`) instead of counted (`port1`),
+  so a change staged for an entry that was removed since cannot land on
+  another device's; saved entries keep their names.
 - **Dashboard: a port's details.**
   - A switch port that carries several VLANs lists the devices of all of
     them, not only the first VLAN's.
@@ -73,18 +82,26 @@ packages are listed at
 - **Tailscale add-on: "Routes from other devices" counts every route.**
   A device that serves more than sixteen was counted as sixteen, so
   "+n more" came out too low.
-- **Network path: every address of this device** (#213,
+- **Network path: this device's other addresses** (#213,
   [@hrw](https://github.com/hrw)). The device's node showed one address,
-  whatever the number of its networks. It now counts the others beside
-  it ("+3 more"); a click on that label lists each with its network's
-  name. The device's details have a "Networks" section with every
-  address.
+  whatever the number of its networks. It now counts its other IPv4
+  addresses beside it ("+3 more"), an access point's own LAN addresses
+  included; a click on that label lists each with its network's name.
+  The device's details have a "Networks" section with the IPv4
+  addresses of every network, up to eight a network.
 - **Other access points: clients of MediaTek and Qualcomm vendor
   drivers** (#214, [@doudou0424](https://github.com/doudou0424)). Those
   drivers report every client as "not authorized", and the access
   point's report left all of them out, so its node showed no clients.
-  The report lists them now, as the device's own dashboard does. The
-  access point needs the new `luci-app-vantage-aps` too.
+  The report lists them now, as the device's own dashboard does. On
+  Qualcomm `qcawificfg80211` radios, whose station list has no byte
+  counters, the report takes each client's traffic from the driver, as
+  the access point's own dashboard does; a client the driver has no
+  counters for shows no rate instead of 0 bit/s. The access point needs
+  the new `luci-app-vantage-aps` too.
+- **Other access points: a client that changed networks on its access
+  point** is shown on the one it joined last. While both networks still
+  listed it, it could stay on the one it had left.
 - **Theme: the login fields are 16 px on phones and touch screens**,
   like every other field: iPhones zoom into a smaller one when it is
   tapped.

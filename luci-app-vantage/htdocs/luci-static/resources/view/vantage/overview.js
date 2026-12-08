@@ -627,15 +627,18 @@ function lanAddr(nets, m) {
 	var n = with4.filter(function(n) { return n.name === 'lan'; })[0] || most || up[0];
 	return n ? String(n.ipv4).split('/')[0] : null;
 }
-/* the addresses this device has on its networks beside the one its node
-   shows: a router with a guest network, a VPN and a lab has one on each
-   (#213). -> [ { name, addr } ], of the networks that are up */
+/* the addresses this device has on its networks beside those the path
+   shows already (shown: its own node's, and each line's on that line's
+   node): a router with a guest network, a VPN and a lab has one on
+   each (#213), an access point may have a second on its LAN. nets:
+   model.addrNets, the lines among them. -> [ { name, addr } ], each of
+   a network that is up, by that network's own name and state */
 function otherAddrs(nets, shown) {
 	var out = [];
 	(nets || []).forEach(function(n) {
-		if (n && n.up) (n.addrs || []).forEach(function(a) {
-			var ip = String(a).split('/')[0];
-			if (ip !== shown) out.push({ name: n.name, addr: ip });
+		((n && n.addrs) || []).forEach(function(a) {
+			var ip = String(a.addr).split('/')[0];
+			if (a.up && shown.indexOf(ip) < 0) out.push({ name: a.name, addr: ip });
 		});
 	});
 	return out;
@@ -1335,27 +1338,51 @@ return view.extend({
 		return (m.ports || []).some(function(p) { return p.id === id; }) || (m.wiredHosts || []).some(function(c) { return !c.ap && c.port === id; });
 	},
 
-	/* The saved port names (config port) whose device is none this page
-	   shows now: no port of the Ports tile and no wired host's
-	   (portKnown), an Ethernet adapter that was unplugged say. Nothing
+	/* whether this poll reports the device dev: a port of the tile, a
+	   device whose hosts are a port's (devs: a swconfig port's VLAN
+	   devices), a VLAN device the switch map names whatever its ports, a
+	   line's device, the device a wired host was learned on (all the
+	   page shows a port's name for), or any other device netifd lists as
+	   there (one the config names that is unplugged it lists as absent) */
+	portHere: function(dev) {
+		var m = this.m || {}, raw = this.lastRaw || {}, has = function(o, k) { return !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); };
+		var d = has(raw.devs, dev) ? raw.devs[dev] : null;
+		return (m.ports || []).some(function(p) { return p.id === dev || (p.devs || []).indexOf(dev) >= 0; }) ||
+			(m.uplinks || []).some(function(u) { return u.dev === dev || u.statsDev === dev || u.port === dev || u.l3dev === dev; }) ||
+			(m.wiredHosts || []).some(function(c) { return !c.ap && c.port === dev; }) ||
+			has(raw.switches, dev) || (!!d && typeof d === 'object' && d.present !== false);
+	},
+
+	/* whether dev is known to be away: the poll listed ports (one that
+	   lists none tells nothing) and dev is none it reports (portHere).
+	   The one check for a name to remove: of the tile's line
+	   (portsGone), of such a port's details, and again of the removal
+	   itself (dropPortName) */
+	portAway: function(dev) {
+		return ((this.m || {}).ports || []).length > 0 && !this.portHere(dev);
+	},
+
+	/* The saved port names (config port) whose device is away
+	   (portAway), an Ethernet adapter that was unplugged say. Nothing
 	   leads to such a port's details, and its name keeps one of the
-	   names.PORT_MAX slots. From the names the page has and the poll's
-	   ports and hosts; none while a poll lists no port at all (nothing
-	   can be told then). -> [ device ] in name order */
+	   names.PORT_MAX slots. From the names the page has and what the
+	   poll reports. -> [ device ] in name order */
 	portsGone: function() {
-		var self = this, saved = this.portNames || {};
-		if (!((this.m || {}).ports || []).length) return [];
-		return Object.keys(saved).filter(function(d) { return !self.portKnown(d); }).sort();
+		var self = this;
+		return Object.keys(this.portNames || {}).filter(function(d) { return self.portAway(d); }).sort();
 	},
 
 	/* The name kept for a port that is not here, removed: an empty name
 	   to savePort, as the form's "Remove name" sends it, one attempt at
 	   a time. What it said stays with the view (portDrop): the details
 	   are built anew. Once the name is gone so is its control: the
-	   keyboard goes to the details' Close */
+	   keyboard goes to the details' Close. The control was built from an
+	   earlier poll: the port is checked again now, and one that is
+	   back keeps its name (the page is drawn anew, with its form) */
 	dropPortName: function(dev) {
 		var self = this;
 		if (this.portDrop && this.portDrop.busy) return;
+		if (!this.canWrite || !this.portAway(dev)) { this.rerender(); return; }
 		this.portDrop = { dev: dev, busy: true, said: null };
 		this.savePort(dev, '', null).then(function(ok) {
 			self.portDrop = ok === true ? null : { dev: dev, busy: false,
@@ -4137,7 +4164,7 @@ return view.extend({
 		   one its own network reaches it at; else the uplink's, as before */
 		var here = (own ? lanAddr(m.networks, m) : up ? lineAddr(up) : null) || null;
 		txt(h.apAddr, here || fmt.DASH);
-		this.paintOwnAddrs(h, otherAddrs(m.networks, here));
+		this.paintOwnAddrs(h, otherAddrs(m.addrNets, [ here, own ].concat(this.extraLines().map(lineAddr))));
 		txt(h.apUp, d.uptime != null ? _('up %s').format(fmt.duration(d.uptime)) : '');
 		h.upActive = !!(upR && upR.rx + upR.tx > 50e3);
 		h.upRate = upR ? upR.rx + upR.tx : 0;
@@ -5754,19 +5781,25 @@ return view.extend({
 			]));
 		if (!t.length) {
 			/* who may be ranked (talkers): a station but a paired access
-			   point itself, whose busy link is its clients' traffic. Wired
-			   hosts that all share their ports here are connected, and
-			   none of them can be measured */
+			   point itself, whose busy link is its clients' traffic.
+			   "Nobody is moving data" is said of rates that were measured
+			   (all of them zero, or there would be a row): a station's
+			   (staRates: none before its second sample, nor where its
+			   counters cannot be read, here or on its access point), a
+			   wired host's own (ownRate) */
 			var stations = m.clients.filter(function(c) { return !self.pairedAp(c); });
 			var hosts = (m.wiredHosts || []).filter(function(c) { return self.talkHost(c); });
-			var alone = hosts.some(function(c) { return c.ap ? !!c.ap.rate : !(c.shared || c.mixed) || !!self.theirs(c); });
-			/* a paired access point's report has no rate for a wired host
-			   that shares its port there, and none before its second
-			   counter sample: which it is, the report does not say */
-			var unsure = hosts.some(function(c) { return c.ap ? !c.ap.rate : (c.shared || c.mixed) && !!c.behind && !c.behind.rate; });
-			dom.content(this.el.talkers, [ E('p', { 'class': 'vt-empty-inline' }, [ stations.length || alone ? _('Nobody is moving data right now.')
-				: unsure ? _('No traffic rates for the connected devices right now.')
-				: hosts.length ? _('No device has a port to itself; traffic on a shared port is not counted per device.') : _('No clients connected.') ]) ].concat(slots));
+			var measured = stations.some(function(c) { return !!self.st.staRates[c.mac]; }) || hosts.some(function(c) { return !!self.ownRate(c); });
+			/* wired hosts that all share their ports here are connected,
+			   and none of them can be measured. Not one a paired access
+			   point lists: its report has no rate for a host that shares
+			   its port there, and none before its second counter sample;
+			   which it is, the report does not say */
+			var shared = !stations.length && hosts.every(function(c) { return !c.ap && (c.shared || c.mixed) && !c.behind; });
+			dom.content(this.el.talkers, [ E('p', { 'class': 'vt-empty-inline' }, [ measured ? _('Nobody is moving data right now.')
+				: !stations.length && !hosts.length ? _('No clients connected.')
+				: shared ? _('No device has a port to itself; traffic on a shared port is not counted per device.')
+				: _('No traffic rates for the connected devices right now.') ]) ].concat(slots));
 			return;
 		}
 		dom.content(this.el.talkers, t.map(function(x, i) {
@@ -6662,9 +6695,9 @@ return view.extend({
 	/* Checked here for a quick answer, then sent to luci.vantage
 	   set_alias, which checks again, keeps one section per MAC and commits
 	   /etc/config/vantage at once, outside LuCI's Save & Apply (so LuCI's
-	   apply/rollback lock does not block it; libuci's change store is
-	   shared, so changes to that config still pending in LuCI go in with
-	   it). The names are reloaded after
+	   apply/rollback lock does not block it; changes to that config
+	   still pending in LuCI stay pending, the plugin loads the file by
+	   its path). The names are reloaded after
 	   every attempt, failed or not, so the next one starts from what the
 	   device holds.
 	   -> Promise<true | false | string (error text)> */
@@ -6827,15 +6860,16 @@ return view.extend({
 			return [ E('span', { 'class': 'vt-drawer-ico' }, [ icon(named && named.icon ? named.icon : 'port') ]), E('div', { 'class': 'vt-drawer-titles' }, [
 				E('div', { 'class': 'vt-drawer-name' }, [ name ]), E('div', { 'class': 'vt-drawer-sub vt-mono' }, [ sub ]) ]) ];
 		};
-		/* no port of the tile and no host's device: said of this port,
-		   whatever else is reported. Its name, kept in the config, can be
-		   removed here by a login that may name things (dropPortName):
-		   nothing else leads to it */
+		/* a device the poll does not report (portHere): said of this
+		   port, whatever else is reported. Its name, kept in the config,
+		   can be removed here by a login that may name things
+		   (dropPortName), where the poll can tell that the port is away
+		   (portAway): nothing else leads to it */
 		var drop = this.portDrop && this.portDrop.dev === id ? this.portDrop : null;
-		if (!p && !hosts.length) return { title: title(named ? named.name : id, named ? id : _('Port')), body: [
+		if (!p && !hosts.length && !this.portHere(id)) return { title: title(named ? named.name : id, named ? id : _('Port')), body: [
 			E('p', { 'class': 'vt-empty-inline' }, [ _('This port is not reported right now.') ])
 		].concat(drop && drop.said ? [ E('p', { 'class': 'vt-form-err', 'role': 'alert' }, [ drop.said ]) ] : [],
-			named && this.canWrite && names.validPortDev(id) ? [ E('div', { 'class': 'vt-rename-actions' }, [
+			named && this.canWrite && names.validPortDev(id) && this.portAway(id) ? [ E('div', { 'class': 'vt-rename-actions' }, [
 				E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.dropPortName(id); } }, [ _('Remove name') ]),
 				E('span', { 'class': 'vt-hint' }, [ _('Stored on this device in /etc/config/vantage') ])
 			]) ] : []) };
@@ -6992,12 +7026,13 @@ return view.extend({
 
 	/* this device's own networks, each with the addresses it has there
 	   (#213): the path's node has room for one. Those that are up or
-	   hold an address; the lines to the internet have their own details */
+	   hold an address, a line to the internet among them
+	   (model.addrNets): an access point's LAN is its line */
 	deviceNets: function() {
-		var self = this, nets = (this.m.networks || []).filter(function(n) { return n && (n.up || (n.addrs || []).length); });
+		var self = this, nets = (this.m.addrNets || []).filter(function(n) { return n && (n.up || (n.addrs || []).length); });
 		if (!nets.length) return '';
 		return this.section(_('Networks', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, nets.slice(0, NETS_SHOWN).map(function(n) {
-			return kv([ n.name, n.dev && n.dev !== n.name ? E('small', {}, [ n.dev ]) : '' ], (n.addrs || []).length ? n.addrs.map(self.addrLine, self) : n.up ? fmt.DASH : _('down'), true);
+			return kv([ n.name, n.dev && n.dev !== n.name ? E('small', {}, [ n.dev ]) : '' ], (n.addrs || []).length ? n.addrs.map(function(a) { return self.addrLine(a.addr); }) : n.up ? fmt.DASH : _('down'), true);
 		})), nets.length > NETS_SHOWN ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(nets.length - NETS_SHOWN) ]) : '' ], 'vt-dsec-nets');
 	},
 

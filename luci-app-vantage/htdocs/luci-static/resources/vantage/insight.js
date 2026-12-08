@@ -235,10 +235,12 @@ return baseclass.extend({
 		var left = 100;
 		list.forEach(function(t) {
 			t.share = sum > 0 ? t.total / sum : 0;
-			t.pct = Math.floor(t.share * 100);
+			t.pct = sum > 0 ? Math.floor(100 * t.total / sum) : 0;
 			left -= t.pct;
 		});
-		list.map(function(t, i) { return { t: t, i: i, rest: t.share * 100 - t.pct }; })
+		/* the remainders in the rates' own units, not as shares: two alike
+		   (57.5 and 42.5 %) stay alike, and the higher row has the point */
+		list.map(function(t, i) { return { t: t, i: i, rest: 100 * t.total - t.pct * sum }; })
 			.sort(function(a, b) { return b.rest - a.rest || a.i - b.i; })
 			.slice(0, Math.max(0, left)).forEach(function(x) { x.t.pct++; });
 		return list.slice(0, n > 0 ? n : 5);

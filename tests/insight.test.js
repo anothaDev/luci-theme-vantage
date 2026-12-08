@@ -261,6 +261,12 @@ test('topTalkers: the rows\' whole percentage points never add up to more than 1
 	assert.deepEqual(pcts([ 1, 1, 1 ]), [ 34, 33, 33 ]);
 	assert.deepEqual(pcts([ 1, 1, 1, 1, 1, 1 ]), [ 17, 17, 17, 17, 16, 16 ]);
 	assert.deepEqual(pcts([ 665, 335 ]), [ 67, 33 ]);
+	/* two remainders alike: the point is the higher row's, also where the shares are no round binary numbers: 23 and 17 Mbit/s are 57.5 and
+	   42.5 %, and 0.575 * 100 is a hair under 57.5 as the machine counts */
+	assert.deepEqual(pcts([ 23e6, 17e6 ]), [ 58, 42 ]);
+	for (let a = 21; a < 40; a += 2) assert.deepEqual(pcts([ a * 1e6, (40 - a) * 1e6 ]), [ Math.ceil(a * 2.5), Math.floor((40 - a) * 2.5) ], a + ' and ' + (40 - a) + ' Mbit/s');
+	assert.deepEqual(pcts([ 3e5, 3e5, 2e5 ]), [ 38, 37, 25 ]);
+	assert.deepEqual(pcts([ 29, 71 ].reverse()), [ 71, 29 ]);
 	/* nothing to hand out: as they are */
 	assert.deepEqual([ pcts([ 30e6, 10e6 ]), pcts([ 5 ]), pcts([]) ], [ [ 75, 25 ], [ 100 ], [] ]);
 	/* the rows shown are the first of all that are ranked: their points are part of the same hundred */

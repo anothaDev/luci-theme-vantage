@@ -336,10 +336,24 @@ test('phone rule cards: the corner on/off box has a 44 px tap target', () => {
 	const hit = phone.find((r) => r.sel.some((s) => /enabled"\]\) \.cbi-checkbox > label:empty$/.test(s)));
 	assert.ok(hit, 'found the label rule');
 	assert.match(hit.body, /display:\s*block/);
-	assert.match(hit.body, /width:\s*2\.75rem/);
-	assert.match(hit.body, /height:\s*2\.75rem/);
+	/* 44 px is the finger's: 2.75rem alone is 33 px in a browser whose own text size is 12 px */
+	assert.match(hit.body, /width:\s*max\(44px, 2\.75rem\)/);
+	assert.match(hit.body, /height:\s*max\(44px, 2\.75rem\)/);
 	/* the label is LuCI's own <label for> the box, so a tap on it toggles the box */
 	assert.match(themeCss, /\.cbi-checkbox > label:empty \{ display: none; \}/);
+});
+
+/* The targets that were 44 px before every length became rem (1.3.2) keep 44 px as their floor on touch, whatever
+   the browser's own text size: a control through --ctl-h (tokens.test.js), and those with a size of their own */
+test('touch targets of 44 px keep that floor in rem: the phone menu\'s links, a rule card\'s switch, an nftables table\'s row', () => {
+	const FLOOR = /max\(44px, 2\.75rem\)/;
+	assert.match(phoneOf((s) => s === '.vt-fly-link'), /min-height:\s*max\(44px, 2\.75rem\)/, 'the phone menu\'s links');
+	const coarse = themeRules.filter((r) => r.media === '(pointer: coarse)');
+	assert.ok(coarse.some((r) => r.sel.includes('.v-nft-card > summary') && /min-height:\s*max\(44px, 2\.75rem\)/.test(r.body)), 'the row that opens an nftables table, under a finger');
+	/* every other 2.75rem of the stylesheet: the login mark's size and a table cell's height, which are no targets,
+	   and the nftables row for a mouse, floored above for a finger. One more needs the floor, or its place in this list */
+	const bare = themeRules.filter((r) => /2\.75rem/.test(r.body.replace(new RegExp(FLOOR.source, 'g'), ''))).map((r) => r.sel.join(', '));
+	assert.deepEqual(bare, [ 'svg.vt-svg[width="44"]', '.td, .table td', '.v-nft-card > summary' ]);
 });
 
 test('port status: boxes packed, hidden tooltips add no height, port cards may overflow at mid widths', () => {
@@ -718,13 +732,21 @@ test('top bar and phone bottom bar are solid on iPhones and iPads, where Safari 
 	assert.ok(themeRules.indexOf(solid[0]) > themeRules.indexOf(top) && themeRules.indexOf(solid[1]) > themeRules.indexOf(bottom), 'after the rule it replaces');
 });
 
+test('the phone bar: a link is 44 px high at least, and the bar is that link and its item\'s padding', () => {
+	/* 3rem and 3.75rem alone were 36 and 45 px in a browser set to 12 px text */
+	const link = themeRules.find((r) => r.media === '(max-width: 720px)' && r.sel.includes('.vt-rail-link') && /flex-direction:\s*column/.test(r.body));
+	assert.match(link.body, /height:\s*max\(44px, 3rem\);/);
+	assert.match(phoneOf((s) => s === '.vt-rail-item'), /padding:\s*\.375rem \.125rem/);
+	assert.match(phoneOf((s) => s === ':root'), /--bar-h:\s*calc\(max\(44px, 3rem\) \+ \.75rem\);/);
+});
+
 test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the theme toggle on their pages only, and stand back for the app\'s own switch', () => {
 	/* whole selectors: the helper above splits one at a comma before :has() */
 	const mine = [ ...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g) ].map((m) => ({ sel: m[1].trim(), body: m[2] })).filter((r) => /quickstart|network_guide/.test(r.sel));
 	assert.equal(mine.length, 24);
 	/* every rule: a toggle state, then one of the two apps' pages. Nothing of it reaches another page */
 	for (const r of mine)
-		assert.match(r.sel, /^html\[data-darkmode="(true|false)"\] body(:is\(\[data-page\^="admin-quickstart"\], \[data-page\^="admin-network_guide"\]\)|\[data-page\^="admin-(quickstart|network_guide)"\])[: ]/, r.sel);
+		assert.match(r.sel, /^html\[data-darkmode="(true|false)"\] body(:is\(\[data-page\^="admin-quickstart"\], \[data-page\^="admin-network_guide"\]\)|\[data-page\^="admin-(quickstart|network_guide)"\])([: ]|$)/, r.sel);
 	/* the apps' palette: either toggle state sets the same 20 variables, so neither is left to the OS colour scheme */
 	const vars = (b) => [ ...b.matchAll(/(--[\w-]+)\s*:/g) ].map((m) => m[1]).sort();
 	const pal = mine.filter((r) => /--card-bg-color\s*:/.test(r.body));
@@ -740,7 +762,13 @@ test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the th
 		assert.ok(r.sel.includes(':not([data-quickstart-theme="' + (/data-darkmode="true"/.test(r.sel) ? 'light' : 'dark') + '"], ' + VIEWS), r.sel);
 	for (const r of pal) assert.ok(guarded.includes(r));
 	/* a light theme sets the palette and the icons' ink back; only a dark one repaints what the apps colour by hand */
-	assert.equal(mine.filter((r) => /data-darkmode="false"/.test(r.sel)).length, 2);
+	const light = mine.filter((r) => /data-darkmode="false"/.test(r.sel));
+	assert.equal(light.length, 3);
+	/* and Network Guide, which lies on the theme's page, keeps that page under a light theme:
+	   QuickStart 0.18's dark scheme darkens the body and left the guide black on near-black */
+	assert.deepEqual(light.filter((r) => !r.sel.includes(VIEWS)).map((r) => [ r.sel, r.body.trim() ]),
+		[ [ 'html[data-darkmode="false"] body[data-page^="admin-network_guide"]', 'background: var(--bg); color: var(--text);' ] ]);
+	assert.match(bodyOf((s) => s === 'body'), /background:\s*var\(--bg\);\s*color:\s*var\(--text\);/, 'the page\'s own, as the theme sets it everywhere');
 	/* !important only against the apps' inline styles */
 	assert.deepEqual(mine.filter((r) => /!important/.test(r.body)).map((r) => /(\.item\[style\*="background-color"\]|\.device_container|\.custom-table thead|\.custom-table tbody tr)$/.test(r.sel)), [ true, true, true, true ]);
 });

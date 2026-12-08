@@ -321,6 +321,9 @@ html {
 html[data-vt-text="125"] { --vt-text: 1.25; }
 html[data-vt-text="150"] { --vt-text: 1.5; }
 html[data-vt-text="200"] { --vt-text: 2; }
+/* that number as a width: text.js watches this box in the body to hear of
+   a change no resize tells of (the browser's own text size, in its settings) */
+.vt-rem { position: fixed; top: 0; left: 0; width: 1rem; height: 0; visibility: hidden; pointer-events: none; }
 
 body {
 	margin: 0;
@@ -3033,10 +3036,11 @@ html[data-darkmode="true"] :is(#ban-status, #ban-report) { --ban-ok: #63c79b; --
    pick their light or dark palette by the OS colour scheme, so with the
    theme toggle set the other way they stayed white in a dark page, or went
    dark in a light one (#203). Their own two palettes, picked by the toggle
-   instead, on their pages only. From 0.18 the app has a switch of its own
-   (body[data-quickstart-theme]) and views with further palettes that only
-   it darkens (the five classes in :has): there, or where that switch says
-   the opposite, these stand back, so its palettes are never mixed. */
+   instead, on their pages only. From 0.18 the app names the scheme it shows
+   on body[data-quickstart-theme] (the OS's, unless its own switch is set)
+   and has views with further palettes that only it darkens (the five
+   classes in :has): there, or where it shows the opposite scheme, these
+   stand back, so its palettes are never mixed. */
 html[data-darkmode="false"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="dark"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) {
 	--flow-bg-color: #fff; --flow-span-color: rgba(0, 0, 0, .6);
 	--card-bg-color: #fff; --card-box-shadow: 0 0 .625rem 1px #bfbfbf24;
@@ -3092,12 +3096,16 @@ html[data-darkmode="true"] body[data-page^="admin-quickstart"] .pagination-wrapp
 html[data-darkmode="true"] body[data-page^="admin-quickstart"] .search_box .search_container .search_input { border-color: var(--line-2); color: var(--text); }
 /* Network Guide (0.12 and 0.18) lies on the theme's page, not on a card,
    in either of the app's palettes: a light strip behind the headings,
-   black text, pure blue links and a light box for <code> */
+   black text and a light box for <code>. Its links are set as HTML, which
+   the app's blue does not reach: they are the theme's already */
 html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page :is(h2.title, h3.desc) { background-color: transparent; }
 html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page :is(h2.title, .title, .network-message li) { color: var(--text); }
 html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page :is(h3.desc, .desc) { color: var(--text-2); }
-html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page .network-message li a { color: var(--accent-text); }
 html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page code { background-color: var(--s3); }
+/* 0.18's dark scheme darkens the page itself (body) and has no dark colours
+   for the guide, which stayed black on near-black under a light theme: the
+   guide's page stays the theme's */
+html[data-darkmode="false"] body[data-page^="admin-network_guide"] { background: var(--bg); color: var(--text); }
 
 /* Network -> Firewall: what a rule does reads at a glance. LuCI marks a
    rule's raw target on its action (var[data-tooltip], never translated)
@@ -3498,7 +3506,10 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 }
 
 @media (max-width: 720px) {
-	:root { --top-h: 3.125rem; --bar-h: 3.75rem; }
+	/* the bar is one of its links and that link's item's padding high
+	   (60 px at the default); the link is the finger's: 44 px at least,
+	   in a browser with small text of its own too */
+	:root { --top-h: 3.125rem; --bar-h: calc(max(44px, 3rem) + .75rem); }
 
 	/* rail -> bottom bar; flyout -> bottom sheet */
 	.vt-rail, html[data-rail="pinned"] .vt-rail {
@@ -3535,7 +3546,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	.vt-rail-item:last-child { margin-inline-end: auto; }
 	.vt-rail-link, html[data-rail="pinned"] .vt-rail-link {
 		flex-direction: column; justify-content: center; gap: .1875rem;
-		height: 3rem; padding: 0 .25rem;
+		height: max(44px, 3rem); padding: 0 .25rem;
 	}
 	.vt-rail-link .vt-rail-label, html[data-rail="pinned"] .vt-rail-link .vt-rail-label {
 		display: block !important;
@@ -3561,7 +3572,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 		content: ""; position: absolute; left: 50%; top: .375rem; width: 2.25rem; height: .25rem; margin-left: -1.125rem;
 		border-radius: .125rem; background: var(--line-2);
 	}
-	.vt-fly-link { min-height: 2.75rem; font-size: var(--fs-md); }
+	.vt-fly-link { min-height: max(44px, 2.75rem); font-size: var(--fs-md); }
 	.vt-fly-sub a { padding: .5rem .75rem; font-size: var(--fs-base); }
 	@keyframes vt-sheet-in { from { transform: translateY(1rem); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -3692,11 +3703,12 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	}
 	[id^="cbi-firewall-"] .table .tr > .td:has(input[data-widget-id$=".enabled"])::before { display: none; }
 	/* a 44 px tap target around the 20 px box: LuCI's empty label for it,
-	   stretched over the box and the space around it */
+	   stretched over the box and the space around it (44 px at least, as
+	   --ctl-h: the finger's, in a browser with small text of its own too) */
 	[id^="cbi-firewall-"] .table .tr > .td:has(input[data-widget-id$=".enabled"]) .cbi-checkbox { position: relative; }
 	[id^="cbi-firewall-"] .table .tr > .td:has(input[data-widget-id$=".enabled"]) .cbi-checkbox > label:empty {
 		display: block; position: absolute; left: 50%; top: 50%;
-		width: 2.75rem; height: 2.75rem; translate: -50% -50%;
+		width: max(44px, 2.75rem); height: max(44px, 2.75rem); translate: -50% -50%;
 	}
 	[id^="cbi-firewall-"] .table .tr:has(> .td input[data-widget-id$=".enabled"]) > .td.cbi-section-table-titles { padding-right: calc(var(--card-px) + 2.5rem) !important; }
 	[id^="cbi-firewall-"] .table .tr > .td:has(> small > br) { flex-basis: 100% !important; }
@@ -3779,6 +3791,8 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	.td.cbi-section-actions :is(.btn, .cbi-button):not(.drag-handle) { min-width: var(--ctl-h); }
 	/* dropdown choices (Save & Apply's too) are touch targets */
 	.cbi-dropdown[open] > ul.dropdown > li, .vt-actmenu-item { min-height: var(--ctl-h); }
+	/* and the row that opens an nftables table, 2.75rem high */
+	.v-nft-card > summary { min-height: max(44px, 2.75rem); }
 	.cbi-value { padding: .5rem 0; }
 }
 

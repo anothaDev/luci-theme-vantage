@@ -2742,16 +2742,18 @@ function hero(m) {
 /* #213: a router with a guest network, a lab and a VPN has an address on each; its node showed lan's and nothing of the others */
 test('the path: this device\'s node counts its other addresses, and the label opens to list them with their networks (#213)', () => withFakeDom(() => {
 	const self = hero(apModel(null));
-	const net = (name, up, addrs) => ({ name, proto: 'static', dev: 'br-' + name, up, ipv4: addrs[0] || null, addrs });
-	const lan = self.m.networks.filter(n => n.name === 'lan')[0];
-	assert.deepEqual(lan.addrs, [ '192.0.2.1/24' ]);
+	/* as model.addrNets lists them: each address with its network and that network's state */
+	const net = (name, up, addrs) => ({ name, dev: 'br-' + name, up, addrs: addrs.map(addr => ({ addr, name, up })) });
+	assert.deepEqual(self.m.networks.filter(n => n.name === 'lan')[0].addrs, [ '192.0.2.1/24' ]);
+	const lan = self.m.addrNets.filter(n => n.name === 'lan')[0];
+	assert.deepEqual(lan.addrs, [ { addr: '192.0.2.1/24', name: 'lan', up: true } ]);
 	const ap = self.el.path.find('vt-node-ap')[0], one = cls => ap.find(cls)[0];
 	const node = () => [ one('vt-node-addr').textContent, one('vt-node-more').textContent, !!one('vt-node-more').hidden, !!one('vt-node-nets').hidden,
 		one('vt-node-nets').find('vt-node-net').map(n => n.children.map(c => c.textContent)) ];
 	/* one network: its address as before, no label */
 	assert.deepEqual(node(), [ '192.0.2.1', '', true, true, [] ]);
 	/* three more on the networks that are up; the one shown is not among them, nor one of a network that is down */
-	self.m.networks = [ net('guest', true, [ '198.51.100.1/24' ]), net('lab', true, [ '203.0.113.1/24', '203.0.113.129/25' ]), lan, net('off', false, [ '198.51.100.129/25' ]), net('bare', true, []) ];
+	self.m.addrNets = [ net('guest', true, [ '198.51.100.1/24' ]), net('lab', true, [ '203.0.113.1/24', '203.0.113.129/25' ]), lan, net('off', false, [ '198.51.100.129/25' ]), net('bare', true, []) ];
 	self.updateHero();
 	assert.deepEqual(node(), [ '192.0.2.1', '+3 more', false, true, [] ]);
 	assert.deepEqual([ one('vt-node-addr').tag, one('vt-node-more').tag, ap.tag ], [ 'span', 'span', 'button' ], 'no second control inside the node\'s button');
@@ -2765,21 +2767,74 @@ test('the path: this device\'s node counts its other addresses, and the label op
 	/* a poll keeps it open, and follows a change */
 	self.updateHero();
 	assert.equal(one('vt-node-nets').find('vt-node-net').length, 3);
-	self.m.networks = self.m.networks.slice(1);
+	self.m.addrNets = self.m.addrNets.slice(1);
 	self.updateHero();
 	assert.deepEqual(node()[4], [ [ 'lab', '203.0.113.1' ], [ 'lab', '203.0.113.129' ] ]);
 	click();
 	assert.deepEqual(node(), [ '192.0.2.1', '+2 more', false, true, [] ]);
 	/* open, with more than the node lists: sixteen, and how many are left */
-	self.m.networks = [ lan ].concat(Array.from({ length: 20 }, (_, i) => net('n' + String(i).padStart(2, '0'), true, [ '198.51.100.' + (i + 1) + '/24' ])));
+	self.m.addrNets = [ lan ].concat(Array.from({ length: 20 }, (_, i) => net('n' + String(i).padStart(2, '0'), true, [ '198.51.100.' + (i + 1) + '/24' ])));
 	self.updateHero();
 	click();
 	const rows = one('vt-node-nets').find('vt-node-net');
 	assert.deepEqual([ rows.length, rows[16].textContent ], [ 17, '+4 more' ]);
 	/* nothing left to list: the open label shows nothing, and no label */
-	self.m.networks = [ lan ];
+	self.m.addrNets = [ lan ];
 	self.updateHero();
 	assert.deepEqual(node(), [ '192.0.2.1', '', true, true, [] ]);
+}));
+
+/* review of 1.3.3, 7: an access point's LAN is its line to the internet, and the lists the node and the details read left the lines out */
+test('a bridged access point with two addresses on its LAN: the node counts the second, the details list both; an alias that is up counts under a first network that is down', () => withFakeDom(() => {
+	const savedL = global.L;
+	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/') };
+	try {
+		const a = (ip, mask) => ({ address: ip, mask: mask || 24 });
+		const build = ifaces => {
+			const m = load('vantage.model').build({ ifaces, devs: { 'br-lan': { devtype: 'bridge', 'bridge-members': [ 'eth0', 'phy0-ap0' ] }, eth0: { devtype: 'ethernet', carrier: true, speed: '1000F' }, 'phy0-ap0': { devtype: 'wlan' } },
+				wifi: { radio0: { up: true, config: { band: '5g', channel: '36', htmode: 'HE80' }, interfaces: [ { ifname: 'phy0-ap0', config: { ssid: 'Home', mode: 'ap', network: [ 'lan' ] } } ] } } });
+			m.wired = false;
+			return m;
+		};
+		const lan = { interface: 'lan', up: true, l3_device: 'br-lan', device: 'br-lan', proto: 'static', 'ipv4-address': [ a('192.0.2.2'), a('192.0.2.3') ], route: [ { target: '0.0.0.0', mask: 0, nexthop: '192.0.2.1' } ] };
+		const self = hero(build([ lan ]));
+		assert.deepEqual([ self.m.uplink.iface, self.m.networks.length ], [ 'lan', 0 ], 'the LAN is the line: no other network');
+		const ap = self.el.path.find('vt-node-ap')[0], one = cls => ap.find(cls)[0];
+		const open = () => { if (one('vt-node-nets').hidden) one('vt-node-more').on.click({ preventDefault() {}, stopPropagation() {} }); };
+		const node = () => { open(); return [ one('vt-node-addr').textContent, one('vt-node-nets').find('vt-node-net').map(n => n.children.map(c => c.textContent)) ]; };
+		assert.equal(self.el.path.find('vt-node-gw')[0].find('vt-node-title')[0].textContent, '192.0.2.1', 'the gateway on the line\'s node');
+		assert.equal(one('vt-node-more').textContent, '+1 more');
+		assert.deepEqual(node(), [ '192.0.2.2', [ [ 'lan', '192.0.2.3' ] ] ]);
+		/* the details: a Networks section with the LAN and both */
+		Object.assign(self.st, { temps: [] });
+		self.cpuShown = () => null;
+		const rows = () => { const sec = self.drawerDevice().body.filter(n => n instanceof FNode && n.find('vt-dsec-nets').length)[0];
+			return sec ? sec.find('vt-kv').map(kv => [ kv.children[0].textContent, kv.children[1].find('vt-copy-text').map(n => n.textContent).join(' ') || kv.children[1].textContent ]) : null; };
+		assert.deepEqual(rows().map(r => r[0]), [ 'lanbr-lan' ]);
+		assert.match(rows()[0][1], /192\.0\.2\.2\/24.*192\.0\.2\.3\/24/);
+
+		/* iot is down and holds nothing; iot_b, on the same bridge, is up with an address: counted, under its own name */
+		self.m = build([ lan, { interface: 'iot', up: false, l3_device: 'br-iot', proto: 'static', 'ipv4-address': [] },
+			{ interface: 'iot_b', up: true, l3_device: 'br-iot', proto: 'static', 'ipv4-address': [ a('198.51.100.1') ] },
+			{ interface: 'off', up: false, l3_device: 'br-off', proto: 'static', 'ipv4-address': [ a('203.0.113.1') ] } ]);
+		self.updateHero();
+		assert.equal(one('vt-node-more').textContent, 'Show fewer');
+		assert.deepEqual(node(), [ '192.0.2.2', [ [ 'iot_b', '198.51.100.1' ], [ 'lan', '192.0.2.3' ] ] ], 'not the address of a network that is down');
+		assert.deepEqual(rows().map(r => r[0]), [ 'iotbr-iot', 'lanbr-lan', 'offbr-off' ], 'one entry a device, under its first network; one that is down with an address too');
+
+		/* a router: the line's own address is on the line's node, and is not counted on this device's; the details list the line among the networks */
+		const router = hero(apModel(null));
+		const rap = router.el.path.find('vt-node-ap')[0];
+		assert.deepEqual([ router.el.path.find('vt-node-gw')[0].find('vt-node-title')[0].textContent, rap.find('vt-node-addr')[0].textContent, rap.find('vt-node-more')[0].textContent ], [ '203.0.113.2', '192.0.2.1', '' ]);
+		/* a second address on the line is on no node: counted */
+		router.m.addrNets.filter(n => n.name === 'wan')[0].addrs.push({ addr: '203.0.113.9/24', name: 'wan', up: true });
+		router.updateHero();
+		assert.equal(rap.find('vt-node-more')[0].textContent, '+1 more');
+		Object.assign(router.st, { temps: [] });
+		router.cpuShown = () => null;
+		const sec = router.drawerDevice().body.filter(n => n instanceof FNode && n.find('vt-dsec-nets').length)[0];
+		assert.deepEqual(sec.find('vt-kv').map(kv => kv.children[0].textContent), [ 'lanbr-lan', 'wan' ]);
+	} finally { global.L = savedL; }
 }));
 
 test('the device\'s details list its networks with every address on each; none that is down without one, and no section without networks (#213)', () => withFakeDom(() => {
@@ -2789,9 +2844,11 @@ test('the device\'s details list its networks with every address on each; none t
 		const self = Object.create(dview);
 		self.st = { temps: [] };
 		self.cpuShown = () => null;
-		self.m = { device: { model: 'Router', hostname: 'gw', load: [ 0, 0, 0 ], memory: null }, networks: [
-			{ name: 'guest', dev: 'br-guest', up: true, addrs: [ '198.51.100.1/24' ] }, { name: 'lab', dev: 'lab', up: true, addrs: [ '203.0.113.1/24', '203.0.113.129/25' ] },
-			{ name: 'parked', dev: 'br-parked', up: false, addrs: [] }, { name: 'idle', dev: 'br-idle', up: true, addrs: [] }, { name: 'kept', dev: 'br-kept', up: false, addrs: [ '192.0.2.1/24' ] } ] };
+		/* as model.addrNets lists them: each address with its network and that network's state */
+		const net = (name, dev, up, addrs) => ({ name, dev, up, addrs: addrs.map(addr => ({ addr, name, up })) });
+		self.m = { device: { model: 'Router', hostname: 'gw', load: [ 0, 0, 0 ], memory: null }, addrNets: [
+			net('guest', 'br-guest', true, [ '198.51.100.1/24' ]), net('lab', 'lab', true, [ '203.0.113.1/24', '203.0.113.129/25' ]),
+			net('parked', 'br-parked', false, []), net('idle', 'br-idle', true, []), net('kept', 'br-kept', false, [ '192.0.2.1/24' ]) ] };
 		const section = () => self.drawerDevice().body.filter(n => n instanceof FNode && n.find('vt-dsec-nets').length)[0];
 		const sec = section();
 		assert.equal(sec.find('vt-dsec-title')[0].textContent, 'Networks');
@@ -2802,9 +2859,9 @@ test('the device\'s details list its networks with every address on each; none t
 		assert.equal(rows[2][1], '—', 'up, without an address');
 		assert.match(rows[3][1], /192\.0\.2\.1\/24/, 'down, with one');
 		assert.equal(sec.find('vt-copy').length || sec.all().filter(n => n.tag === 'button').length, 4, 'a Copy for each address');
-		self.m.networks = Array.from({ length: 20 }, (_, i) => ({ name: 'n' + i, dev: 'n' + i, up: true, addrs: [] }));
+		self.m.addrNets = Array.from({ length: 20 }, (_, i) => ({ name: 'n' + i, dev: 'n' + i, up: true, addrs: [] }));
 		assert.deepEqual([ section().find('vt-kv').length, section().find('vt-hint')[0].textContent ], [ 16, '+4 more' ]);
-		self.m.networks = [];
+		self.m.addrNets = [];
 		assert.equal(section(), undefined);
 	} finally { global.L = savedL; }
 }));
@@ -4732,6 +4789,91 @@ test('a name kept for a port that is not reported any more: the Ports tile leads
 	assert.equal([ ...src.matchAll(/callSetPort\(/g) ].length, 1, 'one way to set_port: savePort');
 });
 
+test('a saved name is offered for removal only for a device the poll does not report: none a port carries, a line\'s, one the switch map or netifd names; none while the ports cannot be told; checked again at the click', async () => {
+	const portMap = list => load('vantage.names').portMap(list);
+	const body = c => { const b = new PNode('div'); for (const x of [].concat(c.body)) if (x instanceof FNode) b.appendChild(x); return b; };
+	const buttons = c => body(c).all().filter(n => n.tag === 'button');
+	const lan = n => ({ num: n, role: 'lan', index: n });
+	const vlan = { devtype: 'vlan', up: true, carrier: true, 'link-supported': P_MODES };
+	const NAMED = [ 'eth0.7', 'eth0.8', 'eth0.9', 'tap0', 'eth5', 'eth6' ];
+	/* two adapters and a swconfig switch: eth0.7 is the VLAN of LAN 3 alone (its hosts are that port's), eth0.8 that of LAN 1 and LAN 2,
+	   both linked (no one port's), the line leaves on eth0.9. Nobody is heard on any of them */
+	const devs = () => ({ eth0: pEth(), eth1: pEth(), 'eth0.7': vlan, 'eth0.8': vlan });
+	const switches = { 'eth0.7': { name: 'switch0', vlan: 7, ports: [ lan(3) ] }, 'eth0.8': { name: 'switch0', vlan: 8, ports: [ lan(1), lan(2) ] } };
+	const poll = { lines: [ { iface: 'wan', port: 'eth0.9', l3dev: 'eth0.9', dev: 'eth0.9', statsDev: 'eth0.9' } ], hosts: [], switches,
+		states: { switch0: [ 1, 2, 3 ].map(n => ({ port: n, link: true, speed: 1000, duplex: true })) } };
+	const calls = [];
+	let self, done;
+	withPatchDom(() => {
+		self = Object.assign(Object.create(dview), { st: { devRates: Object.create(null) }, el: { ports: new PNode('div'), portsSum: new PNode('span') }, shown: [], canWrite: true,
+			portNames: portMap(NAMED.map(device => ({ '.type': 'port', device, name: 'Name of ' + device }))) });
+		const at = (o, raw) => { portsTile(Object.assign({ devs: devs() }, poll, o), self); self.m.wiredHosts = []; self.lastRaw = raw || null; self.paintPorts(); return self.portsGone(); };
+		const foot = () => (self.el.ports.find('vt-ports-foot')[0] || { children: [] }).children.slice(1).map(n => n.textContent);
+		/* by the model alone: the VLAN device of a linked switch port (in its devs) and the line's device are here */
+		assert.deepEqual(at({}), [ 'eth0.8', 'eth5', 'eth6', 'tap0' ]);
+		assert.deepEqual(self.m.ports.filter(p => p.sw).map(p => [ p.id, p.link, p.devs ]), [ [ 'switch0 1', true, [] ], [ 'switch0 2', true, [] ], [ 'switch0 3', true, [ 'eth0.7' ] ] ]);
+		/* a VLAN device the switch map names, whatever its ports */
+		assert.deepEqual(at({}, { switches }), [ 'eth5', 'eth6', 'tap0' ]);
+		/* a device netifd lists as there: a tap nobody is heard on. One it lists as absent (an adapter the config names, unplugged) is not here */
+		const raw = () => ({ switches, devs: Object.assign(devs(), { tap0: { devtype: 'tap', present: true, up: true, 'link-supported': [] }, eth5: { external: false, present: false, type: 'Network device' } }) });
+		assert.deepEqual(at({}, raw()), [ 'eth5', 'eth6' ]);
+		assert.deepEqual(foot(), [ 'Name of eth5 · eth5', 'Name of eth6 · eth6' ]);
+
+		/* the details of eth0.7, a device that is reported with nobody on it: its own, with the form for its name; no "not reported", no removal at one click */
+		const here = self.drawerPort('eth0.7');
+		assert.ok(!body(here).textContent.includes('This port is not reported right now.'));
+		assert.deepEqual(body(here).find('vt-empty-inline').map(n => n.textContent), [ 'No devices heard on this port' ]);
+		assert.deepEqual(buttons(here).map(n => n.textContent), [ 'Rename' ]);
+		for (const d of [ 'eth0.8', 'eth0.9', 'tap0' ]) assert.deepEqual(buttons(self.drawerPort(d)).map(n => n.textContent), [ 'Rename' ], d);
+		/* one that is not: removal, as before */
+		assert.deepEqual(buttons(self.drawerPort('eth5')).map(n => n.textContent), [ 'Remove name' ]);
+
+		let rerenders = 0;
+		Object.assign(self, { ui: { drawer: { kind: 'port', id: 'eth6' }, editing: null }, rerender() { rerenders++; }, loadAliases() { return Promise.resolve({}); } });
+		self.el.drawerClose = { focus() {} };
+		REPLIES['luci.vantage set_port'] = (...a) => { calls.push(a); return Promise.resolve({ ok: true, op: 'delete', device: a[0] }); };
+		const tick = () => new Promise(r => setTimeout(r, 0));
+		done = (async () => {
+			/* asked to remove the name of a device that is here: nothing is sent */
+			for (const d of [ 'eth0.7', 'eth0.8', 'eth0.9', 'tap0' ]) self.dropPortName(d);
+			await tick();
+			assert.deepEqual(calls, []);
+			/* the control was built while eth6 was away; the next poll has it again before the click: nothing is sent, and the page is drawn anew */
+			const stale = withPatchDom(() => buttons(self.drawerPort('eth6'))[0]);
+			withPatchDom(() => at({ devs: Object.assign(devs(), { eth6: pEth() }) }, raw()));
+			const before = rerenders;
+			stale.on.click();
+			await tick();
+			assert.deepEqual([ calls, rerenders - before ], [ [], 1 ]);
+			/* a poll that lists no port at all tells nothing: said, nothing offered, nothing sent */
+			withPatchDom(() => {
+				assert.deepEqual(at({ devs: {}, switches: {}, lines: [] }, { switches: {}, devs: {} }), []);
+				const blind = self.drawerPort('eth5');
+				assert.deepEqual([ body(blind).find('vt-empty-inline').map(n => n.textContent), buttons(blind).length ], [ [ 'This port is not reported right now.' ], 0 ]);
+			});
+			self.dropPortName('eth5');
+			await tick();
+			assert.deepEqual(calls, []);
+			/* nor for a login that may not name things */
+			withPatchDom(() => at({}, raw()));
+			self.canWrite = false;
+			self.dropPortName('eth5');
+			await tick();
+			assert.deepEqual(calls, []);
+			/* gone, the ports told, a login that may: removed */
+			self.canWrite = true;
+			withPatchDom(() => buttons(self.drawerPort('eth5'))[0]).on.click();
+			await tick();
+			assert.deepEqual(calls, [ [ 'eth5', '', '' ] ]);
+		})();
+	});
+	try { await done; } finally { delete REPLIES['luci.vantage set_port']; }
+	/* one check, in the three places */
+	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	for (const fn of [ 'portsGone: function() {', 'dropPortName: function(dev) {', 'drawerPort: function(id) {' ])
+		assert.match(src.slice(src.indexOf('\n\t' + fn)).split('\n\t},\n')[0], /\.portAway\(/, fn);
+});
+
 test('a port\'s drawer: a deep link opens a port the device has or a wired host is on; a wired host\'s details lead to its port\'s', () => withPatchDom(() => {
 	const at = hash => {
 		const self = portsTile();
@@ -4947,9 +5089,9 @@ test('top talkers: the shares shown never add up to more than 100 %', () => with
 
 test('top talkers: without Wi-Fi the empty tile says why, and never names Wi-Fi', () => withFakeDom(() => {
 	const self = Object.create(dview);
-	const note = (m, rates) => {
+	const note = (m, rates, staRates) => {
 		self.m = m;
-		self.st = { devRates: rates || {}, staRates: {} };
+		self.st = { devRates: rates || {}, staRates: staRates || {} };
 		self.st.talkers = self.talkers(m);
 		self.el = { talkers: new FNode('div') };
 		self.paintTalkers();
@@ -4968,13 +5110,16 @@ test('top talkers: without Wi-Fi the empty tile says why, and never names Wi-Fi'
 	   to itself there: the next test) */
 	said.push(note(talkModel({ wiredHosts: shared }), TALK_RATES));
 	assert.equal(said[2], 'No device has a port to itself; traffic on a shared port is not counted per device.');
-	/* one has a port to itself and is idle, or not measured yet */
+	/* one has a port to itself and is idle: its port's rate was measured, and is zero. Before the port has a rate (the first poll) nobody is
+	   known to be idle: no rates, not "nobody" */
 	said.push(note(talkModel({ wiredHosts: shared.concat(every[0]) }), { lan2: { rx: 0, tx: 0 }, lan1: { rx: 7e6, tx: 7e6 } }));
 	said.push(note(talkModel({ wiredHosts: shared.concat(every[0]) })));
-	assert.deepEqual(said.slice(3), [ 'Nobody is moving data right now.', 'Nobody is moving data right now.' ]);
+	assert.deepEqual(said.slice(3), [ 'Nobody is moving data right now.', 'No traffic rates for the connected devices right now.' ]);
 	for (const s of said) assert.doesNotMatch(s, /Wi-?Fi|wireless|station|radio/i);
-	/* with stations it is as before */
-	assert.equal(note(talkModel({ wired: false, wiredHosts: shared, clients: [ { mac: '00:00:5e:00:53:a1', name: 'phone' } ] })), 'Nobody is moving data right now.');
+	/* with stations it is the same: idle by a measured rate of zero, no rates before one */
+	const phone = { wired: false, wiredHosts: shared, clients: [ { mac: '00:00:5e:00:53:a1', name: 'phone' } ] };
+	assert.equal(note(talkModel(phone), {}, { '00:00:5e:00:53:a1': { rx: 0, tx: 0 } }), 'Nobody is moving data right now.');
+	assert.equal(note(talkModel(phone)), 'No traffic rates for the connected devices right now.');
 	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [] })), 'No clients connected.');
 	/* and a host that moves data is a row */
 	assert.equal(note(talkModel(), TALK_RATES), null);
@@ -5013,12 +5158,52 @@ test('top talkers: the empty tile says no more than it knows: an access point\'s
 	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link ], accessPoints: paired }), busy), NONE);
 	/* its wired host without a rate yet: the doubt again, not "nobody is moving data" */
 	assert.equal(note(talkModel({ wired: false, wiredHosts: [ unrated ], clients: [ link ], accessPoints: paired }), busy), NO_RATES);
-	/* a station of this device's own beside it, idle: as before */
-	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link, phone ], accessPoints: paired }), busy), IDLE);
+	/* a station of this device's own beside it, idle (its rate was measured: zero), and before it has a rate */
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link, phone ], accessPoints: paired }), Object.assign({ [phone.mac]: { rx: 0, tx: 0 } }, busy)), IDLE);
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link, phone ], accessPoints: paired }), busy), NO_RATES);
 	/* a station by another address the access point calls its own is the access point too */
 	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link ], accessPoints: [ { id: AP_ID, name: 'ap-hall', mac: '00:00:5e:00:53:b9', macs: [ link.mac ] } ] }), busy), NONE);
 	/* the ranking is as SPEC has it: the access point itself in no row, however busy */
 	assert.deepEqual(self.st.talkers, []);
+}));
+
+/* review of 1.3.3, 8: a station whose counters cannot be read (bytesFrom 'none', a paired access point's report without its bytes) has no rate */
+test('top talkers: "Nobody is moving data" is said of measured rates only: a client without a byte sample is not idle, and its row shows no rate', () => withFakeDom(() => {
+	const self = Object.assign(Object.create(dview), { ui: {}, quiet: {}, canWrite: false });
+	const note = (m, staRates, devRates) => {
+		self.m = m;
+		self.st = { devRates: devRates || {}, staRates: staRates || {}, clientHist: {}, gone: [] };
+		self.st.talkers = self.talkers(m);
+		self.el = { talkers: new FNode('div') };
+		self.paintTalkers();
+		return self.st.talkers.length ? null : self.el.talkers.children[0].textContent;
+	};
+	const NO_RATES = 'No traffic rates for the connected devices right now.', IDLE = 'Nobody is moving data right now.';
+	const sta = (n, more) => Object.assign({ mac: '00:00:5e:00:53:a' + n, name: 'sta' + n, plainName: 'sta' + n, icon: 'phone', macLabel: '00:00:5E:00:53:A' + n, ips: [], level: { level: 'good' } }, more);
+	/* this device's one station, on a Qualcomm radio whose driver gives no bytes for it: no sample, so no rate (ingest leaves it out of staRates) */
+	const none = sta(1, { bytesFrom: 'none', rxBytes: null, txBytes: null, ifname: 'ath0' });
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ none ] })), NO_RATES, 'it is there, and nothing says it is idle');
+	/* a paired access point's station whose report has no bytes for it: its rate is null (c.ap.rate), so none here either */
+	const theirs = sta(2, { ap: { id: AP_ID, name: 'ap-hall', addr: '192.0.2.10', node: 'ath1', rate: null } });
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ theirs ] })), NO_RATES);
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ none, theirs ] })), NO_RATES);
+	/* beside one that is measured and idle the sentence is true of the measured one; one that moves data is a row */
+	const idle = sta(3);
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ none, theirs, idle ] }), { [idle.mac]: { rx: 0, tx: 0 } }), IDLE);
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ none, theirs, idle ] }), { [idle.mac]: { rx: 0, tx: 4000 } }), null);
+	assert.deepEqual(self.st.talkers.map(x => x.name), [ 'sta3' ], 'and the two without a sample are in no row');
+	/* a wired host alone on its port: idle once the port has a rate of zero, no rates before */
+	const alone = talkModel().wiredHosts[0];
+	assert.deepEqual([ note(talkModel({ wiredHosts: [ alone ] })), note(talkModel({ wiredHosts: [ alone ] }), {}, { lan2: { rx: 0, tx: 0 } }) ], [ NO_RATES, IDLE ]);
+	/* a host an access point reports with a rate of zero beside the station without one: measured, idle */
+	const rated = Object.assign({}, talkModel().wiredHosts[5], { ap: Object.assign({}, talkModel().wiredHosts[5].ap, { rate: { rx: 0, tx: 0 } }) });
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [ rated ], clients: [ none ] })), IDLE);
+
+	/* their rows in the Clients list: a dash for the rate, not 0 bit/s */
+	note(talkModel({ wired: false, wiredHosts: [], clients: [ none, theirs, idle ] }), { [idle.mac]: { rx: 0, tx: 0 } });
+	const tree = list => { const n = new FNode('x'); append(n, list); return n; };
+	const live = c => tree(self.clientCells(Object.assign({ signal: -50, rx: null, tx: null, exp: null }, c), 0)).find('vt-live-total')[0].textContent;
+	assert.deepEqual([ live(none), live(theirs), live(idle) ], [ '—', '—', '0 bit/s' ]);
 }));
 
 /* ------------------------------------------ named devices that are offline */

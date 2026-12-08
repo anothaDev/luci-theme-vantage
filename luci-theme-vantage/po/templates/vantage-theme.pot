@@ -392,8 +392,8 @@ msgstr ""
 msgid "Model"
 msgstr ""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2805
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2822
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2820
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2837
 msgctxt "vantage-theme"
 msgid "More actions"
 msgstr ""
@@ -583,11 +583,11 @@ msgid_plural "Show %d more rules"
 msgstr[0] ""
 msgstr[1] ""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2974
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2989
 msgid "Show full description"
 msgstr ""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2955
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2970
 msgid "Show full help: %s"
 msgstr ""
 

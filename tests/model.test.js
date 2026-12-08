@@ -668,6 +668,40 @@ test('networks: every IPv4 address the device has on one, a second network\'s on
 	]);
 });
 
+/* review of 1.3.3, 7: the path's node and the details read the device's addresses from a list that left the lines out: an access point's LAN
+   is its line; and an entry kept its first network's state for a sibling's addresses */
+test('addrNets: every network of the device with its IPv4 addresses, a line to the internet too; each address with its own network and state (#213)', () => {
+	const a = (n, net) => ({ address: (net || '192.0.2.') + n, mask: 24 });
+	const ifaces = [
+		{ interface: 'loopback', up: true, l3_device: 'lo', proto: 'static', 'ipv4-address': [ { address: '127.0.0.1', mask: 8 } ] },
+		/* a bridged access point: lan holds the default route, so it is the line, with two addresses */
+		{ interface: 'lan', up: true, l3_device: 'br-lan', device: 'br-lan', proto: 'static', 'ipv4-address': [ a(2), a(3), null, { mask: 24 } ], route: [ { target: '0.0.0.0', mask: 0, nexthop: '192.0.2.1' } ] },
+		/* a network that is down, and one on the same device that is up with an address: the first by name is the entry */
+		{ interface: 'iot', up: false, l3_device: 'br-iot', proto: 'static', 'ipv4-address': [] },
+		{ interface: 'iot_b', up: true, l3_device: 'br-iot', proto: 'static', 'ipv4-address': [ a(1, '198.51.100.'), a(9, '198.51.100.') ] },
+		/* the same address on two networks of one device is one address, up where either is */
+		{ interface: 'lab', up: false, l3_device: 'br-lab', proto: 'static', 'ipv4-address': [ a(1, '203.0.113.') ] },
+		{ interface: 'lab_b', up: true, l3_device: 'br-lab', proto: 'static', 'ipv4-address': [ a(1, '203.0.113.'), a(2, '203.0.113.') ] },
+		{ interface: 'many', up: true, l3_device: 'br-many', proto: 'static', 'ipv4-address': Array.from({ length: 12 }, (_, i) => a(100 + i)) },
+		{ interface: 'bare', up: true, l3_device: 'br-bare', proto: 'static', 'ipv4-address': [] },
+		{ interface: 'off', up: false, proto: 'static' }
+	];
+	const of = (name, up) => addr => ({ addr, name, up });
+	assert.deepEqual(model.addrNets(ifaces), [
+		{ name: 'bare', dev: 'br-bare', up: true, addrs: [] },
+		{ name: 'iot', dev: 'br-iot', up: true, addrs: [ '198.51.100.1/24', '198.51.100.9/24' ].map(of('iot_b', true)) },
+		{ name: 'lab', dev: 'br-lab', up: true, addrs: [ { addr: '203.0.113.1/24', name: 'lab', up: true }, { addr: '203.0.113.2/24', name: 'lab_b', up: true } ] },
+		{ name: 'lan', dev: 'br-lan', up: true, addrs: [ '192.0.2.2/24', '192.0.2.3/24' ].map(of('lan', true)) },
+		{ name: 'many', dev: 'br-many', up: true, addrs: Array.from({ length: 8 }, (_, i) => '192.0.2.' + (100 + i) + '/24').map(of('many', true)) },
+		{ name: 'off', dev: null, up: false, addrs: [] }
+	]);
+	assert.deepEqual([ model.addrNets(null), model.addrNets([ null, {}, { interface: 7 } ]) ], [ [], [] ]);
+	/* the model has it beside the path's networks, which leave the line out as before */
+	const m = model.build({ ifaces, devs: { 'br-lan': { devtype: 'bridge', 'bridge-members': [ 'eth0' ] }, eth0: { devtype: 'ethernet', carrier: true, speed: '1000F' } } });
+	assert.equal(m.uplink.iface, 'lan');
+	assert.deepEqual([ m.networks.map(n => n.name), m.addrNets.map(n => n.name) ], [ [ 'bare', 'iot', 'lab', 'many', 'off' ], [ 'bare', 'iot', 'lab', 'lan', 'many', 'off' ] ]);
+});
+
 test('temps: hottest first, millidegrees to degrees, implausible readings left out', () => {
 	assert.deepEqual(model.temps([
 		{ zone: 'thermal_zone0', type: 'cpu-thermal', temp: 52100 },
@@ -1948,6 +1982,14 @@ test('build: apHosts names each access point by its MAC where this device hears 
 /* a router with wired access points: its bridge hears their stations on
    the access point's port; the one it reports as its station moves */
 const roam = (mac, signal, ifname) => ({ mac, ifname: ifname || 'phy1-ap0', signal, rxRate: 72200, txRate: 144400, rx: 8000, tx: 64000, connected: 30 });
+
+/* review of 1.3.3, 8: the report sends null where the access point cannot read a station's bytes (a Qualcomm driver) */
+test('build: a paired access point\'s station whose report has no traffic for it (null, one way or both) has no rate, not a rate of zero', () => {
+	const rate = more => model.build(router({ aps: [ ap(AP1, 'ap-hall', report({ stations: [ Object.assign(roam('00:00:5e:00:53:31', -58), more) ], wired: [] })) ] }))
+		.clients.filter(x => x.mac === '00:00:5e:00:53:31')[0].ap.rate;
+	assert.deepEqual([ rate({ rx: null, tx: null }), rate({ rx: null }), rate({ tx: undefined }) ], [ null, null, null ]);
+	assert.deepEqual([ rate({}), rate({ rx: 0, tx: 0 }) ], [ { rx: 8000, tx: 64000 }, { rx: 0, tx: 0 } ], 'a measured zero is a rate');
+});
 
 test('build: a wired host heard on an access point\'s port that it reports as its station becomes that station: the router\'s names, its signal and rates', () => {
 	const base = model.build(router(null, { aliases: { '00:00:5e:00:53:31': { name: 'Office printer', sid: 'cfg01' } } }));

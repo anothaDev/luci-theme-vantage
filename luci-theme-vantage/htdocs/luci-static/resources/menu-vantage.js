@@ -2059,16 +2059,16 @@ return baseclass.extend({
 	   scales the window widths of the media conditions, and whatever lays
 	   itself out when the window changes does so again. That resize
 	   closes what hangs off the page; Appearance, where the pick is
-	   made, opens again under its button's new place, so the sizes can be
-	   tried one after the other */
+	   made, opens again under its button's new place with the focus
+	   where it was, so the sizes can be tried one after the other */
 	applyText() {
 		const v = this.textPref();
 		if (this.root.getAttribute('data-vt-text') !== v) {
-			const btn = this.appearBtn;
+			const btn = this.appearBtn, at = document.activeElement;
 			this.root.setAttribute('data-vt-text', v);
 			window.vantageText.apply();
 			window.dispatchEvent(new Event('resize'));
-			if (btn && btn.isConnected && btn.getClientRects().length) this.openAppearance(btn);
+			if (btn && btn.isConnected && btn.getClientRects().length) this.openAppearance(btn, at);
 		}
 		this.syncAppearance();
 	},
@@ -2431,7 +2431,8 @@ return baseclass.extend({
 		}
 	},
 
-	openAppearance(btn) {
+	/* `back`: what had the focus before a Text size pick closed the panel (applyText) */
+	openAppearance(btn, back) {
 		this.closeActMenu(false);
 		this.closeHelp(false);
 		const box = this.appearanceEl();
@@ -2449,7 +2450,11 @@ return baseclass.extend({
 		btn.setAttribute('aria-controls', 'vt-appearance');
 		btn.setAttribute('aria-expanded', 'true');
 		this.appearBtn = btn;
-		const on = box.querySelector('input:checked');
+		/* on the first group's pick; opened again, where the reader was:
+		   another group's control if one had the focus, else the picked
+		   size, so the next arrow key is Text size's and not Colour theme's */
+		const on = back && back.name !== 'vt-text' && box.contains(back) ? back
+			: box.querySelector(back ? 'input[name="vt-text"]:checked' : 'input:checked');
 		if (on) on.focus();
 	},
 
@@ -2628,13 +2633,14 @@ return baseclass.extend({
 		if (!main || !window.MutationObserver) return;
 		/* the dashboard app sets its own numerals */
 		if (document.body.getAttribute('data-page') === 'admin-dashboard') return;
-		let queued = false;
+		let queued = false, changed = false;
+		const moved = new Set();
 		const skip = 'input,select,textarea,button,.btn,.cbi-button,.cbi-dropdown,img,.ifacebadge,.zonebadge,.cbi-progressbar,table,.table';
 		/* columns of numbers and addresses under a translated title (#111) */
 		const lang = document.documentElement.lang, nowrap = nowrapTitles(_, lang);
 		/* a table in a scroller of its own (#206): looked at when it comes,
 		   and again when the window's size may have changed what scrolls */
-		const own = again => main.querySelectorAll('table, .table').forEach(t => {
+		const own = (again, tables) => (tables || main.querySelectorAll('table, .table')).forEach(t => {
 			if (t._vtOwn !== undefined && !again) return;
 			t._vtOwn = ownScroller(t, main, el => window.getComputedStyle(el));
 			t.classList.toggle('vt-own-scroll', t._vtOwn);
@@ -2660,16 +2666,25 @@ return baseclass.extend({
 				cell.classList.toggle('vt-num', !cell.querySelector(skip) && technical(text));
 			});
 		};
-		/* a table that was moved, or sits under a box that may scroll now,
-		   is looked at again by the next scan. The scan's own marks are
-		   class changes too: one on a cell names no table and asks for
-		   nothing */
+		/* A table that was moved, or sits under a box that may scroll now,
+		   is asked again where its header sticks, and that is all a batch
+		   of class and style changes gets: a box an app animates changes
+		   its style at every frame, and the cells are read only when
+		   something came, went or changed its text. The scan's own marks
+		   are class changes too: one on a cell names no table and asks
+		   for nothing */
+		const step = () => {
+			own(true, moved);
+			moved.clear();
+			if (changed) { changed = false; scan(); }
+			else queued = false;
+		};
 		new MutationObserver(records => {
-			const stale = staleTables(records);
-			stale.forEach(t => { t._vtOwn = undefined; });
-			if (queued || !(stale.size || records.some(r => r.type !== 'attributes'))) return;
+			staleTables(records).forEach(t => moved.add(t));
+			if (records.some(r => r.type !== 'attributes')) changed = true;
+			if (queued || !(moved.size || changed)) return;
 			queued = true;
-			window.requestAnimationFrame(scan);
+			window.requestAnimationFrame(step);
 		}).observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [ 'class', 'style' ] });
 		scan();
 	},

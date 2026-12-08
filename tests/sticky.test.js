@@ -23,7 +23,7 @@ const matches = (el, list) => list.split(',').some(sel => {
 
 /* a page: main, the records its observer is owed, the frames asked for */
 function page() {
-	const p = { owed: [], frames: [], asked: [], observer: null, resize: [] };
+	const p = { owed: [], frames: [], asked: [], read: 0, observer: null, resize: [] };
 	class El {
 		constructor(tag, cls, kids) {
 			this.nodeType = 1; this.tagName = tag.toUpperCase(); this.cls = new Set(cls ? cls.split(' ') : []);
@@ -37,7 +37,8 @@ function page() {
 			};
 			(kids || []).forEach(k => { k.parentElement = this; this.children.push(k); });
 		}
-		get textContent() { return this.text + this.children.map(c => c.textContent).join(''); }
+		/* p.read: how often a cell's text was taken, which is what the scan of the numerals costs */
+		get textContent() { if (this.tagName === 'TD') p.read++; return this.text + this.children.map(c => c.textContent).join(''); }
 		contains(n) { for (; n; n = n.parentElement) if (n === this) return true; return false; }
 		matches(sel) { return matches(this, sel); }
 		closest(sel) { for (let n = this; n; n = n.parentElement) if (matches(n, sel)) return n; return null; }
@@ -84,6 +85,7 @@ function page() {
 		proto.setupNumerals.call(Object.create(proto));
 		p.settle();
 		p.asked.length = 0;
+		p.read = 0;
 	};
 	return p;
 }
@@ -174,6 +176,48 @@ test('rows and cell text that change keep every table\'s answer, and the scan\'s
 	p.asked.length = 0;
 	p.settle();
 	assert.equal(p.asked.length, 0);
+});
+
+/* a box that is moved by its style at every frame (an app's animation): each batch is class and style changes alone */
+test('class and style changes alone ask the tables under them again and read no cell', () => {
+	const p = page();
+	const a = p.table('192.0.2.7'), other = p.table('192.0.2.8');
+	const wrap = p.el('div', '', [ a ]);
+	p.start(p.el('div', '', [ wrap, p.el('div', 'cbi-section', [ other ]) ]));
+	for (let i = 0; i < 30; i++) {
+		p.restyle(wrap, 'visible', i % 2 ? 'class' : 'style');
+		assert.equal(p.settle(), 1, 'one frame for it');
+	}
+	assert.equal(p.read, 0, 'no cell was read');
+	assert.deepEqual([ ...new Set(p.asked) ], [ a, wrap ], 'the table under the box and the box, not the other table');
+	assert.equal(p.asked.length, 60, 'once a frame');
+	assert.deepEqual([ marked(a), marked(other) ], [ [ false, false ], [ false, false ] ]);
+	/* a change that names no table asks for no frame at all */
+	p.restyle(other.querySelectorAll('td')[0], 'visible', 'style');
+	assert.equal(p.settle(), 0);
+	/* the same batch with a text that changed, or a row that came: the cells are read, and the new one is marked */
+	const cell = a.querySelectorAll('td')[0];
+	cell.text = 'den-phone';
+	p.restyle(wrap, 'visible', 'style');
+	p.owed.push({ type: 'characterData', target: { nodeType: 3 } });
+	p.settle();
+	assert.ok(p.read >= 2 && !cell.cls.has('vt-num'), 'a change of text is still read');
+	/* a text that changed while the frame of a style change was waiting is read in that frame */
+	p.restyle(wrap, 'visible', 'style');
+	p.observer.cb(p.owed.splice(0));
+	cell.text = '192.0.2.9';
+	p.owed.push({ type: 'characterData', target: { nodeType: 3 } });
+	assert.equal(p.settle(), 1);
+	assert.ok(cell.cls.has('vt-num'));
+	/* and after it the cells are left alone again, with the box a scroller now: only the mark follows */
+	p.read = 0;
+	p.restyle(wrap, 'auto', 'style');
+	p.settle();
+	assert.deepEqual([ marked(a), marked(other), p.read ], [ [ true, true ], [ false, false ], 0 ]);
+	const row = p.el('tr', 'tr', [ Object.assign(p.el('td', 'td'), { text: '192.0.2.10' }) ]);
+	p.move(row, other);
+	p.settle();
+	assert.ok(row.children[0].cls.has('vt-num'), 'a row that comes is read');
 });
 
 test('a window resize still looks at every table again', () => {

@@ -429,8 +429,8 @@ msgstr "Arbeitsspeicher"
 msgid "Model"
 msgstr "Modell"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2805
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2822
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2820
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2837
 msgctxt "vantage-theme"
 msgid "More actions"
 msgstr "Weitere Aktionen"
@@ -626,11 +626,11 @@ msgid_plural "Show %d more rules"
 msgstr[0] "%d weitere Regel anzeigen"
 msgstr[1] "%d weitere Regeln anzeigen"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2974
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2989
 msgid "Show full description"
 msgstr "Vollständige Beschreibung anzeigen"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2955
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2970
 msgid "Show full help: %s"
 msgstr "Vollständige Hilfe anzeigen: %s"
 

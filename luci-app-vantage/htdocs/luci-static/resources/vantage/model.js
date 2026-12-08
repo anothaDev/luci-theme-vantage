@@ -809,6 +809,36 @@ return baseclass.extend({
 		});
 	},
 
+	/* The networks this device has an address on, for its own node on
+	   the path and for its details (#213): every interface but loopback,
+	   a line to the internet too (an access point's LAN is its line;
+	   networks() leaves the lines out). One entry per device, by
+	   interface name, as networks() has them: up where any network on
+	   the device is, with every IPv4 address the device has there, eight
+	   at most, each with the network it is of and that network's own
+	   state (an alias that is up under a first network that is down).
+	   -> [ { name, dev, up, addrs: [ { addr, name, up } ] } ] */
+	addrNets: function(ifaces) {
+		var seen = Object.create(null), out = [];
+		arr(ifaces).filter(function(i) {
+			return i && typeof i.interface === 'string' && i.interface !== 'loopback';
+		}).sort(function(a, b) {
+			return a.interface < b.interface ? -1 : a.interface > b.interface ? 1 : 0;
+		}).forEach(function(i) {
+			var dev = i.l3_device || i.device, name = fmt.safeText(i.interface, 32), up = !!i.up;
+			dev = typeof dev === 'string' && dev ? dev : null;
+			var n = dev ? seen[dev] : null;
+			if (!n) { out.push(n = { name: name, dev: dev, up: false, addrs: [] }); if (dev) seen[dev] = n; }
+			if (up) n.up = true;
+			cidrs(i['ipv4-address']).forEach(function(a) {
+				var had = n.addrs.filter(function(x) { return x.addr === a; })[0];
+				if (had) had.up = had.up || up;
+				else if (n.addrs.length < 8) n.addrs.push({ addr: a, name: name, up: up });
+			});
+		});
+		return out;
+	},
+
 	/* The device tree model is sometimes the SoC reference design
 	   ("Qualcomm Technologies, Inc. IPQ5332/RDP442/..."); board_name
 	   ("zyxel,nwa50be") names the actual product then. */
@@ -2252,6 +2282,8 @@ return baseclass.extend({
 			   internet; networks leaves out only these */
 			uplinks: uplinks,
 			networks: this.networks(raw.ifaces, uplinks),
+			/* every network with the device's addresses on it, the lines' too (#213) */
+			addrNets: this.addrNets(raw.ifaces),
 			radios: radios,
 			ssids: ssids,
 			clients: clients,

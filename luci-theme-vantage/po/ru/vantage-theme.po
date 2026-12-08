@@ -427,8 +427,8 @@ msgstr "Память"
 msgid "Model"
 msgstr "Модель"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2805
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2822
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2820
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2837
 msgctxt "vantage-theme"
 msgid "More actions"
 msgstr "Ещё действия"
@@ -625,11 +625,11 @@ msgstr[0] "Показать ещё %d правило"
 msgstr[1] "Показать ещё %d правила"
 msgstr[2] "Показать ещё %d правил"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2974
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2989
 msgid "Show full description"
 msgstr "Показать полное описание"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2955
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js:2970
 msgid "Show full help: %s"
 msgstr "Показать полную справку: %s"
 

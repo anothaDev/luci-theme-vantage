@@ -77,7 +77,17 @@
 		adopt: function (sheet) { if (sheet && adopted.indexOf(sheet) < 0) adopted.push(sheet); apply(); },
 		media: media
 	};
+	function again() { if (scale() !== k) apply(); }
 	/* a narrow window holds the size down (vantage.css): the number moves with its width */
-	w.addEventListener('resize', function () { if (scale() !== k) apply(); });
+	w.addEventListener('resize', again);
+	/* and the browser's own text size can change under an open page, with
+	   no resize: a box one rem wide (vantage.css, .vt-rem) is as wide as
+	   the number says, in the body once there is one */
+	function watch() {
+		var box = d.createElement('span');
+		box.className = 'vt-rem';
+		new w.ResizeObserver(again).observe(d.body.appendChild(box));
+	}
+	if (w.ResizeObserver) { if (d.body) watch(); else d.addEventListener('DOMContentLoaded', watch); }
 	apply();
 })(window, document);
