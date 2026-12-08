@@ -539,10 +539,11 @@ test('add-on: the collector starts only with an access point paired and dbclient
 		assert.ok(init.startsWith('#!/bin/sh /etc/rc.common\n'));
 		assert.match(init, /^START=99$/m);
 		assert.match(init, /^USE_PROCD=1$/m);
-		assert.ok(init.includes('APS=/etc/vantage/aps.json\n') && init.includes('[ -x /usr/bin/dbclient ] || return 0'), 'the paths this test replaces');
+		assert.ok(init.includes('APS=/etc/vantage/aps.json\n') && init.includes('[ ! -x /usr/bin/dbclient ]; then'), 'the paths this test replaces');
 		const aps = path.join(dir, 'aps.json'), db = path.join(dir, 'dbclient');
 		const script = path.join(dir, 'run.sh');
 		fs.writeFileSync(script, [ 'procd_open_instance() { echo open; }', 'procd_close_instance() { echo close; }', 'procd_set_param() { echo "param $*"; }',
+			'logger() { echo "log $*"; }',
 			init.replace('APS=/etc/vantage/aps.json', 'APS=' + aps).replace('/usr/bin/dbclient', db), 'start_service', '' ].join('\n'));
 		const start = () => spawnSync('/bin/sh', [ script ], { encoding: 'utf8' }).stdout;
 		/* stopped: its run directory goes, that one path written out (the collector's own RUN) and nothing from a variable */
@@ -561,7 +562,7 @@ test('add-on: the collector starts only with an access point paired and dbclient
 		fs.writeFileSync(aps, '[ ]');
 		assert.equal(start(), '', 'an empty list');
 		fs.writeFileSync(aps, '[ { "id": "00000000000000a1" } ]');
-		assert.equal(start(), '', 'no dbclient');
+		assert.equal(start(), 'log -t vantage-collector dbclient is missing; install dropbear-client to read the paired access points\n', 'no dbclient: it says why, then starts nothing');
 		fs.writeFileSync(db, '#!/bin/sh\n', { mode: 0o755 });
 		/* `file`: an upgrade only runs "start", and procd restarts a running instance on it only when one of these has changed.
 		   So every program file of the daemon is in the list, and each is a file of the package */
@@ -578,7 +579,10 @@ test('add-on: the collector starts only with an access point paired and dbclient
 			'APS=/etc/vantage/aps.json',
 			'start_service() {',
 			'grep -qs \'"id"\' "$APS" || return 0',
-			'[ -x /usr/bin/dbclient ] || return 0',
+			'if [ ! -x /usr/bin/dbclient ]; then',
+			"logger -t vantage-collector 'dbclient is missing; install dropbear-client to read the paired access points'",
+			'return 0',
+			'fi',
 			'procd_open_instance',
 			'procd_set_param command /usr/libexec/vantage/collector',
 			'procd_set_param file /usr/libexec/vantage/collector /usr/share/ucode/vantage/aps.uc',

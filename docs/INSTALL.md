@@ -1203,6 +1203,18 @@ uci set luci.themes.Vantage=/luci-static/vantage
 uci commit luci
 ```
 
+### Paired access points never appear
+
+- The collector starts only when one is paired and `/usr/bin/dbclient`
+  exists. With no SSH client the router cannot reach an access point
+  Dropbear manages: `logread -e vantage-collector` says `dbclient is
+  missing`; install `dropbear-client` (the SSH client OpenWrt ships with
+  Dropbear) and run `/etc/init.d/vantage-collector restart`.
+- `/etc/init.d/vantage-collector status` shows the collector running. Its
+  `logread -e vantage-collector` lines say why a paired access point is not
+  answering (a refused key, an unreachable address), which the dashboard's
+  tile then shows.
+
 ### The Dashboard is missing, or says permission denied
 
 - Log out and in again. Permissions are fixed when a session starts.

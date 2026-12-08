@@ -9,8 +9,16 @@ USE_PROCD=1
 APS=/etc/vantage/aps.json
 
 start_service() {
+	# nothing to read: the access points stay absent from the dashboard,
+	# which shows the page's own "no access points paired yet" state
 	grep -qs '"id"' "$APS" || return 0
-	[ -x /usr/bin/dbclient ] || return 0
+	# no router-side SSH client: the collector would only fail to connect,
+	# so it stays off; say so once, where logread shows it, instead of
+	# leaving the tiles stale with no reason
+	if [ ! -x /usr/bin/dbclient ]; then
+		logger -t vantage-collector 'dbclient is missing; install dropbear-client to read the paired access points'
+		return 0
+	fi
 
 	procd_open_instance
 	procd_set_param command /usr/libexec/vantage/collector

@@ -1075,6 +1075,7 @@ test('live pill: under the Vantage theme only when not live; under another theme
 		assert.deepEqual(run('/luci-static/vantage', { lastErr: new Error('x') }), [ false, 'vt-livepill vt-live-err' ]);
 		assert.equal(root.attrs['data-vt-live'], 'err', 'the theme\'s refresh dot hears it');
 		assert.deepEqual(run('/luci-static/vantage/', { paused: true }), [ false, 'vt-livepill vt-live-paused' ]);
+		assert.deepEqual(run('/luci-static/vantage/', { expired: true }), [ false, 'vt-livepill vt-live-expired' ], 'an expired login has its own pill, not "Reconnecting…"');
 		assert.deepEqual(run('/luci-static/bootstrap', {}), [ false, 'vt-livepill vt-live-ok' ]);
 	} finally {
 		global.L = saved.L;

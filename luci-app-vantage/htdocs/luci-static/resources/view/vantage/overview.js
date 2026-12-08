@@ -133,6 +133,12 @@ var WG_RETRY_MS = 60 * 1000;
 /* the answers that say the call is not there for this login: no such
    object (the package is not installed) or method, or access denied */
 var WG_ABSENT = /ubus code [346]\b|error -3200[02]\b/;
+/* the answers that say the login's session is gone: LuCI's transport
+   reads rpcd's ubus code (4: the session is unknown, expired) and its
+   JSON-RPC error (the proxy's -32002) alike for "access denied". Kept
+   apart from WG_ABSENT, whose code 6 (permission denied) is a missing
+   grant, not a gone session */
+var SESSION_GONE = /ubus code 4\b|error -32002\b/;
 var WG_PEERS = 5;                     /* peers a tunnel lists before "+n more" */
 /* LuCI's UPnP status (luci.upnp get_status) has the router read the
    maps' lease file, run `nft` and, through a shell, `iptables` to list
@@ -263,6 +269,10 @@ var callAccess = rpc.declare({ object: 'session', method: 'access', params: [ 's
    page (again only after a read that failed), for the providers this
    login may ask (tileIds), and for nothing else */
 var callAcls = rpc.declare({ object: 'session', method: 'access', expect: { '': {} } });
+/* a poll's one read that asks for nothing (this page makes it once,
+   after a read the session refused): on a live login it answers { access:
+   false }, and an expired one's refusal is what says so (noteSession). */
+var callSession = rpc.declare({ object: 'session', method: 'access', params: [ 'scope', 'object', 'function' ], expect: { access: false } });
 
 var hostapdCalls = {};
 function hostapd(ifname, method) {
@@ -1359,6 +1369,25 @@ return view.extend({
 		});
 	},
 
+	/* An expired session, told apart from a device that is away (the
+	   pill's "Reconnecting…"). LuCI's own transport notices it and asks
+	   for a login (luci.js's session-expiry handler); the page says it
+	   too, because this view reads its calls with resolveDefault, and the
+	   refusal reaches neither its caller nor its poll. One read the
+	   session refuses (the collector's call, whose answers this page
+	   never shows anyway) is asked once more, a session call: an answer
+	   of { access: false } is a live session without that grant (as the
+	   collector's probe already made it), and the same refusal says the
+	   session is gone (st.expired, the pill). */
+	noteSession: function(err) {
+		if (!err || this.sessionCall) return;
+		this.sessionCall = callSession('access-group', 'luci-app-vantage-aps-view', 'read')
+			.then(function(may) { this.st.expired = false; }.bind(this), function(e) {
+				this.st.expired = SESSION_GONE.test(String(e && e.message));
+				if (this.st.expired) this.paintLive();
+			}.bind(this)).then(function() { this.sessionCall = null; }.bind(this));
+	},
+
 	/* the answer a poll shows: the last one while it is no older than two
 	   slow polls. An older one (a call that stays out, a tab that was
 	   hidden) says nothing of now: no access points rather than old ones
@@ -1851,7 +1880,7 @@ return view.extend({
 			ext: Object.create(null),
 			/* the main line counted by its switch port's chip (ingest): { key, sw, num, dev, rate, since, map } */
 			chip: null,
-			lastOk: 0, lastErr: null, paused: false
+			lastOk: 0, lastErr: null, paused: false, expired: false
 		};
 		this.ui = { sorts: readSorts(), kind: 'wifi', filter: '', chip: 'all', drawer: null, editing: null, hover: null, wgOpen: Object.create(null), upnpOpen: false };
 		this.folds = readFolds();
@@ -2569,9 +2598,13 @@ return view.extend({
 			self.ingest(raw);
 			self.st.lastOk = Date.now();
 			self.st.lastErr = null;
+			self.st.expired = false;
 			self.paint();
 		}).catch(function(err) {
 			self.st.lastErr = err;
+			/* an expired login reads here as no answer: ask once whether
+			   the session is gone, and say so instead */
+			self.noteSession(err);
 			self.paintLive();
 		}).then(function() { self.fetching = false; });
 	},
@@ -3363,7 +3396,9 @@ return view.extend({
 		/* LuCI's own refresh can be paused (its indicator in the header) */
 		var stopped = typeof poll.active === 'function' && !poll.active();
 		if (st.paused || document.hidden || stopped) { state = 'paused'; label = stopped && !document.hidden ? _('Paused') : _('Paused while hidden'); }
-		/* with the age of what is shown: the last poll the device answered */
+		/* a login the device no longer knows: its own sentence, not the
+		   device-away "Reconnecting…"; a fresh login is the fix */
+		else if (st.expired) { state = 'expired'; label = _('Signed out, reload to log in'); }
 		else if (st.lastErr) { state = 'err'; label = _('Reconnecting…', 'vantage') + (st.lastOk ? ' · ' + fmt.ago(Date.now() - st.lastOk) : ''); }
 		else { state = 'ok'; label = _('Live') + ' · ' + fmt.ago(Date.now() - st.lastOk); }
 		this.el.live.className = 'vt-livepill vt-live-' + state;
