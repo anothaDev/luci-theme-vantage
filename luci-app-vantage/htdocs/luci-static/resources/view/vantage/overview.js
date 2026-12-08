@@ -168,6 +168,12 @@ var TILE_SLOW_MS = 500;
    answer stands that long after a call that failed */
 var TILE_RETRY_MS = 60 * 1000;
 var STORE_KEY = 'vantage.hist.v1';
+/* Diagnostics (the theme's Appearance, "Copy diagnostics"): while this
+   page is open, a report the theme asks for on window (DIAG_REQUEST,
+   menu-vantage.js) is answered here with what only this page knows —
+   its last read error, its provider tiles' last answers — through
+   ev.detail.add(label, value). No new call, no write, nothing shown. */
+var DIAG_REQUEST = 'vantage:diagnostics';
 var VERSION = '1.3.2';                /* this package's, as its Makefile has it (tests/version.test.js) */
 var SVGNS = 'http://www.w3.org/2000/svg';
 var HOSTAPD_OBJ = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -2609,6 +2615,34 @@ return view.extend({
 		if (this.el && this.el.root) this.rehealth();
 	},
 
+	/* ----------------------------------------------------- diagnostics */
+
+	/* What only this page knows of a report the theme's Appearance asks
+	   for (DIAG_REQUEST, menu-vantage.js): this page's last read error,
+	   if any, and each provider tile's last answer (what it said, and
+	   when — 'wait', 'bad', 'gone' or 'ok', as noteTiles marks it).
+	   Everything is text or a plain value: the theme adds it to the
+	   report as lines. No new call, no write; the report's text never
+	   touches the DOM here (it goes through ev.detail.add). */
+	diagAnswer: function(ev) {
+		var d = ev && ev.detail;
+		if (!d || typeof d.add !== 'function') return;
+		var add = function(label, value) { d.add(label, value); };
+		var st = this.st;
+		if (!st) return;
+		if (st.lastErr) add('Dashboard: last error', String(st.lastErr.message || st.lastErr));
+		if (st.lastOk) add('Dashboard: last good read', new Date(st.lastOk).toISOString());
+		var ts = this.tileState;
+		// the only state this page keeps on window answers, read as plain values:
+		var ids = Object.keys(st.ext || {});
+		for (var i = 0; i < ids.length; i++) {
+			var id = ids[i], t = (st.ext || {})[id];
+			add('Tile ' + id, t.state || 'wait');
+			var s = ts && ts[id];
+			if (s && s.last) add('Tile ' + id + ': last answer', new Date(s.last.at).toISOString());
+		}
+	},
+
 	/* ----------------------------------------------------------- render */
 
 	render: function(data) {
@@ -2675,6 +2709,9 @@ return view.extend({
 			if (d && typeof d.add === 'function') d.add(self.searchEntries(d.query));
 		});
 		window.addEventListener('vantage:units', function() { self.applyUnits(); });
+		/* the theme's Appearance asks this page's own state for its
+		   diagnostics report (DIAG_REQUEST) */
+		window.addEventListener(DIAG_REQUEST, function(ev) { self.diagAnswer(ev); });
 		window.addEventListener('vantage:unfocused', function() { self.paintLive(); });
 		[ 'pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus' ].forEach(function(t) {
 			window.addEventListener(t, function() { self.noteInput(); }, { passive: true });

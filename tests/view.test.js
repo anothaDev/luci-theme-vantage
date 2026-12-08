@@ -5674,3 +5674,43 @@ test('clients: the network an access point\'s host is guessed to be on only plac
 	const h = hero(m);
 	assert.equal(h.hero.apAddr.textContent, '198.51.100.1');
 }));
+
+/* The report the theme's Appearance asks for (DIAG_REQUEST): this page's
+   last read error, and each provider tile's last answer (what it said,
+   and when), as lines the theme adds to its report. No new call, no
+   write; the theme's diagAsk listens (menu-vantage.js). */
+test('diagnostics: the dashboard answers what only it knows — the last read error and each tile\'s last answer', () => {
+	const self = Object.create(view);
+	self.st = {
+		lastErr: new Error('no answer'),
+		lastOk: Date.parse('2026-12-08T12:00:00.000Z'),
+		ext: {
+			tailnet: { state: 'gone' },
+			wan: { state: 'ok' }
+		}
+	};
+	self.tileState = {
+		tailnet: { last: { at: Date.parse('2026-12-08T11:59:00.000Z') } },
+		wan: { last: { at: Date.parse('2026-12-08T11:58:00.000Z') } }
+	};
+	const got = [];
+	self.diagAnswer({ detail: { add: (label, value) => got.push([ label, value ]) } });
+	assert.deepEqual(got, [
+		[ 'Dashboard: last error', 'no answer' ],
+		[ 'Dashboard: last good read', '2026-12-08T12:00:00.000Z' ],
+		[ 'Tile tailnet', 'gone' ],
+		[ 'Tile tailnet: last answer', '2026-12-08T11:59:00.000Z' ],
+		[ 'Tile wan', 'ok' ],
+		[ 'Tile wan: last answer', '2026-12-08T11:58:00.000Z' ]
+	]);
+	/* nothing of a page that knows nothing: no answer, no tiles */
+	const quiet = [];
+	const other = Object.create(view);
+	other.st = {};
+	other.diagAnswer({ detail: { add: (label, value) => quiet.push([ label, value ]) } });
+	assert.deepEqual(quiet, []);
+	/* an event of no known form is dropped, not thrown at */
+	self.diagAnswer(null);
+	self.diagAnswer({});
+	self.diagAnswer({ detail: {} });
+});

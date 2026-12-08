@@ -889,6 +889,7 @@ function updateBrowser(store) {
 	const E = (tag, attrs, kids) => {
 		const el = {
 			tagName: tag.toUpperCase(), attrs: {}, children: [], listeners: {}, hidden: false, checked: false,
+			style: {},
 			setAttribute(k, v) { if (k === 'hidden') this.hidden = true; else this.attrs[k] = String(v); },
 			getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
 			hasAttribute(k) { return k in this.attrs; },
@@ -897,6 +898,12 @@ function updateBrowser(store) {
 			appendChild(c) { this.children.push(c); return c; },
 			addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
 			fire(t) { (this.listeners[t] || []).forEach(f => f({ type: t, target: this })); },
+			remove() {
+				if (this.parent && this.parent.children) {
+					this.parent.children = this.parent.children.filter(c => c !== this);
+					if (this.parent.last === this) this.parent.last = this.parent.children[this.parent.children.length - 1] || null;
+				}
+			},
 			all() { return this.children.filter(c => c.tagName).reduce((a, c) => a.concat(c, c.all()), []); },
 			get textContent() { return this.children.map(c => c.nodeType === 3 ? c.data : c.textContent).join(''); },
 			set textContent(v) { this.children = v ? [ text(v) ] : []; }
@@ -933,34 +940,54 @@ function updateBrowser(store) {
 	const rpc = { declare: spec => (...args) => { b.saved.push([ spec.object, spec.method ].concat(args)); return Promise.resolve({}); } };
 	b.settle = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
 	b.page = async save => {
-		const idle = [], timers = [];
+		const idle = [], timers = [], dispatched = [], heard = {};
 		const gear = E('button', { 'id': 'vt-look', 'aria-label': 'Appearance', 'title': 'Appearance' });
-		const heard = {};
+		const pageBody = {
+			classList: { contains: c => c === (b.auth ? 'vt-auth' : 'vt-login-page') },
+			children: [],
+			appendChild(c) { pageBody.children.push(c); pageBody.last = c; c.parent = pageBody; return c; }
+		};
 		const document = {
 			visibilityState: b.visible ? 'visible' : 'hidden',
-			body: { classList: { contains: c => c === (b.auth ? 'vt-auth' : 'vt-login-page') } },
+			body: pageBody,
 			getElementById: id => (id === 'vt-look' ? gear : null),
 			createTextNode: text,
-			addEventListener: (t, f) => { (heard[t] = heard[t] || []).push(f); }
+			addEventListener: (t, f) => { (heard[t] = heard[t] || []).push(f); },
+			removeEventListener: (t, f) => { heard[t] = (heard[t] || []).filter(x => x !== f); },
+			createRange: () => ({ selectNodeContents: () => {}, setEnd: () => {}, setStart: () => {} }),
+			/* execCommand refuses (a browser that will not copy): the
+			   fallback path, the block shown and selected, is what runs */
+			execCommand: () => false,
+			documentElement: { getAttribute: k => (k === 'data-vt-look-save' ? (save || 'no') : null) }
 		};
 		const window = b.idle ? { requestIdleCallback: f => { idle.push(f); } } : {};
 		/* its own Web Locks (one tab here), so a save waits on neither Node's nor a timer of this page */
-		const navigator = { locks: { request: (n, f) => Promise.resolve().then(() => f({ name: n })) } };
+		const navigator = { locks: { request: (n, f) => Promise.resolve().then(() => f({ name: n })) }, userAgent: 'node-test' };
+		window.location = { pathname: b.path || '/' };
+		window.isSecureContext = b.secure;
+		window.getSelection = () => ({ removeAllRanges: () => {}, addRange: () => {} });
+		window.dispatchEvent = ev => { dispatched.push(ev); (heard[ev.type] || []).forEach(f => f(ev)); };
+		window.addEventListener = (t, f) => { (heard[t] = heard[t] || []).push(f); };
+		window.removeEventListener = (t, f) => { heard[t] = (heard[t] || []).filter(x => x !== f); };
+		window.matchMedia = () => null;
+		if (b.secure) navigator.clipboard = { writeText: t => { b.copied = t; return Promise.resolve(); } };
+		else navigator.clipboard = undefined;
+		window.navigator = navigator;
 		const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'document', 'window', 'localStorage', 'fetch', 'Date', 'setTimeout', 'clearTimeout', 'navigator', src)(
-			{ extend: x => x }, {}, rpc, {}, E, {}, t => t, document, window, localStorage, fetch, { now: () => b.now }, (f, ms) => { timers.push({ f, ms }); return timers.length; }, () => {}, navigator);
+			{ extend: x => x }, {}, rpc, { productName: () => 'Zyxel NWA50BE', chipNames: (h, p) => [ h ] }, E, {}, t => t, document, window, localStorage, fetch, { now: () => b.now }, (f, ms) => { timers.push({ f, ms }); return timers.length; }, () => {}, navigator);
 		const root = E('html', { 'data-vt-look-save': save || 'no' });
 		const shell = Object.assign(Object.create(proto), { root });
 		/* what __init__ does for it (setupTheme's last line, then setupUpdate) */
 		shell.applyUpdate();
 		shell.setupUpdate();
-		const page = { shell, gear, timers, line: null, waiting: idle.length + timers.length };
+		const page = { shell, gear, timers, line: null, waiting: idle.length + timers.length, dispatched, heard, document, window, navigator };
 		/* the tab comes into view, or goes out of it */
 		page.show = async on => { document.visibilityState = on ? 'visible' : 'hidden'; (heard.visibilitychange || []).forEach(f => f()); await b.settle(); };
 		/* the browser reaches its idle time */
 		idle.splice(0).forEach(f => f());
 		await b.settle();
 		/* Appearance's last line and the daily check's group, as appearanceEl builds them */
-		page.open = () => { const ver = shell.versionEl(), set = shell.updateGroup(); page.line = ver.children[3]; page.check = ver.children[2]; page.set = set; return page; };
+		page.open = () => { const ver = shell.versionEl(), set = shell.updateGroup(); page.line = ver.children[3]; page.check = ver.children[2]; page.diagCopy = ver.children[4]; page.diagSay = ver.children[5]; page.set = set; return page; };
 		page.dot = () => gear.hasAttribute('data-vt-update');
 		page.pick = v => { const r = page.set.all().find(e => e.tagName === 'INPUT' && e.attrs.value === v); r.checked = true; r.fire('change'); };
 		return page;
@@ -1381,6 +1408,130 @@ test('Appearance: Client rates: every 5 s unless picked, what is faster said, sa
 	const q = await updateBrowser({ 'vantage.rates': '1' }).page('no');
 	q.shell.root.setAttribute('data-vt-look-rates', '0.5');
 	assert.equal(q.shell.ratesPref(), '5');
+});
+
+/* Diagnostics: the report under Appearance's version ("Copy diagnostics",
+   Gap 4): what this page knows without asking anything new, what the
+   dashboard on the page adds while it is open, and the copy itself —
+   through the clipboard API where the page is a secure context, the
+   text's own selection where it is not (plain HTTP). No new rpcd call,
+   no write, nothing leaves the browser on its own. */
+test('diagnostics: the line under the version copies the page, the browser, the device and the picks', async () => {
+	const b = updateBrowser({ 'vantage.units': 'bytes' });
+	b.secure = true;
+	b.path = '/cgi-bin/luci/admin/network/firewall';
+	const p = (await b.page()).open();
+	/* the board answer the host chip got once (callBoard in loadHost) */
+	p.shell.board = { hostname: 'OpenWrt One', model: 'Qualcomm Technologies, Inc. IPQ5332/RDP442/AP-MI01.3', board_name: 'zyxel,nwa50be', release: { description: 'OpenWrt 24.10.4 r28597-7db9f4e199' } };
+	/* the line has the version, the check, and the copy with its status */
+	assert.equal(p.diagCopy.tagName, 'BUTTON');
+	assert.equal(p.diagCopy.textContent, 'Copy diagnostics');
+	assert.equal(p.diagCopy.getAttribute('type'), 'button');
+	assert.equal(p.diagSay.hidden, true);
+	assert.equal(p.dispatched.length, 0, 'nothing asked before a report is asked for');
+	p.diagCopy.fire('click');
+	await b.settle();
+	/* the ask goes out when a report is asked for, once per page */
+	assert.equal(p.dispatched.length, 1, 'the ask');
+	assert.equal(p.dispatched[0].type, 'vantage:diagnostics');
+	assert.equal(typeof p.dispatched[0].detail.add, 'function');
+	assert.equal(b.copied, [
+		'Page: /cgi-bin/luci/admin/network/firewall',
+		'Browser: node-test',
+		'Device: OpenWrt One · Zyxel NWA50BE',
+		'Firmware: OpenWrt 24.10.4 r28597-7db9f4e199',
+		'Appearance, theme: auto',
+		'Appearance, login: grid',
+		'Appearance, backdrop: grid',
+		'Appearance, power: normal',
+		'Appearance, unfocused: still',
+		'Appearance, brand: none',
+		'Appearance, units: bytes',
+		'Appearance, rates: 5'
+	].join('\n'), 'every line, in order');
+	assert.equal(p.diagSay.textContent, 'Copied');
+	assert.equal(p.diagSay.hidden, false);
+	assert.equal(p.diagCopy.getAttribute('aria-disabled'), null, 'the button is free again');
+});
+
+test('diagnostics: the dashboard on the page answers while it is open, and only then', async () => {
+	const b = updateBrowser();
+	b.secure = true;
+	const p = (await b.page()).open();
+	assert.equal(p.dispatched.length, 0, 'nothing asked before a report is asked for');
+	/* no answer: the report goes out with what the page knows on its own */
+	p.diagCopy.fire('click');
+	await b.settle();
+	assert.equal(p.dispatched.length, 1, 'the ask');
+	assert.doesNotMatch(b.copied, /Tile /, 'nothing of a dashboard that does not answer');
+	/* the ask is asked for once: a second copy asks nothing more */
+	p.diagCopy.fire('click');
+	await b.settle();
+	assert.equal(p.dispatched.length, 1, 'the ask is not repeated');
+	/* the dashboard answers while it is open */
+	const c = updateBrowser();
+	c.secure = true;
+	const q = (await c.page()).open();
+	const answer = ev => {
+		ev.detail.add('Dashboard: last error', 'no answer');
+		ev.detail.add('Tile tailnet', 'gone');
+		ev.detail.add('Tile tailnet: last answer', '2026-12-08T12:00:00.000Z');
+	};
+	q.heard['vantage:diagnostics'] = [ answer ];
+	q.diagCopy.fire('click');
+	await c.settle();
+	assert.equal(q.dispatched.length, 1, 'the ask');
+	assert.match(c.copied, /^Page: \/\n/m, 'the page line is first');
+	assert.match(c.copied, /Dashboard: last error: no answer\n/, 'the dashboard\'s words in their own lines');
+	assert.match(c.copied, /Tile tailnet: gone\nTile tailnet: last answer: 2026-12-08T12:00:00\.000Z$/, 'the tiles in their own lines');
+	assert.equal(c.asked.length, 0, 'no rpcd call, nothing asked');
+	assert.deepEqual(c.store, {}, 'nothing kept');
+});
+
+test('diagnostics: plain HTTP has no clipboard API: the text is shown, selected, and copy is by hand', async () => {
+	const b = updateBrowser();
+	b.secure = false;
+	const p = (await b.page()).open();
+	p.diagCopy.fire('click');
+	await b.settle();
+	/* the report's block is on the page, selected (execCommand refused:
+	   the stub's selection is what remains) */
+	const box = p.document.body.last;
+	assert.ok(box && box.tagName === 'PRE', 'the block');
+	assert.match(box.textContent, /^Page: \/\nBrowser: node-test\n/);
+	assert.equal(p.diagSay.textContent, 'Not copied', 'the text is there to copy by hand');
+	assert.equal(p.diagCopy.getAttribute('aria-disabled'), null);
+	/* Escape takes it away */
+	(p.heard.keydown || []).forEach(f => f({ type: 'keydown', key: 'Escape' }));
+	assert.equal(p.document.body.last, null, 'gone');
+});
+
+test('diagnostics: the clipboard API refusing falls back to the same block', async () => {
+	const b = updateBrowser();
+	b.secure = true;
+	let refusals = 0;
+	const p = (await b.page()).open();
+	/* the clipboard refuses (the selection is what remains) */
+	p.navigator.clipboard = { writeText: () => { refusals++; return Promise.reject(new Error('not allowed')); } };
+	p.diagCopy.fire('click');
+	await b.settle();
+	const box = p.document.body.last;
+	assert.ok(box && box.tagName === 'PRE', 'the block');
+	assert.equal(refusals, 1);
+	assert.equal(p.diagSay.textContent, 'Not copied', 'not copied, but the text is there');
+});
+
+test('diagnostics: what the page does not know is left out of the report', async () => {
+	const b = updateBrowser();
+	b.secure = true;
+	const p = (await b.page()).open();
+	/* no board answer (loadHost never got one) */
+	p.shell.board = null;
+	p.diagCopy.fire('click');
+	await b.settle();
+	assert.doesNotMatch(b.copied, /^Device:/m, 'no device line without an answer');
+	assert.doesNotMatch(b.copied, /^Firmware:/m, 'no firmware line without one');
+	assert.match(b.copied, /^Page: \/\n/m, 'the rest is still there');
 });
 
 /* the theme's clock: a pulse CSS cancelled since the last step (the dot's

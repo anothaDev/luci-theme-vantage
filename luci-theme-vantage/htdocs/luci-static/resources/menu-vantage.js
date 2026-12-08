@@ -44,6 +44,13 @@ const UNFOCUSED_EVENT = 'vantage:unfocused';
 /* Speed units (the dashboard's traffic, the Appearance group the app reads
    too): the dashboard reads data-vt-units and listens for UNITS_EVENT */
 const UNITS_EVENT = 'vantage:units';
+/* A page's diagnostics report (Appearance's "Copy diagnostics"): the
+   dashboard, while its page is open, answers this on window with what
+   only it knows of the page (its last read error, its provider tiles'
+   last answers), through detail.add(label, value). The theme asks once
+   per page, when a report is asked for, and never waits for an answer:
+   a report goes out with what the page knows on its own. */
+const DIAG_REQUEST = 'vantage:diagnostics';
 /* The refresh dot's pulse is a CSS animation; running on the compositor it
    makes the browser draw a frame on every display refresh, sixty a second,
    on every page that polls, for a pulse five seconds long. Paused through
@@ -358,6 +365,41 @@ function setLookAttr(root, name, value) {
 	else if (name === 'rates') root.setAttribute('data-vt-look-rates', value);
 }
 function storageSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+
+/* -------------------------------------------------------- diagnostics */
+
+/* A report on this browser's page for a help request: the page, what the
+   browser reports, what this page knows of the device and this browser's
+   Appearance picks, and — where the dashboard is open on this page — its
+   last read errors. Built as plain lines of text; no new rpcd call is made
+   (callBoard's answer, once per page, is reused), nothing is written and
+   nothing leaves the browser on its own: Copy takes the text through the
+   clipboard API where the page is a secure context, or selects it for
+   Copy by hand where that API needs HTTPS (as the dashboard's Copy
+   buttons do). The whole text stays text nodes: never markup. */
+
+/* the report's lines, as [ label, value ] pairs: an empty value leaves
+   its line out */
+function diagLines(info) {
+	const out = [];
+	for (const k of Object.keys(info)) {
+		const v = info[k];
+		if (v == null || v === '') continue;
+		out.push([ k, String(v) ]);
+	}
+	return out;
+}
+
+/* the text Copy takes: "label: value" per line */
+function diagText(lines) {
+	return lines.map(l => l[0] + ': ' + l[1]).join('\n');
+}
+
+/* this page's clipboard, or null: the async API needs a secure context
+   (LuCI is often plain HTTP, where it is not) */
+function diagClipboard() {
+	return window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard : null;
+}
 
 function isTyping(el) {
 	if (!el) return false;
@@ -2202,7 +2244,113 @@ return baseclass.extend({
 		btn.addEventListener('click', () => this.checkUpdates(btn, out));
 		this.updateOut = out;
 		this.applyUpdate();
-		return E('p', { 'class': 'vt-appear-ver' }, [ E('span', { 'class': 'vt-appear-num' }, [ 'Vantage ' + VERSION ]), ' · ', btn, out ]);
+		/* the report for a help request, under the version: Copy takes it
+		   to the clipboard, or selects it where that needs HTTPS */
+		const copy = E('button', { 'type': 'button', 'class': 'vt-appear-check' }, [ _('Copy diagnostics') ]);
+		const say = E('span', { 'class': 'vt-appear-update', 'role': 'status', 'hidden': 'hidden' });
+		copy.addEventListener('click', () => this.copyDiagnostics(copy, say));
+		return E('p', { 'class': 'vt-appear-ver' }, [
+			E('span', { 'class': 'vt-appear-num' }, [ 'Vantage ' + VERSION ]), ' · ', btn, out,
+			copy, say
+		]);
+	},
+
+	/* --------------------------------------------------- diagnostics */
+
+	/* The report for a help request, as [ label, value ] lines: what this
+	   page knows without asking anything new. The device is what callBoard
+	   answered once for the host chip (this.board: hostname, model, the
+	   release description); the picks are what lookPref reads (this
+	   browser's own, the router's, the template's, in that order). What
+	   only the dashboard knows (its last read error, its provider tiles'
+	   last answers) it adds through DIAG_REQUEST while its page is open
+	   (diagAsk); nothing is waited for, so a report goes out with what is
+	   at hand. No new rpcd call, no write, nothing leaves the browser on
+	   its own. */
+	diagInfo() {
+		const info = {};
+		info[_('Page')] = window.location.pathname || '';
+		info[_('Browser')] = navigator.userAgent || '';
+		info[_('Device')] = this.board ? [ this.board.hostname, host.productName(this.board) ].filter(Boolean).join(' · ') : '';
+		info[_('Firmware')] = this.board && this.board.release ? this.board.release.description || '' : '';
+		for (const name of Object.keys(LOOK))
+			info[_('Appearance, %s').format(name)] = this.lookPref(name);
+		return info;
+	},
+
+	/* One ask per page, when a report is asked for: the dashboard on this
+	   page, if it is open, answers with what only it knows, through the
+	   event's detail.add, while the event runs (its listeners are
+	   synchronous); another page never answers, and the report goes out
+	   without it. */
+	diagAsk() {
+		if (this.diagAsked) return;
+		this.diagAsked = true;
+		this.diagGot = [];
+		window.dispatchEvent(new CustomEvent(DIAG_REQUEST, { detail: {
+			add: (label, value) => {
+				if (typeof label !== 'string' || !label || value == null || value === '') return;
+				this.diagGot.push([ label, String(value) ]);
+			}
+		} }));
+	},
+
+	/* "Copy diagnostics" under the version line: the report to the
+	   clipboard where the page is a secure context. Where that API is not
+	   there (plain HTTP, as LuCI often is) or refuses, the report's own
+	   block is shown and selected, to copy by hand — the dashboard's
+	   copyText leaves the text selected where both fail. */
+	copyDiagnostics(btn, say) {
+		/* aria-disabled, not disabled: a disabled button drops the focus,
+		   and with it the panel's keys (as checkUpdates) */
+		if (btn.getAttribute('aria-disabled') === 'true') return;
+		btn.setAttribute('aria-disabled', 'true');
+		say.hidden = true;
+		this.diagAsk();
+		const info = this.diagInfo();
+		for (const [ k, v ] of this.diagGot) info[k] = v;
+		const text = diagText(diagLines(info));
+		const done = ok => {
+			btn.removeAttribute('aria-disabled');
+			say.textContent = ok ? _('Copied') : _('Not copied');
+			say.hidden = false;
+		};
+		const clip = diagClipboard();
+		if (clip) clip.writeText(text).then(() => done(true), () => done(this.diagShow(text)));
+		else done(this.diagShow(text));
+	},
+
+	/* the report's text as a block, shown and selected for Copy by hand
+	   (the dashboard's copyText does the same with a value's own text);
+	   false when even the selection fails */
+	diagShow(text) {
+		const box = E('pre', { 'class': 'vt-appear-diag' }, [ text ]);
+		const sel = () => {
+			try {
+				const s = window.getSelection(), range = document.createRange();
+				range.selectNodeContents(box);
+				s.removeAllRanges();
+				s.addRange(range);
+				return true;
+			} catch (e) { return false; }
+		};
+		try {
+			if (document.execCommand && document.execCommand('copy') === true) { box.remove(); return true; }
+		} catch (e) {}
+		/* execCommand refused or is not there: show the block, selected */
+		if (!sel()) { box.remove(); return false; }
+		box.style.cssText = 'position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 1200; max-height: 40vh; overflow: auto; margin: 0; white-space: pre-wrap;';
+		const close = ev => {
+			if (ev.type === 'keydown' && ev.key !== 'Escape') return;
+			document.removeEventListener('keydown', close, true);
+			window.removeEventListener('pointerdown', close, true);
+			box.remove();
+		};
+		document.addEventListener('keydown', close, true);
+		window.addEventListener('pointerdown', close, true);
+		box.addEventListener('click', ev => ev.stopPropagation());
+		document.body.appendChild(box);
+		return false;
 	},
 
 	releaseLink(label) {
