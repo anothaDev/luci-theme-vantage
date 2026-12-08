@@ -43,3 +43,16 @@ Cyrillic ranges only, without the code ligatures, as
 dev/fonts/build.sh in the Vantage source tree makes them. JetBrains Mono
 is a trademark of JetBrains s.r.o. The font is not covered by the GNU
 General Public License above; everything else in the package is.
+
+The text font in that same directory is Vazirmatn 33.003, Copyright 2015
+The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn),
+licensed under the SIL Open Font License, Version 1.1; the licence is
+OFL-vazirmatn.txt in that directory and goes into the package with the
+font. The one file is a modified version: weights 400 to 700 of the
+upright variable font, the Arabic script's letters and marks, the
+Arabic-Indic and Persian digits, the Arabic presentation forms the font
+has, and the punctuation a right-to-left page uses, as
+dev/fonts/build-vazirmatn.sh in the Vantage source tree makes it. The
+stylesheet asks for it only on a page whose language is right-to-left, so
+Latin text keeps the system's fonts. The font is not covered by the GNU
+General Public License above.
