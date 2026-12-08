@@ -631,6 +631,37 @@ test('a plain dialog is sized by max-width, so a page can widen it; LuCI\'s own 
 	assert.match(empty.body, /display:\s*none/);
 });
 
+/* #203: iStoreOS's QuickStart and Network Guide pick their palette behind
+   @media (prefers-color-scheme), which the toggle cannot move. The theme
+   re-declares those palettes on those pages only, keyed on body[data-page]
+   (header.ut) under html[data-darkmode="true"]; the values are the apps'
+   own dark ones, from the report. No rule of the block may reach another
+   page, and none may hard-code a colour the report does not carry. */
+test('iStoreOS pages: the apps\' palettes are repainted by the toggle on their pages only (#203)', () => {
+	const APPS = /^html\[data-darkmode="true"\] body\[data-page\^="admin-(quickstart|network_guide)"\]/;
+	const block = themeRules.filter(r => r.sel.some(s => /admin-quickstart|admin-network_guide/.test(s)));
+	assert.ok(block.length >= 5, 'the palette rules are there');
+	for (const r of block) {
+		assert.equal(r.media, '', 'outside @media: ' + r.sel.join(','));
+		for (const s of r.sel) assert.match(s, APPS, 'scoped to the two apps, by the toggle: ' + s);
+	}
+	/* the palette block carries the apps' own dark values, from the
+	   report's quoting of their style.css, not new ones */
+	const pal = block.find(r => /--card-bg-color/.test(r.body));
+	assert.match(pal.body, /--card-bg-color:\s*#88888822;/);
+	assert.match(pal.body, /--tit-color:\s*#ccc;/);
+	assert.match(pal.body, /--border-color:\s*#0000001a;/);
+	/* the two hard-coded light backgrounds the report names are replaced
+	   by the theme's surfaces (scoped; the global <code>/<pre> rule the
+	   reporter sketched is not taken) */
+	assert.ok(block.some(r => r.sel.some(s => /h2\.title, h3\.desc/.test(s)) && /background:\s*var\(--s3\)/.test(r.body)));
+	assert.ok(block.some(r => r.sel.some(s => / code$/.test(s)) && /background:\s*var\(--s3\)/.test(r.body)));
+	/* and no global code rule was added for this: the theme's base reset
+	   already paints code from tokens, and the only other rule of the
+	   sheet is the scoped one above */
+	assert.equal(themeRules.filter(r => r.sel.some(s => /(^|[\s>])code$/.test(s))).length, 4, 'the base reset, the QR reader\'s two and the scoped one');
+});
+
 test('top bar and phone bottom bar are solid on iPhones and iPads, where Safari 26 colours its own bars from them; frosted elsewhere (#199)', () => {
 	/* a translucent edge element gives Safari nothing to sample, and its bars
 	   kept the other theme's colour after a switch in the page */

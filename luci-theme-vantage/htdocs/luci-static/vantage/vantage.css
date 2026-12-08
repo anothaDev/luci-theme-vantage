@@ -3704,3 +3704,46 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	.vt-rail, .vt-flyout, .vt-topbar, .vt-tabs, .cbi-page-actions, .vt-foot, body.vt-auth .vt-shell::before { display: none !important; }
 	.vt-frame { margin: 0 !important; }
 }
+
+/* iStoreOS (#203): QuickStart and Network Guide pick their palette behind
+   @media (prefers-color-scheme), which the toggle cannot move, so on dark
+   their cards stayed white under the theme's light ink and their text went
+   dark on dark. header.ut keys body[data-page] on the request path, so the
+   two apps' own dark palettes are re-declared here, by the toggle, on
+   those pages only; light mode keeps the apps' own light values. The
+   values are the apps' own dark ones, as the report quotes them. */
+html[data-darkmode="true"] body[data-page^="admin-quickstart"],
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] {
+	--flow-bg-color: transparent;
+	--flow-span-color: #ccc;
+	--card-bg-color: #88888822;
+	--card-box-shadow: 0 0 .5rem 0 rgba(0, 0, 0, .35);
+	--app-container_title-color: #ccc;
+	--app-container_status-label_block: #727272;
+	--item-label_key-span-color: #ccc;
+	--item-label_value-span-color: #ccc;
+	--app-container_status-label_bg: #0000001a;
+	--item_btn-border: 1px solid #ccc;
+	--item_btn-color: #ccc;
+	--tit-color: #ccc;
+	--popup-bg-color: #000;
+	--tag-bg-color: #1e1e1e;
+	--gradient-bg-color: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .8) 62%, rgba(0, 0, 0, 1) 100%);
+	--border-color: #0000001a;
+	--SystemUpdateBanner-bg-color: #2c2c2c;
+	--SystemUpdateBanner-border-color: #2c2c2c;
+	--btn-border-color: #727272;
+	--card-txt-color: #32325d;
+	--SystemInfo-bg-color: #2c2c2c;
+}
+
+/* Device Management: the table header's grey fill and the tab strip's
+   black labels came from the app's light values (#203). */
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .custom-table thead { background: var(--s3); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .primary-tabs button { color: var(--text-2); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .primary-tabs button.active { color: var(--accent-text); }
+
+/* Network Guide: the heading and instruction blocks hard-code light
+   backgrounds (#203); the theme's surfaces and ink replace them. */
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] :is(h2.title, h3.desc) { background: var(--s3); color: var(--text); }
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] code { background: var(--s3); color: var(--text); }
