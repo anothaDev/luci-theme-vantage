@@ -800,6 +800,22 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-node-sub { display: flex; align-items: center; gap: 6px; font-size: var(--vt-fs-sm); color: var(--vt-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* text alone (the gateway's DNS): a block, so the ellipsis can show */
 .vt-app .vt-node-sub:not(:has(> *)) { display: block; }
+/* the device's own address, and the label that opens its others (#213).
+   The address is never cut for the label, which goes under it in a
+   narrow node; and an address never for its network's name: a line
+   each where both fit, else every name over its address */
+.vt-app .vt-node-own { flex-wrap: wrap; row-gap: 1px; }
+.vt-app .vt-node-addr { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.vt-app .vt-node-more { flex: none; color: var(--vt-text-3); cursor: pointer; }
+.vt-app .vt-node-more:hover { color: var(--vt-text-2); text-decoration: underline; }
+.vt-app .vt-node-nets { container-type: inline-size; display: flex; flex-direction: column; gap: 2px; margin: 2px 0; font-size: var(--vt-fs-sm); color: var(--vt-text-2); min-width: 0; }
+.vt-app .vt-node-net { display: flex; align-items: baseline; column-gap: 8px; min-width: 0; white-space: nowrap; }
+.vt-app .vt-node-net-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-3); }
+.vt-app .vt-node-net-addr { flex: none; }
+@container (max-width: 15em) {
+	.vt-app .vt-node-net { flex-direction: column; align-items: flex-start; }
+	.vt-app .vt-node-net-name { max-width: 100%; }
+}
 .vt-app .vt-node-ico {
 	flex: none; width: 32px; height: 32px; border-radius: 8px;
 	display: inline-flex; align-items: center; justify-content: center;
@@ -1710,6 +1726,9 @@ html[data-darkmode="true"] .vt-app {
    first line. The button's text is the text font's, in a mono row too. */
 .vt-app .vt-kvs .vt-kv:has(.vt-copyline) { padding: 0; }
 .vt-app .vt-kvs .vt-kv:has(.vt-copyline) dt { display: flex; align-items: center; align-self: start; min-height: var(--vt-ctl); }
+/* a network's device under its name (#213), with or without a Copy in the row */
+.vt-app .vt-dsec-nets .vt-kvs .vt-kv dt { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.vt-app .vt-dsec-nets .vt-kvs .vt-kv dt small { font-size: var(--vt-fs-micro); font-family: var(--vt-mono); font-weight: var(--vt-fw-regular); }
 .vt-app .vt-kvs .vt-kv:has(.vt-copyline) dd { gap: 0; }
 .vt-app .vt-copyline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-height: var(--vt-ctl); max-width: 100%; }
 /* a long address wraps: room above and below it, as a row has */

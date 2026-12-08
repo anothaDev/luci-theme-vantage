@@ -2676,6 +2676,76 @@ function hero(m) {
 	return self;
 }
 
+/* #213: a router with a guest network, a lab and a VPN has an address on each; its node showed lan's and nothing of the others */
+test('the path: this device\'s node counts its other addresses, and the label opens to list them with their networks (#213)', () => withFakeDom(() => {
+	const self = hero(apModel(null));
+	const net = (name, up, addrs) => ({ name, proto: 'static', dev: 'br-' + name, up, ipv4: addrs[0] || null, addrs });
+	const lan = self.m.networks.filter(n => n.name === 'lan')[0];
+	assert.deepEqual(lan.addrs, [ '192.0.2.1/24' ]);
+	const ap = self.el.path.find('vt-node-ap')[0], one = cls => ap.find(cls)[0];
+	const node = () => [ one('vt-node-addr').textContent, one('vt-node-more').textContent, !!one('vt-node-more').hidden, !!one('vt-node-nets').hidden,
+		one('vt-node-nets').find('vt-node-net').map(n => n.children.map(c => c.textContent)) ];
+	/* one network: its address as before, no label */
+	assert.deepEqual(node(), [ '192.0.2.1', '', true, true, [] ]);
+	/* three more on the networks that are up; the one shown is not among them, nor one of a network that is down */
+	self.m.networks = [ net('guest', true, [ '198.51.100.1/24' ]), net('lab', true, [ '203.0.113.1/24', '203.0.113.129/25' ]), lan, net('off', false, [ '198.51.100.129/25' ]), net('bare', true, []) ];
+	self.updateHero();
+	assert.deepEqual(node(), [ '192.0.2.1', '+3 more', false, true, [] ]);
+	assert.deepEqual([ one('vt-node-addr').tag, one('vt-node-more').tag, ap.tag ], [ 'span', 'span', 'button' ], 'no second control inside the node\'s button');
+	/* the label's click is its own: it opens the list, not the device's details */
+	let opened = 0, stopped = 0;
+	self.openDrawer = () => { opened++; };
+	const click = () => one('vt-node-more').on.click({ preventDefault() {}, stopPropagation() { stopped++; } });
+	click();
+	assert.deepEqual(node(), [ '192.0.2.1', 'Show fewer', false, false, [ [ 'guest', '198.51.100.1' ], [ 'lab', '203.0.113.1' ], [ 'lab', '203.0.113.129' ] ] ]);
+	assert.deepEqual([ opened, stopped ], [ 0, 1 ]);
+	/* a poll keeps it open, and follows a change */
+	self.updateHero();
+	assert.equal(one('vt-node-nets').find('vt-node-net').length, 3);
+	self.m.networks = self.m.networks.slice(1);
+	self.updateHero();
+	assert.deepEqual(node()[4], [ [ 'lab', '203.0.113.1' ], [ 'lab', '203.0.113.129' ] ]);
+	click();
+	assert.deepEqual(node(), [ '192.0.2.1', '+2 more', false, true, [] ]);
+	/* open, with more than the node lists: sixteen, and how many are left */
+	self.m.networks = [ lan ].concat(Array.from({ length: 20 }, (_, i) => net('n' + String(i).padStart(2, '0'), true, [ '198.51.100.' + (i + 1) + '/24' ])));
+	self.updateHero();
+	click();
+	const rows = one('vt-node-nets').find('vt-node-net');
+	assert.deepEqual([ rows.length, rows[16].textContent ], [ 17, '+4 more' ]);
+	/* nothing left to list: the open label shows nothing, and no label */
+	self.m.networks = [ lan ];
+	self.updateHero();
+	assert.deepEqual(node(), [ '192.0.2.1', '', true, true, [] ]);
+}));
+
+test('the device\'s details list its networks with every address on each; none that is down without one, and no section without networks (#213)', () => withFakeDom(() => {
+	const savedL = global.L;
+	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/') };
+	try {
+		const self = Object.create(dview);
+		self.st = { temps: [] };
+		self.cpuShown = () => null;
+		self.m = { device: { model: 'Router', hostname: 'gw', load: [ 0, 0, 0 ], memory: null }, networks: [
+			{ name: 'guest', dev: 'br-guest', up: true, addrs: [ '198.51.100.1/24' ] }, { name: 'lab', dev: 'lab', up: true, addrs: [ '203.0.113.1/24', '203.0.113.129/25' ] },
+			{ name: 'parked', dev: 'br-parked', up: false, addrs: [] }, { name: 'idle', dev: 'br-idle', up: true, addrs: [] }, { name: 'kept', dev: 'br-kept', up: false, addrs: [ '192.0.2.1/24' ] } ] };
+		const section = () => self.drawerDevice().body.filter(n => n instanceof FNode && n.find('vt-dsec-nets').length)[0];
+		const sec = section();
+		assert.equal(sec.find('vt-dsec-title')[0].textContent, 'Networks');
+		const rows = sec.find('vt-kv').map(kv => [ kv.children[0].children.length ? kv.children[0].childNodes.map(c => typeof c === 'string' ? c : '(' + c.textContent + ')').join('') : kv.children[0].textContent, kv.children[1].textContent ]);
+		assert.deepEqual(rows.map(r => r[0]), [ 'guest(br-guest)', 'lab', 'idle(br-idle)', 'kept(br-kept)' ], 'its device beside the name where it is another; "parked" is down and has none');
+		assert.match(rows[0][1], /198\.51\.100\.1\/24/);
+		assert.match(rows[1][1], /203\.0\.113\.1\/24.*203\.0\.113\.129\/25/, 'every address of one');
+		assert.equal(rows[2][1], '—', 'up, without an address');
+		assert.match(rows[3][1], /192\.0\.2\.1\/24/, 'down, with one');
+		assert.equal(sec.find('vt-copy').length || sec.all().filter(n => n.tag === 'button').length, 4, 'a Copy for each address');
+		self.m.networks = Array.from({ length: 20 }, (_, i) => ({ name: 'n' + i, dev: 'n' + i, up: true, addrs: [] }));
+		assert.deepEqual([ section().find('vt-kv').length, section().find('vt-hint')[0].textContent ], [ 16, '+4 more' ]);
+		self.m.networks = [];
+		assert.equal(section(), undefined);
+	} finally { global.L = savedL; }
+}));
+
 test('paired access points: without one the path has nothing new: no mesh class, no rows, no branch, no wider nodes', () => withFakeDom(() => {
 	const self = hero(apModel(null));
 	const path = self.el.path;

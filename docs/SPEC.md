@@ -660,6 +660,20 @@ percent smaller than the text around it so it looks the same size.
   (measured on 24.10's kernel, a bridge over the VLAN's device): the
   line's upload is right, and its download still includes the upload.
   Hardware offloading was not measured.
+- **This device's addresses** (#213): the device's node in the network
+  path shows the one address that reaches it (the LAN's on a router, its
+  line's on an access point). A device with more networks has an IPv4
+  address on each: the node counts them beside that address ("+3 more"),
+  and a click on the label lists them in the node, each with its
+  network's name, and closes the list again ("Show fewer"); the list
+  stays as it is over the polls. Only networks that are up, sixteen at
+  most. The label's click is its own and does not open the device's
+  details; it is no control of its own for the keyboard, since the
+  details hold the same: a "Networks" section with every network that is
+  up or has an address, its device where that has another name, and
+  each of its IPv4 addresses with its prefix and a Copy. Networks sharing
+  one device (an alias) are one entry with the addresses of both; a
+  network holds eight addresses at most here.
 - **WireGuard tile** (#129): where the device has a WireGuard tunnel, a
   tile lists each tunnel (interface, UDP listen port, number of peers)
   with its peers: the peer's description from the configuration, else
@@ -1680,7 +1694,8 @@ dashboard package itself stays read-only.
   own (#167, at most 64); its access-point interfaces
   (SSID, BSSID, frequency, channel); their stations (MAC, signal, link
   rates, byte counts, time connected; iwinfo, as the dashboard reads its
-  own), those on the interface of a network's VLAN under that network
+  own, and every station it lists: `authorized: false` leaves none out,
+  since MediaTek's and Qualcomm's vendor drivers say it of each, #214), those on the interface of a network's VLAN under that network
   (#164: the one with the interface's BSSID); and the wired hosts behind its ports other than the ones towards
   its gateway or the router (none when those are not found) and the
   rest of such a port's wire, the device a VLAN is on and its other

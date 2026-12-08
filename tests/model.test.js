@@ -645,11 +645,27 @@ test('networks: other interfaces, not loopback or the uplink, one per device', (
 	const up = model.resolveUplink(ifaces, {});
 	assert.equal(up.iface, 'wan');
 	assert.deepEqual(model.networks(ifaces, up), [
-		{ name: 'guest', proto: 'static', dev: 'br-guest', up: false, ipv4: null },
-		{ name: 'lan', proto: 'static', dev: 'br-lan', up: true, ipv4: '198.51.100.1/24' },
-		{ name: 'vpn', proto: 'wireguard', dev: 'wg0', up: true, ipv4: '203.0.113.1/24' }
+		{ name: 'guest', proto: 'static', dev: 'br-guest', up: false, ipv4: null, addrs: [] },
+		{ name: 'lan', proto: 'static', dev: 'br-lan', up: true, ipv4: '198.51.100.1/24', addrs: [ '198.51.100.1/24' ] },
+		{ name: 'vpn', proto: 'wireguard', dev: 'wg0', up: true, ipv4: '203.0.113.1/24', addrs: [ '203.0.113.1/24' ] }
 	]);
 	assert.deepEqual(model.networks(null, null), []);
+});
+
+test('networks: every IPv4 address the device has on one, a second network\'s on the same device too, eight at most (#213)', () => {
+	const a = n => ({ address: '192.0.2.' + n, mask: 24 });
+	const nets = model.networks([
+		{ interface: 'lan', up: true, l3_device: 'br-lan', proto: 'static', 'ipv4-address': [ a(1), a(2), null, { mask: 24 } ] },
+		/* an alias of lan's: no entry of its own (one per device), its address under lan */
+		{ interface: 'lan_b', up: true, l3_device: 'br-lan', proto: 'static', 'ipv4-address': [ { address: '198.51.100.1', mask: 24 }, a(1) ] },
+		{ interface: 'many', up: true, l3_device: 'br-many', proto: 'static', 'ipv4-address': Array.from({ length: 12 }, (_, i) => a(100 + i)) },
+		{ interface: 'many_b', up: true, l3_device: 'br-many', proto: 'static', 'ipv4-address': [ a(200) ] },
+		{ interface: 'wan', up: true, l3_device: 'eth1', proto: 'dhcp', 'ipv4-address': [ { address: '203.0.113.2', mask: 24 } ] }
+	], { iface: 'wan', l3dev: 'eth1' });
+	assert.deepEqual(nets.map(n => [ n.name, n.ipv4, n.addrs ]), [
+		[ 'lan', '192.0.2.1/24', [ '192.0.2.1/24', '192.0.2.2/24', '198.51.100.1/24' ] ],
+		[ 'many', '192.0.2.100/24', Array.from({ length: 8 }, (_, i) => '192.0.2.' + (100 + i) + '/24') ]
+	]);
 });
 
 test('temps: hottest first, millidegrees to degrees, implausible readings left out', () => {

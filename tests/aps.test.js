@@ -1012,7 +1012,9 @@ const REPORT_UBUS = {
 			tx: { rate: 650000, bytes: 2000, mhz: 80, mcs: 7, nss: 2, he: true, he_gi: 1, he_dcm: 0 } },
 		{ mac: MAC(33), signal: -70, authorized: false, rx: {}, tx: {} },
 		{ mac: 'junk' } ] },
-	'iwinfo assoclist ra0': { results: [ { mac: MAC(34), signal: -60, rx: { rate: 72000, bytes: 5 }, tx: { rate: 72000, bytes: 6 } } ] },
+	/* MediaTek's driver: "authorized: false" for every station it has (#214) */
+	'iwinfo assoclist ra0': { results: [ { mac: MAC(34), signal: -60, authorized: false, rx: { rate: 72000, bytes: 5 }, tx: { rate: 72000, bytes: 6 } },
+		{ mac: MAC(35), signal: -61, authorized: false, rx: { rate: 72000, bytes: 7 }, tx: { rate: 72000, bytes: 8 } } ] },
 	'network.interface dump': { interface: [
 		{ interface: 'lan', l3_device: 'br-lan', route: [ { target: '0.0.0.0', mask: 0, nexthop: '192.0.2.1' } ] },
 		{ interface: 'loopback', l3_device: 'lo', route: [] } ] },
@@ -1038,8 +1040,15 @@ test('report: SSIDs, stations, and the wired hosts past the uplink', { skip: NO_
 				rx_phy: { mhz: 80, mcs: 9, nss: 2, ht: false, vht: true, he: false, eht: false, sgi: true },
 				/* he_gi 1 is 1.6 µs, the middle one of HE's three: not a short guard interval */
 				tx_phy: { mhz: 80, mcs: 7, nss: 2, ht: false, vht: false, he: true, eht: false, sgi: false } },
+			/* "authorized: false" leaves none out (#214): this device's own dashboard lists it too */
+			{ mac: MAC(33), ifname: 'phy0-ap0', signal: -70, rx_rate: null, tx_rate: null, rx_bytes: null, tx_bytes: null, connected: null,
+				rx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false },
+				tx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false } },
 			/* a driver that says nothing of the link: every number unknown */
 			{ mac: MAC(34), ifname: 'ra0', signal: -60, rx_rate: 72000, tx_rate: 72000, rx_bytes: 5, tx_bytes: 6, connected: null,
+				rx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false },
+				tx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false } },
+			{ mac: MAC(35), ifname: 'ra0', signal: -61, rx_rate: 72000, tx_rate: 72000, rx_bytes: 7, tx_bytes: 8, connected: null,
 				rx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false },
 				tx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false } } ],
 		ports: { lan2: { speed: 100, rx_bytes: 300, tx_bytes: 400, hosts: 1 }, lan3: { speed: null, rx_bytes: 500, tx_bytes: 600, hosts: 2 } },
@@ -1066,16 +1075,39 @@ test('report: the stations on a network\'s VLAN interfaces are that network\'s',
 	});
 	const { out, calls } = reportRun({ ubus, arp: [ [ '192.0.2.1', '0x1', '0x2', MAC(64), '*', 'br-lan' ] ] });
 	assert.deepEqual(out.ssids.map(s => s.ifname), [ 'phy0-ap0', 'ra0' ], 'no network of its own');
-	assert.deepEqual(out.stations.map(s => [ s.mac, s.ifname ]), [ [ MAC(32), 'phy0-ap0' ], [ MAC(34), 'ra0' ], [ MAC(40), 'phy0-ap0' ] ],
+	const listed = [ [ MAC(32), 'phy0-ap0' ], [ MAC(33), 'phy0-ap0' ], [ MAC(34), 'ra0' ], [ MAC(35), 'ra0' ], [ MAC(40), 'phy0-ap0' ] ];
+	assert.deepEqual(out.stations.map(s => [ s.mac, s.ifname ]), listed,
 		'under its network, a MAC once, none from an interface whose network is not known');
-	assert.deepEqual(out.stations[2], { mac: MAC(40), ifname: 'phy0-ap0', signal: -50, rx_rate: 1000, tx_rate: 2000, rx_bytes: 1, tx_bytes: 2, connected: null,
+	assert.deepEqual(out.stations[4], { mac: MAC(40), ifname: 'phy0-ap0', signal: -50, rx_rate: 1000, tx_rate: 2000, rx_bytes: 1, tx_bytes: 2, connected: null,
 		rx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false },
 		tx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false } });
 	assert.deepEqual(calls.filter(c => c.startsWith('iwinfo assoclist ')).map(c => c.slice(17)).sort(), [ 'phy0-ap0', 'phy0-ap0.sta1', 'ra0', 'wlan0.1', 'wlan0.3' ]);
 	/* the router reads them as any station of that network */
 	const [ n ] = runModule([ [ 'normalize', out ] ]);
-	assert.deepEqual(n.stations.map(s => [ s.mac, s.ifname ]), [ [ MAC(32), 'phy0-ap0' ], [ MAC(34), 'ra0' ], [ MAC(40), 'phy0-ap0' ] ]);
+	assert.deepEqual(n.stations.map(s => [ s.mac, s.ifname ]), listed);
 	assert.deepEqual(n.macs, out.macs);
+});
+
+/* #214: MediaTek's driver (mtwifi) answers "authorized: false" for every station, and the report left all of them out:
+   the router showed the access point's networks and wired hosts and not one of its 43 Wi-Fi clients */
+test('report: stations a driver calls not authorized are listed, as the device\'s own dashboard lists them (#214)', { skip: NO_UCODE }, () => {
+	const sta = (i) => ({ mac: '00:00:5e:00:53:' + (0x80 + i).toString(16), signal: -50 - (i % 30), authorized: false, rx: { rate: 72000, bytes: 100 + i }, tx: { rate: 72000, bytes: 200 + i } });
+	const ubus = Object.assign({}, REPORT_UBUS, {
+		'iwinfo devices': { devices: [ 'apcli0', 'rax0', 'apclix0', 'ra0' ] },
+		'iwinfo info apcli0': { mode: 'Client' }, 'iwinfo info apclix0': { mode: 'Client' },
+		'iwinfo info rax0': { mode: 'Master', ssid: 'Home', bssid: MAC(16), frequency: 5180, channel: 36 },
+		'iwinfo assoclist rax0': { results: [ 0, 1, 2 ].map(sta) },
+		'iwinfo assoclist ra0': { results: Array.from({ length: 40 }, (_, i) => sta(3 + i)) }
+	});
+	const { out } = reportRun({ ubus, arp: [ [ '192.0.2.1', '0x1', '0x2', MAC(64), '*', 'br-lan' ] ] });
+	assert.deepEqual(out.stations.map(s => s.ifname).reduce((n, k) => (n[k] = (n[k] || 0) + 1, n), {}), { rax0: 3, ra0: 40 });
+	assert.equal(new Set(out.stations.map(s => s.mac)).size, 43);
+	assert.deepEqual(out.stations[3], { mac: '00:00:5e:00:53:83', ifname: 'ra0', signal: -53, rx_rate: 72000, tx_rate: 72000, rx_bytes: 103, tx_bytes: 203, connected: null,
+		rx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false },
+		tx_phy: { mhz: null, mcs: null, nss: null, ht: false, vht: false, he: false, eht: false, sgi: false } });
+	/* and the router takes all of them from it */
+	const [ n ] = runModule([ [ 'normalize', out ] ]);
+	assert.equal(n.stations.length, 43);
 });
 
 test('report: at most 32 VLAN interfaces are asked, none whose BSSID two networks share, and 64 of its own addresses', { skip: NO_UCODE }, () => {
@@ -1090,7 +1122,7 @@ test('report: at most 32 VLAN interfaces are asked, none whose BSSID two network
 	const shared = Object.assign({}, REPORT_UBUS, { 'iwinfo devices': { devices: [ 'phy0-ap0', 'ra0', 'wlan0.1' ] }, 'iwinfo info wlan0.1': vlan(MAC(16)),
 		'iwinfo info ra0': Object.assign({}, REPORT_UBUS['iwinfo info ra0'], { bssid: MAC(16) }), 'iwinfo assoclist wlan0.1': { results: [ { mac: MAC(40), signal: -50 } ] } });
 	const s = reportRun({ ubus: shared, arp });
-	assert.deepEqual([ asked(s).sort(), s.out.stations.map(x => x.mac) ], [ [ 'phy0-ap0', 'ra0' ], [ MAC(32), MAC(34) ] ]);
+	assert.deepEqual([ asked(s).sort(), s.out.stations.map(x => x.mac) ], [ [ 'phy0-ap0', 'ra0' ], [ MAC(32), MAC(33), MAC(34), MAC(35) ] ]);
 	/* 70 more devices, each with an address: the first 64 of them all, in order */
 	const devs = Object.fromEntries(Array.from({ length: 70 }, (_, i) => [ 'x' + i, '02:00:5e:00:54:' + i.toString(16).padStart(2, '0') ]));
 	const own = reportRun({ ubus: REPORT_UBUS, arp, devs }).out.macs;

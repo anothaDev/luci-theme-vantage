@@ -279,7 +279,10 @@ for (let v in vlans) {
 		push(asked, { dev: v.dev, ifname: of[0].ifname });
 }
 
-// the stations iwinfo lists on each, a MAC once
+// the stations iwinfo lists on each, a MAC once. All of them, as this
+// device's own dashboard lists them: "authorized" is no reason to leave
+// one out, MediaTek's and Qualcomm's drivers say false for every
+// station (#214)
 for (let q in asked) {
 	let dev = q.dev;
 	let a = ubus.call('iwinfo', 'assoclist', { device: dev })?.results;
@@ -290,7 +293,7 @@ for (let q in asked) {
 
 		let m = (type(s) == 'object') ? norm_mac(s.mac) : null;
 
-		if (!m || listed[m] || s.authorized === false)
+		if (!m || listed[m])
 			continue;
 
 		listed[m] = true;

@@ -774,8 +774,9 @@ return baseclass.extend({
 	   interface except loopback and the uplinks shown (a line or a list
 	   of them, with the interfaces each is made of; wan6 shares wan's
 	   device) and the full-tunnel VPN drawn on the main one. One entry
-	   per device, by interface name.
-	   -> [ { name, proto, dev, up, ipv4 } ] */
+	   per device, by interface name; `addrs` is every IPv4 address the
+	   device has there, those of another network on it too (#213).
+	   -> [ { name, proto, dev, up, ipv4, addrs } ] */
 	networks: function(ifaces, uplinks) {
 		var seen = Object.create(null);
 		uplinks = arr(Array.isArray(uplinks) ? uplinks : [ uplinks ]).filter(Boolean);
@@ -791,15 +792,19 @@ return baseclass.extend({
 				proto: typeof i.proto === 'string' ? fmt.safeText(i.proto, 24) : null,
 				dev: typeof dev === 'string' && dev ? dev : null,
 				up: !!i.up,
-				ipv4: a4 ? a4.address + '/' + a4.mask : null
+				ipv4: a4 ? a4.address + '/' + a4.mask : null,
+				addrs: cidrs(i['ipv4-address']).slice(0, 8)
 			};
 		}).filter(function(n) {
 			if (uplinks.some(function(u) {
 				return n.name === u.iface || arr(u.ifaces).indexOf(n.name) >= 0 || (n.dev && n.dev === u.l3dev) ||
 					!!(u.tunnel && (n.name === u.tunnel.iface || (n.dev && n.dev === u.tunnel.dev)));
 			})) return false;
-			if (n.dev && seen[n.dev]) return false;
-			if (n.dev) seen[n.dev] = true;
+			if (n.dev && seen[n.dev]) {
+				n.addrs.forEach(function(a) { if (seen[n.dev].addrs.length < 8 && seen[n.dev].addrs.indexOf(a) < 0) seen[n.dev].addrs.push(a); });
+				return false;
+			}
+			if (n.dev) seen[n.dev] = n;
 			return true;
 		});
 	},

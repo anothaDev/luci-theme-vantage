@@ -14,6 +14,18 @@ packages are listed at
   so a larger default font size in the browser's settings changed
   nothing. The sizes now scale with that setting; with the browser's
   default of 16 px they are the same as before.
+- **Network path: every address of this device** (#213,
+  [@hrw](https://github.com/hrw)). The device's node showed one address,
+  whatever the number of its networks. It now counts the others beside
+  it ("+3 more"); a click on that label lists each with its network's
+  name. The device's details have a "Networks" section with every
+  address.
+- **Other access points: clients of MediaTek and Qualcomm vendor
+  drivers** (#214, [@doudou0424](https://github.com/doudou0424)). Those
+  drivers report every client as "not authorized", and the access
+  point's report left all of them out, so its node showed no clients.
+  The report lists them now, as the device's own dashboard does. The
+  access point needs the new `luci-app-vantage-aps` too.
 - **Theme: the login fields are 16 px on phones and touch screens**,
   like every other field: iPhones zoom into a smaller one when it is
   tapped.

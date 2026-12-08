@@ -89,6 +89,7 @@ var HIST_FAST = 160;                  /* five minutes at FAST_S, and some */
 var GONE_KEEP_MS = 5 * 60 * 1000;     /* disconnected stations stay listed */
 var COPIED_MS = 2000;                 /* a Copy button reads "Copied" this long */
 var PORT_HOSTS = 12;                  /* wired hosts a port's drawer lists; the Clients list has them all */
+var NETS_SHOWN = 16;                  /* networks the device's details list, and addresses its node opens to */
 var TALKERS = 3;                      /* top talkers shown; the tile keeps room for all */
 var SWITCH_MS = 30 * 1000;            /* LuCI runs swconfig for each switch's link state: at most this often */
 /* how long a poll waits for the paired access points' report (the add-on's
@@ -616,6 +617,19 @@ function lanAddr(nets, m) {
 	var n = with4.filter(function(n) { return n.name === 'lan'; })[0] || most || up[0];
 	return n ? String(n.ipv4).split('/')[0] : null;
 }
+/* the addresses this device has on its networks beside the one its node
+   shows: a router with a guest network, a VPN and a lab has one on each
+   (#213). -> [ { name, addr } ], of the networks that are up */
+function otherAddrs(nets, shown) {
+	var out = [];
+	(nets || []).forEach(function(n) {
+		if (n && n.up) (n.addrs || []).forEach(function(a) {
+			var ip = String(a).split('/')[0];
+			if (ip !== shown) out.push({ name: n.name, addr: ip });
+		});
+	});
+	return out;
+}
 /* the throughput history of a line to the internet, the main one too,
    by its interface: a failover starts the new main line's own history
    instead of continuing the old one's. ':' keeps it apart from a radio's
@@ -730,7 +744,7 @@ function switchNote(sw) {
 
 function kv(label, value, mono) {
 	return E('div', { 'class': 'vt-kv' }, [
-		E('dt', {}, [ label ]),
+		E('dt', {}, [].concat(label)),
 		E('dd', { 'class': mono ? 'vt-mono' : '' }, [].concat(value == null || value === '' ? fmt.DASH : value))
 	]);
 }
@@ -3890,10 +3904,20 @@ return view.extend({
 			])
 		]);
 
-		h.apKicker = span('vt-node-kicker'); h.apTitle = span('vt-node-title'); h.apAddr = span('vt-node-sub vt-mono'); h.apUp = span('vt-node-sub');
+		h.apKicker = span('vt-node-kicker'); h.apTitle = span('vt-node-title'); h.apAddr = span('vt-node-addr vt-mono'); h.apUp = span('vt-node-sub');
+		/* its other addresses: a label that counts them and opens to list
+		   them (#213). The click is the label's own, not the node's; no
+		   second control inside the node's button for the keyboard: the
+		   node's details list the same under Networks */
+		h.apMore = E('span', { 'class': 'vt-node-more', 'click': function(ev) {
+			ev.preventDefault(); ev.stopPropagation();
+			h.apNets.vtAll = !h.apNets.vtAll;
+			self.paintOwnAddrs(h, h.apNets.vtAlso || []);
+		} });
+		h.apNets = span('vt-node-nets');
 		h.ap = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ap', 'click': function() { self.openDrawer('device', 'device'); } }, [
 			E('span', { 'class': 'vt-node-ico' }, [ icon('ap') ]),
-			E('span', { 'class': 'vt-node-body' }, [ h.apKicker, h.apTitle, h.apAddr, h.apUp ])
+			E('span', { 'class': 'vt-node-body' }, [ h.apKicker, h.apTitle, E('span', { 'class': 'vt-node-sub vt-node-own' }, [ h.apAddr, h.apMore ]), h.apNets, h.apUp ])
 		]);
 
 		h.branches = E('div', { 'class': 'vt-branches' });
@@ -4066,7 +4090,9 @@ return view.extend({
 		txt(h.apTitle, d.model);
 		/* beside a line that shows its own address, this device shows the
 		   one its own network reaches it at; else the uplink's, as before */
-		txt(h.apAddr, (own ? lanAddr(m.networks, m) : up ? lineAddr(up) : null) || fmt.DASH);
+		var here = (own ? lanAddr(m.networks, m) : up ? lineAddr(up) : null) || null;
+		txt(h.apAddr, here || fmt.DASH);
+		this.paintOwnAddrs(h, otherAddrs(m.networks, here));
 		txt(h.apUp, d.uptime != null ? _('up %s').format(fmt.duration(d.uptime)) : '');
 		h.upActive = !!(upR && upR.rx + upR.tx > 50e3);
 		h.upRate = upR ? upR.rx + upR.tx : 0;
@@ -4385,6 +4411,25 @@ return view.extend({
 		}).concat(more > 0 || el.vtAll ? [ E('span', { 'class': 'vt-leaf-more', 'title': el.vtAll ? _('Show fewer') : _('Show all'),
 			'click': function(ev) { ev.preventDefault(); ev.stopPropagation(); el.vtAll = !el.vtAll; el.vtSig = null; self.paintLeaf(el, list, wired); } },
 			[ el.vtAll ? _('Show fewer') : _('+%d more').format(more) ]) ] : []));
+	},
+
+	/* the addresses this device has on its other networks, on its node
+	   (#213): their number, and each with its network once the label is
+	   opened */
+	paintOwnAddrs: function(h, also) {
+		var el = h.apNets, open = !!el.vtAll && also.length > 0, sig = JSON.stringify([ also, open ]);
+		el.vtAlso = also;
+		if (el.vtSig === sig) return;
+		el.vtSig = sig;
+		txt(h.apMore, !also.length ? '' : open ? _('Show fewer') : _('+%d more').format(also.length));
+		setTitle(h.apMore, !also.length ? '' : open ? _('Show fewer') : _('Show all'));
+		if (h.apMore.hidden !== !also.length) h.apMore.hidden = !also.length;
+		if (el.hidden !== !open) el.hidden = !open;
+		/* closed and nothing listed: nothing to take away */
+		if (open || el.vtListed) dom.content(el, open ? also.slice(0, NETS_SHOWN).map(function(x) {
+			return E('span', { 'class': 'vt-node-net' }, [ E('span', { 'class': 'vt-node-net-name' }, [ x.name ]), E('span', { 'class': 'vt-node-net-addr vt-mono' }, [ x.addr ]) ]);
+		}).concat(also.length > NETS_SHOWN ? [ E('span', { 'class': 'vt-node-net vt-hint' }, [ _('+%d more').format(also.length - NETS_SHOWN) ]) ] : []) : []);
+		el.vtListed = open;
 	},
 
 	scheduleWires: function() {
@@ -6821,6 +6866,7 @@ return view.extend({
 					kv(_('Uptime'), d.uptime != null ? fmt.duration(d.uptime) : fmt.DASH),
 					kv(_('Local time'), d.localtime != null ? new Date(d.localtime * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '') : fmt.DASH, true)
 				]) ]),
+				this.deviceNets(),
 				this.section(_('Load'), [ E('dl', { 'class': 'vt-kvs' }, [
 					kv(_('CPU', 'vantage'), cpu ? fmt.N_(cpu.cores.length || 1, '%s over %d core', '%s over %d cores').format(fmt.pct(cpu.pct), cpu.cores.length || 1) : fmt.DASH),
 					kv(_('Load average', 'vantage'), d.load.map(fmt.load).join(' · ')),
@@ -6833,6 +6879,17 @@ return view.extend({
 				})) ], 'vt-dsec-temps') : ''
 			]
 		};
+	},
+
+	/* this device's own networks, each with the addresses it has there
+	   (#213): the path's node has room for one. Those that are up or
+	   hold an address; the lines to the internet have their own details */
+	deviceNets: function() {
+		var self = this, nets = (this.m.networks || []).filter(function(n) { return n && (n.up || (n.addrs || []).length); });
+		if (!nets.length) return '';
+		return this.section(_('Networks', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, nets.slice(0, NETS_SHOWN).map(function(n) {
+			return kv([ n.name, n.dev && n.dev !== n.name ? E('small', {}, [ n.dev ]) : '' ], (n.addrs || []).length ? n.addrs.map(self.addrLine, self) : n.up ? fmt.DASH : _('down'), true);
+		})), nets.length > NETS_SHOWN ? E('span', { 'class': 'vt-hint' }, [ _('+%d more').format(nets.length - NETS_SHOWN) ]) : '' ], 'vt-dsec-nets');
 	},
 
 	/* ------------------------------------------------------------ search */
