@@ -7,7 +7,7 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## 1.3.3 - unreleased
+## 1.3.3 - 2026-12-08
 
 - **Theme: Text size under Appearance** (#208,
   [@hrw](https://github.com/hrw)): 1×, 1.25×, 1.5× or 2×, for the whole
