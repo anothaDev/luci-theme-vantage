@@ -109,6 +109,13 @@ import { connect } from 'ubus';
 import { access, lsdir, readfile } from 'fs';
 
 const CONFIG = 'vantage';
+// The same config by its path, as the names load it: libuci keeps no
+// staged changes for a config loaded so. It reads none in (those of
+// its shared save directory, where a command line's changes wait for
+// their commit), so a commit here writes the names and nothing someone
+// else has staged; and it stages nothing itself, so a commit that
+// fails leaves nothing behind that a later commit would apply.
+const CONFIG_FILE = '/etc/config/vantage';
 const WIRELESS = 'wireless';      // read only, by wireless_from_config()
 const NAME_MAX = 48;              // code points, after collapsing spaces
 const NAME_MAX_UNITS = NAME_MAX * 8; // raw input cap, in UTF-16 code units (as names.js)
@@ -572,7 +579,7 @@ function store_name(kind, opt, key, same, name, icon, max) {
 	let uci = cursor();
 	let mine = [], used = {}, total = 0;
 
-	if (!uci.load(CONFIG))
+	if (!uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
@@ -622,16 +629,15 @@ function store_name(kind, opt, key, same, name, icon, max) {
 			(icon == '' || uci.set(CONFIG, sid, 'icon', icon));
 	}
 
-	// a step that failed: nothing of it is written or staged yet
+	// a step that failed: nothing of it is written, and nothing is staged
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (!uci.commit(CONFIG)) {
-		// a failed commit leaves the change in libuci's delta, where the
-		// next commit of this config would apply it: drop it
-		uci.revert(CONFIG);
+	// the file as it was read, with this change: written whole or, where
+	// it cannot be, not at all. Nothing to take back then, and no revert,
+	// which drops every change staged for this config, whoever staged it
+	if (!uci.commit(CONFIG))
 		return { ok: false, error: 'failed' };
-	}
 
 	return { ok: true, op };
 }
@@ -695,7 +701,7 @@ function set_quiet(args) {
 	let uci = cursor();
 	let mine = [], used = {}, total = 0;
 
-	if (!uci.load(CONFIG))
+	if (!uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
@@ -738,10 +744,8 @@ function set_quiet(args) {
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (!uci.commit(CONFIG)) {
-		uci.revert(CONFIG);
+	if (!uci.commit(CONFIG))
 		return { ok: false, error: 'failed' };
-	}
 
 	return { ok: true, op, mac };
 }

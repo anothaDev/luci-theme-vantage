@@ -1,16 +1,22 @@
 // Test double for ucode's uci module (tests/plugin.test.js): config
 // vantage held in global STUB = { sections: [ ... ], committed,
-// fail_commit, fail_set, no_config, reverted }, and read-only configs wireless and network in
+// fail_commit, fail_set, no_config }, and read-only configs wireless and network in
 // STUB.wireless and STUB.network (absent when null; network 'no load',
 // the harness's default when a case gives none: the run stops if it is
 // loaded at all). Fails closed: a cursor made with
 // arguments, a read of any other config, or a change to any config but
 // vantage stops the run, so a plugin that tries one fails its tests.
+// So does vantage loaded by its name instead of its path, and a revert:
+// libuci reads what others staged into a config loaded by name, a commit
+// then writes it, and a revert drops it (the libuci tests of
+// tests/plugin.test.js show all three on libuci itself).
 // So does `add`: libuci names an unnamed section by its place in the
 // file, which can be the name of a section that is there (the plugin's
 // free_name). A new section is set under a name, as libuci takes it;
 // fail_set: the option whose set fails, no_config: vantage does not load.
 'use strict';
+
+const VANTAGE_FILE = '/etc/config/vantage';
 
 function only(conf, allowed, what) {
 	if (!(conf in allowed))
@@ -35,12 +41,12 @@ function cursor(...args) {
 
 	return {
 		load: function(conf) {
-			only(conf, [ 'vantage', 'wireless', 'network' ], 'load');
+			only(conf, [ VANTAGE_FILE, 'wireless', 'network' ], 'load');
 
 			if (conf == 'network' && global.STUB.network == 'no load')
 				die('uci stub: config network loaded where it may not be');
 
-			if (conf == 'vantage')
+			if (conf == VANTAGE_FILE)
 				return global.STUB.no_config ? null : true;
 
 			return global.STUB[conf] != null;
@@ -110,10 +116,7 @@ function cursor(...args) {
 		},
 
 		revert: function(conf) {
-			only(conf, [ 'vantage' ], 'revert');
-
-			global.STUB.reverted = true;
-			return true;
+			die(sprintf('uci stub: revert of config %J (it drops what others staged)', conf));
 		}
 	};
 }

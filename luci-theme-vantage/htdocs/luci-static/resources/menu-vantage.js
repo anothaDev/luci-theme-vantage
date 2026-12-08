@@ -580,6 +580,26 @@ function ownScroller(table, root, styleOf) {
 	return false;
 }
 
+/* The tables a batch of DOM changes may have put in another place, for
+   ownScroller to be asked again: those in a subtree that came (a table
+   that is moved brings the answer of where it was) and those at or under
+   an element whose class or style changed (either can make it a scroller,
+   or stop it being one). Rows and cell text that come and go name none,
+   so a page that polls keeps its answers. */
+function staleTables(records) {
+	const out = new Set();
+	const under = el => {
+		if (el.nodeType !== 1) return;
+		if (el.matches('table, .table')) out.add(el);
+		el.querySelectorAll('table, .table').forEach(t => out.add(t));
+	};
+	for (const r of records) {
+		if (r.type === 'attributes') under(r.target);
+		else if (r.type === 'childList') r.addedNodes.forEach(under);
+	}
+	return out;
+}
+
 /* heading text as compared for repeats: case, spacing and a trailing colon don't count */
 function headingKey(text) {
 	return String(text || '').replace(/\s+/g, ' ').replace(/[\s:]+$/, '').trim().toLowerCase();
@@ -2640,11 +2660,17 @@ return baseclass.extend({
 				cell.classList.toggle('vt-num', !cell.querySelector(skip) && technical(text));
 			});
 		};
-		new MutationObserver(() => {
-			if (queued) return;
+		/* a table that was moved, or sits under a box that may scroll now,
+		   is looked at again by the next scan. The scan's own marks are
+		   class changes too: one on a cell names no table and asks for
+		   nothing */
+		new MutationObserver(records => {
+			const stale = staleTables(records);
+			stale.forEach(t => { t._vtOwn = undefined; });
+			if (queued || !(stale.size || records.some(r => r.type !== 'attributes'))) return;
 			queued = true;
 			window.requestAnimationFrame(scan);
-		}).observe(main, { childList: true, subtree: true, characterData: true });
+		}).observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [ 'class', 'style' ] });
 		scan();
 	},
 
@@ -2700,7 +2726,7 @@ return baseclass.extend({
 	decorateForms() {
 		/* a view that rewrote a description took its (i) with it: the box
 		   that button opened has nothing to belong to */
-		if (this.helpBtn && !this.helpBtn.isConnected) this.closeHelp(false);
+		if (this.helpBtn && !this.helpBtn.isConnected) this.closeHelp(false, true);
 		document.querySelectorAll('.cbi-value > .cbi-value-title + .cbi-value-field > .cbi-value-description:not(.vt-help-text)')
 			.forEach(desc => this.addFieldHelp(desc));
 		document.querySelectorAll(':is(.cbi-map-descr, .cbi-section-descr):not(:has(> .vt-help))')
@@ -3020,7 +3046,7 @@ return baseclass.extend({
 			}
 			if (!fold) {
 				desc.removeAttribute('data-v-end');
-				if (this.helpBtn === h.btn) this.closeHelp(false);
+				if (this.helpBtn === h.btn) this.closeHelp(false, true);
 				continue;
 			}
 			desc.setAttribute('data-v-end', cut === null ? 'fade' : 'cut');
@@ -3074,10 +3100,13 @@ return baseclass.extend({
 		return (this.helpPop = pop);
 	},
 
+	/* the box is placed by its button: none for a button that went or
+	   stopped showing while the hover waited (a view took it away, its
+	   text fits a line now, its row is hidden) */
 	hoverHelp(btn, desc) {
 		if (this.helpPinned) return;
 		window.clearTimeout(this.helpTimer);
-		this.helpTimer = window.setTimeout(() => { if (btn.isConnected) this.openHelp(btn, desc, false, false); }, this.helpBtn ? 0 : 120);
+		this.helpTimer = window.setTimeout(() => { if (btn.getClientRects().length) this.openHelp(btn, desc, false, false); }, this.helpBtn ? 0 : 120);
 	},
 
 	leaveHelp() {
@@ -3133,8 +3162,12 @@ return baseclass.extend({
 		enter();
 	},
 
-	closeHelp(refocus) {
-		window.clearTimeout(this.helpTimer);
+	/* keepHover: the theme closes the box itself (its button went, or its
+	   text fits a line again). The hover and the leave share one timer,
+	   and a hover that has just started on another button is not the
+	   closed box's to drop */
+	closeHelp(refocus, keepHover) {
+		if (!keepHover) window.clearTimeout(this.helpTimer);
 		const btn = this.helpBtn;
 		if (!btn) return;
 		this.helpBtn = null;

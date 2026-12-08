@@ -744,10 +744,9 @@ test('the real plugin: a step that fails is no success and commits nothing; a co
 		/* no icon stored, none given: nothing to remove, and no failure for it */
 		{ method: 'set_port', sections: stored, args: { device: 'lan3', name: 'New', icon: '' } }
 	]);
-	for (const x of r.slice(0, 7)) {
+	/* and no revert, which would drop what others staged: the double stops a run that makes one */
+	for (const x of r.slice(0, 7))
 		assert.deepEqual(x.reply, { ok: false, error: 'failed' });
-		assert.equal(x.reverted, false, 'nothing was staged: no revert, which would drop what others staged');
-	}
 	assert.deepEqual(r[0].sections, []);
 	for (const i of [ 1, 2, 4, 5 ]) assert.deepEqual(r[i].sections, stored, 'case ' + i);
 	assert.deepEqual([ r[7].reply, r[7].sections[1] ], [ { ok: true, op: 'set', device: 'lan3' }, portSec('p', 'lan3', 'New') ]);
@@ -1250,11 +1249,16 @@ test('ucode plugin: thermal reads the same file system alike', { skip: NO_UCODE 
 	assert.deepEqual(JSON.parse(r.stdout), { zones: ZONES_OUT });
 });
 
+/* all but `reverted`: the stand-in drops what a failed commit left in the
+   replay's cursor; the plugin stages nothing (it loads its config by its
+   path), so it has nothing to drop and never reverts: on a router that
+   drops what others staged (the uci double stops a run that does it) */
 test('ucode plugin: same results as the stand-in for every case', { skip: NO_UCODE }, () => {
 	const u = runUcode(ALL), s = runShim(ALL);
 	assert.equal(u.length, ALL.length);
 	for (let i = 0; i < ALL.length; i++)
-		assert.deepEqual(norm(u[i]), norm(s[i]), `case ${i}: ${JSON.stringify(ALL[i]).slice(0, 160)}`);
+		assert.deepEqual(norm(u[i]), norm({ status: s[i].status, reply: s[i].reply, sections: s[i].sections }), `case ${i}: ${JSON.stringify(ALL[i]).slice(0, 160)}`);
+	assert.deepEqual(ALL.map((c, i) => c.fail_commit ? u[i].reply : null).filter(Boolean), Array(3).fill({ ok: false, error: 'failed' }), 'a commit that fails is a failure, three times: set_alias, set_quiet, set_port');
 });
 
 test('ucode plugin: a name over 1152 bytes is refused before it is decoded', { skip: NO_UCODE }, () => {
@@ -1285,6 +1289,8 @@ test('ucode plugin: the test doubles stop a copy that writes wireless, reads ano
 		'commit wireless': 'wl.commit(WIRELESS);',
 		'read network': "wl.load('network');",
 		'cursor on another directory': "cursor('/etc/init.d');",
+		'the names loaded by name, with what others staged': "cursor().load('vantage');",
+		'a revert, which drops what others staged': "cursor().revert('vantage');",
 		'another ubus call': "connect().call('file', 'read', { path: '/etc/shadow' });",
 		'a netlink write': 'rtnl.request(rtnl.const.RTM_DELNEIGH, 0, { family: rtnl.const.AF_BRIDGE });',
 		'a survey where none was asked for': "nl80211.request(nl80211.const.NL80211_CMD_GET_SURVEY, nl80211.const.NLM_F_DUMP, { dev: 'phy2g-ap0' });",
@@ -1401,4 +1407,166 @@ test('stand-in: set_quiet keeps one quiet section per MAC, beside the names; off
 	assert.deepEqual([ pick(QUIET[8]).status, pick(QUIET[9]).status, pick(QUIET[10]).status ], [ 2, 2, 2 ], 'rpcd refuses a string, a number, an unknown argument');
 	assert.deepEqual(pick(QUIET[11]).reply, { ok: false, error: 'too-many' }, '512 quiet sections');
 	assert.equal(pick(QUIET[12]).reply.op, 'add', '512 names do not count');
+});
+
+/* ------------------------------------------- the names under libuci */
+
+/* set_alias, set_port and set_quiet under libuci itself, where the doubles
+   above cannot tell: what a call does to changes someone else has staged
+   (`uci set` at a shell, not committed yet). Every uci command and every
+   cursor made without arguments shares one staging directory, /tmp/.uci,
+   and libuci reads it for every config it loads by name, whatever save
+   directory a cursor is given.
+   Needs a ucode with its uci module, in the binary's own lib directory or
+   in UCODE_UCI=<the directory of a uci.so>; skipped otherwise (CI builds
+   ucode without it). The plugin runs as a copy whose directories are the
+   test's: CONF for /etc/config, SHARED for /tmp/.uci; the other person
+   works on the same two. libuci still looks into this machine's own
+   /tmp/.uci, which no workstation has: skipped where it holds a vantage. */
+function libuciArgs() {
+	const args = [], lib = UCODE && path.join(path.dirname(UCODE), '../lib/ucode');
+	if (lib && fs.existsSync(lib)) args.push('-L', lib);
+	if (process.env.UCODE_UCI) args.push('-L', process.env.UCODE_UCI);
+	return args;
+}
+const NO_LIBUCI = NO_UCODE || (spawnSync(UCODE, libuciArgs().concat([ '-e', "import { cursor } from 'uci'; cursor();" ])).status !== 0
+	? 'ucode without its uci module (set UCODE_UCI=<the directory of a uci.so built from libuci>)'
+	: fs.existsSync('/tmp/.uci/vantage') ? 'this machine has staged changes of a config vantage of its own' : false);
+const NOT_AS_ROOT = NO_LIBUCI || (process.getuid && process.getuid() === 0 ? 'root writes a file whatever its mode' : false);
+
+/* steps, in order: { call, args }: the dashboard's call, its reply;
+   { stage: [ [ section, option, value ] | [ section, type ] | [ section ] ] }:
+   the other person's `uci set` (a section alone: `uci delete`), saved as
+   the command saves it; { commit: true }: their `uci commit vantage` */
+const LIBUCI_STEPS = `
+import { cursor } from 'uci';
+import { readfile } from 'fs';
+
+let plugin = loadfile(PLUGIN, { raw_mode: true })()['luci.vantage'], out = [];
+
+for (let s in json(readfile(STEPS))) {
+	if (s.call) {
+		push(out, plugin[s.call].call({ args: s.args }));
+		continue;
+	}
+
+	let c = cursor(CONF, SHARED), ok = c.load('vantage') === true;
+
+	for (let x in s.stage ?? [])
+		ok = ((length(x) == 1) ? c.delete('vantage', x[0]) : c.set('vantage', ...x)) === true && ok;
+
+	push(out, ok && (s.commit ? c.commit('vantage') : c.save('vantage')) === true);
+}
+
+print(sprintf('%J', out), '\\n');
+`;
+
+const NAMES_FILE = "config vantage 'main'\n\nconfig client 'client1'\n\toption mac '00:00:5e:00:53:21'\n\toption name 'TV'\n\nconfig port 'port1'\n\toption device 'lan3'\n\toption name 'Desk switch'\n\n";
+
+/* a config directory with NAMES_FILE (0600, as the package installs it), an
+   empty staging directory and the plugin's copy: { conf, shared, file,
+   staged, run(steps) -> results, text(), pending() } */
+function libuciBed() {
+	const dir = mkTmp('vantage-names-');
+	const conf = path.join(dir, 'config'), shared = path.join(dir, 'staged'), mods = path.join(dir, 'mods');
+	const file = path.join(conf, 'vantage'), staged = path.join(shared, 'vantage'), plugin = path.join(dir, 'luci.vantage');
+	for (const d of [ conf, shared, mods ]) fs.mkdirSync(d);
+	fs.writeFileSync(file, NAMES_FILE, { mode: 0o600 });
+	/* the doubles of everything but uci, which is libuci's here */
+	for (const m of [ 'rtnl.uc', 'nl80211.uc', 'ubus.uc' ]) fs.copyFileSync(path.join(__dirname, 'ucode/stubs', m), path.join(mods, m));
+	const made = 'let uci = cursor(' + JSON.stringify(conf) + ', ' + JSON.stringify(shared) + ');';
+	const src = fs.readFileSync(PLUGIN, 'utf8').replace(/^const CONFIG_FILE = .*$/m, () => 'const CONFIG_FILE = ' + JSON.stringify(file) + ';').split('let uci = cursor();').join(made);
+	assert.equal(src.split(made).length - 1, 2, 'the two cursors of the names are on the test\'s directories');
+	assert.doesNotMatch(src, /['"]\/etc\/config/, 'and no string of the copy is a path in the machine\'s own /etc/config');
+	fs.writeFileSync(plugin, src);
+	return {
+		conf, shared, file, staged,
+		run(steps) {
+			const stepsFile = path.join(dir, 'steps.json');
+			fs.writeFileSync(stepsFile, JSON.stringify(steps));
+			const r = spawnSync(UCODE, [ '-L', mods ].concat(libuciArgs(), [ '-D', 'PLUGIN=' + plugin, '-D', 'STEPS=' + stepsFile, '-D', 'CONF=' + conf, '-D', 'SHARED=' + shared, '-e', LIBUCI_STEPS ]), { encoding: 'utf8' });
+			assert.equal(r.status, 0, r.stderr);
+			return JSON.parse(r.stdout);
+		},
+		text: () => fs.readFileSync(file, 'utf8'),
+		/* what is staged and not committed, as the staging file holds it */
+		pending: () => fs.existsSync(staged) ? fs.readFileSync(staged, 'utf8') : ''
+	};
+}
+
+const NAMING = [
+	{ call: 'set_alias', args: { mac: '00:00:5e:00:53:22', name: 'Hall printer', icon: 'printer' } },
+	{ call: 'set_alias', args: { mac: MAC, name: 'Television' } },
+	{ call: 'set_port', args: { device: 'lan4', name: 'Upstairs access point', icon: 'ap' } },
+	{ call: 'set_port', args: { device: 'lan3', name: '' } },
+	{ call: 'set_quiet', args: { mac: MAC, quiet: true } }
+];
+const NAMED = "config vantage 'main'\n\nconfig client 'client1'\n\toption mac '00:00:5e:00:53:21'\n\toption name 'Television'\n\n" +
+	"config client 'client2'\n\toption mac '00:00:5e:00:53:22'\n\toption name 'Hall printer'\n\toption icon 'printer'\n\n" +
+	"config port 'port2'\n\toption device 'lan4'\n\toption name 'Upstairs access point'\n\toption icon 'ap'\n\n" +
+	"config quiet 'quiet1'\n\toption mac '00:00:5e:00:53:21'\n\n";
+/* a config as libuci writes it: a blank line before the first section too */
+const written = t => t.replace(/^\n/, '');
+
+test('libuci: naming neither sees, commits nor drops what someone else has staged; their own commit still applies it', { skip: NO_LIBUCI }, () => {
+	const b = libuciBed();
+	assert.deepEqual(b.run([ { stage: [ [ 'main', 'example', 'draft' ] ] } ]), [ true ]);
+	const theirs = b.pending();
+	assert.equal(theirs, "vantage.main.example='draft'\n", 'staged as `uci set` leaves it');
+	assert.deepEqual(b.run(NAMING), [
+		{ ok: true, op: 'add', mac: '00:00:5e:00:53:22' }, { ok: true, op: 'set', mac: MAC },
+		{ ok: true, op: 'add', device: 'lan4' }, { ok: true, op: 'delete', device: 'lan3' }, { ok: true, op: 'add', mac: MAC } ]);
+	assert.equal(written(b.text()), NAMED, 'the names are committed, and nothing else: no "draft"');
+	assert.equal(b.pending(), theirs, 'their change is still staged, as they left it');
+	assert.deepEqual([ fs.readdirSync(b.conf), fs.readdirSync(b.shared) ], [ [ 'vantage' ], [ 'vantage' ] ], 'nothing of the plugin\'s is left in either directory');
+	assert.equal(fs.statSync(b.file).mode & 0o777, 0o600, 'the file keeps its mode');
+	/* their own commit, later: their change and the names */
+	assert.deepEqual(b.run([ { commit: true } ]), [ true ]);
+	assert.equal(written(b.text()), NAMED.replace("config vantage 'main'\n", "config vantage 'main'\n\toption example 'draft'\n"));
+	assert.equal(b.pending(), '');
+});
+
+test('libuci: a name that cannot be written is refused, and what someone else has staged stays staged', { skip: NOT_AS_ROOT }, () => {
+	const b = libuciBed();
+	assert.deepEqual(b.run([ { stage: [ [ 'main', 'example', 'draft' ] ] } ]), [ true ]);
+	const theirs = b.pending();
+	/* a read-only /etc/config beside a writable /tmp */
+	fs.chmodSync(b.file, 0o400);
+	fs.chmodSync(b.conf, 0o500);
+	try {
+		assert.deepEqual(b.run(NAMING), Array(5).fill({ ok: false, error: 'failed' }));
+		assert.equal(b.text(), NAMES_FILE, 'nothing written');
+		assert.equal(b.pending(), theirs, 'their change is still staged: nothing of the failed calls joined it, nothing of theirs was dropped');
+		assert.deepEqual([ fs.readdirSync(b.conf), fs.readdirSync(b.shared) ], [ [ 'vantage' ], [ 'vantage' ] ]);
+	} finally {
+		fs.chmodSync(b.conf, 0o700);
+		fs.chmodSync(b.file, 0o600);
+	}
+	/* writable again: their commit applies their change, and no name of the calls that failed */
+	assert.deepEqual(b.run([ { commit: true } ]), [ true ]);
+	assert.equal(written(b.text()), NAMES_FILE.replace("config vantage 'main'\n", "config vantage 'main'\n\toption example 'draft'\n"));
+});
+
+test('libuci: naming reads what is committed; a change someone staged for the same section is theirs to commit', { skip: NO_LIBUCI }, () => {
+	const b = libuciBed();
+	/* staged: another name for the TV, a station of their own, and the port's section gone */
+	assert.deepEqual(b.run([ { stage: [ [ 'client1', 'name', 'Theirs' ], [ 'mine', 'client' ], [ 'mine', 'mac', '00:00:5e:00:53:23' ], [ 'mine', 'name', 'Staged' ], [ 'port1' ] ] } ]), [ true ]);
+	const theirs = b.pending();
+	assert.deepEqual(b.run([
+		{ call: 'set_alias', args: { mac: MAC, name: 'Ours' } },
+		/* not committed, so not there yet: a section of its own, under a name no committed section has */
+		{ call: 'set_alias', args: { mac: '00:00:5e:00:53:23', name: 'Lamp' } },
+		/* still there for the plugin, whatever is staged */
+		{ call: 'set_port', args: { device: 'lan3', name: 'Switch' } }
+	]), [ { ok: true, op: 'set', mac: MAC }, { ok: true, op: 'add', mac: '00:00:5e:00:53:23' }, { ok: true, op: 'set', device: 'lan3' } ]);
+	assert.equal(written(b.text()), "config vantage 'main'\n\nconfig client 'client1'\n\toption mac '00:00:5e:00:53:21'\n\toption name 'Ours'\n\n" +
+		"config port 'port1'\n\toption device 'lan3'\n\toption name 'Switch'\n\nconfig client 'client2'\n\toption mac '00:00:5e:00:53:23'\n\toption name 'Lamp'\n\n");
+	assert.equal(b.pending(), theirs);
+	/* their commit: their changes over the names, as over any commit made since they staged */
+	assert.deepEqual(b.run([ { commit: true } ]), [ true ]);
+	assert.equal(written(b.text()), "config vantage 'main'\n\nconfig client 'client1'\n\toption mac '00:00:5e:00:53:21'\n\toption name 'Theirs'\n\n" +
+		"config client 'client2'\n\toption mac '00:00:5e:00:53:23'\n\toption name 'Lamp'\n\nconfig client 'mine'\n\toption mac '00:00:5e:00:53:23'\n\toption name 'Staged'\n\n");
+	/* a change staged for a section the dashboard then removes does not stop their commit */
+	assert.deepEqual(b.run([ { stage: [ [ 'client2', 'icon', 'iot' ] ] }, { call: 'set_alias', args: { mac: '00:00:5e:00:53:23', name: '' } }, { commit: true } ]), [ true, { ok: true, op: 'delete', mac: '00:00:5e:00:53:23' }, true ]);
+	assert.equal(written(b.text()), "config vantage 'main'\n\nconfig client 'client1'\n\toption mac '00:00:5e:00:53:21'\n\toption name 'Theirs'\n\n");
 });

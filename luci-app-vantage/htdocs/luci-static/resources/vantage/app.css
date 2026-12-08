@@ -1581,7 +1581,9 @@ html[data-darkmode="true"] .vt-app {
    without a link is quieter: a dashed outline, as a line that is down
    has on the path, with its text left readable */
 .vt-app .vt-ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.25rem), 1fr)); gap: var(--vt-sp-2); }
-.vt-app .vt-ports > .vt-empty-inline { grid-column: 1 / -1; }
+.vt-app .vt-ports > .vt-empty-inline, .vt-app .vt-ports > .vt-ports-foot { grid-column: 1 / -1; }
+/* the names kept for ports that are not here: a quiet last line, each a control (.vt-port-ref) */
+.vt-app .vt-ports-foot { display: flex; flex-wrap: wrap; gap: .125rem .625rem; margin: 0; }
 .vt-app .vt-port {
 	display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .125rem; min-width: 0;
 	margin: 0; padding: .5rem .625rem; border: 1px solid var(--vt-line); border-radius: var(--vt-r);

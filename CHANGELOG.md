@@ -22,9 +22,57 @@ packages are listed at
   browser's settings changed nothing. The page now scales with that
   setting as it does with Text size; with the browser's default of
   16 px it is the same as before.
+- **Theme: iStoreOS's QuickStart and Network Guide follow the theme's
+  dark mode** (#203, [@ET-010](https://github.com/ET-010)). The two apps
+  chose light or dark by the system's colour scheme, so under a dark
+  theme on a light system their cards stayed white with unreadable text,
+  and the other way round. Their own palettes now follow the theme's
+  switch on their pages, and the parts they colour by hand (the device
+  table, its pager and dialogs, the home tiles, Network Guide's
+  headings and code) are repainted under a dark theme. From QuickStart
+  0.18 its rebuilt home and device management follow the app's own
+  light/dark switch; charts keep the app's colours.
+- **Theme: a table that a page moves keeps its header in place.** Moved
+  into or out of a box that scrolls on its own, or when that box starts
+  or stops scrolling, its header stayed where it was until the window
+  was resized: behind the top bar, or a bar's height into the box.
+- **Theme: the Wireless scan's column titles stay at the top of the
+  dialog** while the list scrolls. They stood well down the dialog,
+  with networks passing above them.
+- **Theme: AntiBlock's Statistics wraps its long lines on phones in
+  every browser.** The System Log's phone rules reached that page too,
+  and a browser that cannot grow a text box showed its lines unwrapped.
+- **Theme: help boxes.** Moving from one (i) to another while the page
+  redrew its form could leave the second box closed, and a box could
+  open in the window's corner for an (i) that had just gone.
 - **Phones: nothing reaches past the screen's edge on a narrow phone**.
   On a 320 px touch screen the top bar's buttons and the dashboard's
   client cards were wider than the page.
+- **Dashboard: naming a device or a port leaves other people's unsaved
+  changes alone.** If someone had staged a change to
+  `/etc/config/vantage` with `uci set` and not committed it, saving a
+  name (or "Don't warn about its signal") committed it with the name,
+  and a name that could not be written threw it away. Their change now
+  stays staged until their own `uci commit`.
+- **Dashboard: a port's details.**
+  - A switch port that carries several VLANs lists the devices of all of
+    them, not only the first VLAN's.
+  - With too many devices to list, the details say so instead of "No
+    devices heard on this port"; where the Clients tile is hidden, "+N
+    more" opens the rest in place.
+  - The keyboard focus stays on the same device after a refresh, and
+    Escape closes a name form from any of its controls.
+  - A name saved for a port that is no longer reported is listed at the
+    bottom of the Ports tile and can be removed from that port's details.
+- **Dashboard: Top talkers.** An empty tile no longer says that ports
+  are shared, or that nobody is moving data, when it cannot tell; the
+  shares shown never add up to more than 100 %.
+- **Qualcomm `qcawificfg80211` radios: no false rates.** A station the
+  driver reports without byte counters shows no rate, instead of
+  0 bit/s or a spike of several Gbit/s when the counters come back.
+- **Tailscale add-on: "Routes from other devices" counts every route.**
+  A device that serves more than sixteen was counted as sixteen, so
+  "+n more" came out too low.
 - **Network path: every address of this device** (#213,
   [@hrw](https://github.com/hrw)). The device's node showed one address,
   whatever the number of its networks. It now counts the others beside
@@ -48,7 +96,8 @@ packages are listed at
   light and dark in the page, Safari 26 kept its status area and the
   strip around its toolbar in the other theme's colour. The top bar and
   the phone's bottom bar are solid there now, which is what Safari takes
-  its colours from; other browsers keep the frosted bars.
+  its colours from, and in Safari on Apple Vision Pro, which a stylesheet
+  cannot tell from an iPad; every other browser keeps the frosted bars.
 - **Dashboard: Top talkers ranks a paired access point's clients too**
   (#204, [@MohdMusab](https://github.com/MohdMusab)). With
   `luci-app-vantage-aps` the Clients list showed a satellite's clients

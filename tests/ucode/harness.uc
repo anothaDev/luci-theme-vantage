@@ -9,7 +9,7 @@
 // base64 }) is written to the fake /sys/class/net (-D NET=<dir>) before
 // it runs, the bridges' tables as the kernel would hold them then.
 // Prints one JSON array with
-// { status, reply, sections, reverted } per case; sections are the
+// { status, reply, sections } per case; sections are the
 // committed config (unchanged when nothing was committed).
 'use strict';
 
@@ -33,7 +33,7 @@ for (let c in cases) {
 			if (type(NET) != 'string' || writefile(NET + '/' + br + '/brforward', b64dec(data)) == null)
 				die(sprintf('harness: cannot write brforward for %s', br));
 
-	global.STUB = { sections: json(sprintf('%J', orig)), committed: false, reverted: false, fail_commit: !!c.fail_commit, fail_set: c.fail_set, no_config: !!c.no_config, ubus: c.ubus ?? {}, wireless: c.wireless_uci, network: c.network_uci ?? 'no load', fdb: c.fdb, neigh: c.neigh, lookup: exists(c, 'lookup') ? c.lookup : 'no lookup', survey: exists(c, 'survey') ? c.survey : 'no survey', ifaces: c.ifaces, stations: exists(c, 'stations') ? c.stations : 'no stations' };
+	global.STUB = { sections: json(sprintf('%J', orig)), committed: false, fail_commit: !!c.fail_commit, fail_set: c.fail_set, no_config: !!c.no_config, ubus: c.ubus ?? {}, wireless: c.wireless_uci, network: c.network_uci ?? 'no load', fdb: c.fdb, neigh: c.neigh, lookup: exists(c, 'lookup') ? c.lookup : 'no lookup', survey: exists(c, 'survey') ? c.survey : 'no survey', ifaces: c.ifaces, stations: exists(c, 'stations') ? c.stations : 'no stations' };
 
 	let m = obj[c.method], status = 0, reply = null;
 
@@ -52,7 +52,7 @@ for (let c in cases) {
 			reply = m.call({ args: c.args ?? {} });
 	}
 
-	push(out, { status, reply, sections: global.STUB.committed ? global.STUB.sections : orig, reverted: global.STUB.reverted });
+	push(out, { status, reply, sections: global.STUB.committed ? global.STUB.sections : orig });
 }
 
 print(sprintf('%J', out), '\n');

@@ -632,7 +632,10 @@ function checkPluginSource(src) {
 	assert.match(src, /\breadfile\(BOARD, BOARD_MAX\)/, 'board.json read with its bound');
 
 	/* uci: four cursors made without arguments, `uci` on CONFIG
-	   ('vantage': store_name, for set_alias and set_port, and set_quiet), `wl`, which only loads
+	   ('vantage': store_name, for set_alias and set_port, and set_quiet), which it loads by its
+	   path alone (CONFIG_FILE: libuci keeps no staged changes for a config loaded so; by its name it
+	   reads in what others staged, and a commit writes that too) and never reverts (a revert drops
+	   every change staged for the config, whoever staged it), `wl`, which only loads
 	   WIRELESS ('wireless') and walks its qcawifi (whether Wi-Fi DS is
 	   turned off, for stations), wifi-device and wifi-iface sections, and `nw`, which only loads NETWORK
 	   ('network') and walks its switch_vlan sections; every other mention
@@ -641,11 +644,13 @@ function checkPluginSource(src) {
 		`"cursor" may appear only on its import and the four cursor() lines${REWORD}`);
 	const body = src.replace(/^.*\bcursor\b.*$/gm, '');
 	assert.match(src, /^const CONFIG = 'vantage';$/m);
+	assert.match(src, /^const CONFIG_FILE = '\/etc\/config\/vantage';$/m);
+	assert.equal([ ...src.matchAll(/\bCONFIG_FILE\b/g) ].length, 3, `CONFIG_FILE: its definition and the two loads${REWORD}`);
 	const calls = [ ...body.matchAll(/\buci\b(?:\.(\w+)\(([^,)]*))?/g) ];
 	assert.ok(calls.length >= 5, 'found the uci calls');
-	for (const m of calls) assert.equal(m[2], 'CONFIG', `"${m[0]}": "uci" may appear only as uci.<method>(CONFIG, ...)${REWORD}`);
+	for (const m of calls) assert.equal(m[2], (m[1] === 'load') ? 'CONFIG_FILE' : 'CONFIG', `"${m[0]}": "uci" may appear only as uci.load(CONFIG_FILE) and uci.<method>(CONFIG, ...)${REWORD}`);
 	/* a new section is set under a name of the plugin's choosing (free_name): the name libuci makes up for an added one can be a section's that is there, whose options the new one's would replace */
-	assert.deepEqual([ ...new Set(calls.map(m => m[1])) ].sort(), [ 'commit', 'delete', 'foreach', 'load', 'revert', 'set' ], `the plugin's uci methods, and no add${REWORD}`);
+	assert.deepEqual([ ...new Set(calls.map(m => m[1])) ].sort(), [ 'commit', 'delete', 'foreach', 'load', 'set' ], `the plugin's uci methods, and no add or revert${REWORD}`);
 	assert.match(src, /^const WIRELESS = 'wireless';/m);
 	assert.deepEqual([ ...body.matchAll(/\bwl\b(?:\.(\w+)\(([^,)]*))?/g) ].map(m => m[0]), [ 'wl.load(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS' ],
 		`"wl" may appear only as wl.load(WIRELESS) and three wl.foreach(WIRELESS, ...)${REWORD}`);
@@ -734,8 +739,12 @@ test('the plugin source rules catch writes, other configs and calls, and names p
 		'third cursor': add('let w = cursor(); w.load(\'network\');'),
 		'write through wl': add('wl.set(WIRELESS, \'x\', \'encryption\', \'none\');'),
 		'wl by reference': add('let w2 = wl;'),
-		'uci by reference': plugin.replace('\tif (!uci.load(CONFIG))\n', '\tlet u = uci; u.set(\'wireless\', \'x\', \'encryption\', \'none\');\n\tif (!uci.load(CONFIG))\n'),
-		'uci on wireless': plugin.replace('\tif (!uci.load(CONFIG))\n', '\tif (!uci.load(WIRELESS))\n'),
+		'uci by reference': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tlet u = uci; u.set(\'wireless\', \'x\', \'encryption\', \'none\');\n\tif (!uci.load(CONFIG_FILE))\n'),
+		'uci on wireless': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tif (!uci.load(WIRELESS))\n'),
+		'the names loaded by name, with what others staged': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tif (!uci.load(CONFIG))\n'),
+		'another file loaded as the names': plugin.replace('const CONFIG_FILE = \'/etc/config/vantage\';', 'const CONFIG_FILE = \'/etc/config/wireless\';'),
+		'the names\' path given another value': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tCONFIG_FILE = \'/etc/config/wireless\';\n\tif (!uci.load(CONFIG_FILE))\n'),
+		'a revert, which drops what others staged': plugin.replace('\tif (!uci.commit(CONFIG))\n', '\tif (!uci.commit(CONFIG) && uci.revert(CONFIG))\n'),
 		'a section added under a made-up name': plugin.replace('ok = uci.set(CONFIG, sid, kind);', 'sid = uci.add(CONFIG, kind);'),
 		'nw on wireless': plugin.replace('nw.load(NETWORK)', 'nw.load(WIRELESS)'),
 		'nw walks interfaces': plugin.replace('nw.foreach(NETWORK, \'switch_vlan\'', 'nw.foreach(NETWORK, \'interface\''),

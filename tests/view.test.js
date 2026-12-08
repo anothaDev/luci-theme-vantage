@@ -1762,6 +1762,69 @@ test('a qcawificfg80211 radio from the config: its stations\' traffic from luci.
 	}
 });
 
+test('a qcawificfg80211 station the driver answers for without its byte counters has no byte sample: no rate of iwinfo\'s 0, as 0 bit/s or against the driver\'s bytes', async () => {
+	const ifc = ifname => ({ ifname, section: ifname, config: { mode: 'ap', ssid: 'Home' } });
+	const sta = mac => ({ mac, signal: -50, rx: { bytes: 0, packets: 0, rate: 866700 }, tx: { bytes: 0, packets: 0, rate: 866700 } });
+	const saved = { L: global.L, window: global.window, now: Date.now };
+	const A = '00:00:5e:00:53:01', B = '00:00:5e:00:53:02';
+	let t = 1.8e12, counters = {};
+	Date.now = () => t;
+	global.L = { env: {}, require: () => new Promise(() => {}), resolveDefault: (p, d) => Promise.resolve(p).then(v => v == null ? d : v, () => d) };
+	global.window = { sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: () => null, setItem() {} } };
+	const calls = {
+		'luci.vantage wireless': () => Promise.resolve({ wifi0: { up: false, pending: false, disabled: false, source: 'config', config: { band: '5g' }, interfaces: [ ifc('ath0') ] } }),
+		'system info': () => Promise.resolve({ localtime: t / 1000 }),
+		'iwinfo assoclist': device => Promise.resolve(device === 'ath0' ? [ sta(A), sta(B) ] : []),
+		'iwinfo info': () => Promise.resolve({ channel: 36, frequency: 5180, bssid: '00:00:5E:00:53:A0', ssid: 'Home' }),
+		'luci.vantage stations': () => Promise.resolve(counters)
+	};
+	Object.assign(REPLIES, calls);
+	try {
+		const self = Object.create(view);
+		self.initState({ board: {}, canWrite: false, canRdns: false, mdns: null });
+		/* one poll every 5 s with what the driver answers then -> [ A's rate, B's rate, whose A's bytes are ] */
+		const poll = async reply => {
+			counters = reply;
+			const raw = await self.fetch();
+			self.ingest(raw);
+			t += 5000;
+			return [ self.st.staRates[A], self.st.staRates[B], self.m.clients.filter(c => c.mac === A)[0].bytesFrom, raw.assoc.ath0[0] ];
+		};
+		const b = n => ({ rx_bytes: 1000 * n, tx_bytes: 1000 * n, rx_packets: n, tx_packets: n });
+		await poll({ [A]: { rx_bytes: 1000, tx_bytes: 2000, rx_packets: 10, tx_packets: 20 }, [B]: b(1) });
+		assert.deepEqual((await poll({ [A]: { rx_bytes: 6000, tx_bytes: 12000, rx_packets: 60, tx_packets: 120 }, [B]: b(2) })).slice(0, 3), [ { rx: 8000, tx: 16000 }, { rx: 1600, tx: 1600 }, 'driver' ]);
+		/* the driver knows A's frames and gives no bytes for it: its packets are taken, its bytes are nobody's sample */
+		let r = await poll({ [A]: { rx_packets: 110, tx_packets: 220 }, [B]: b(3) });
+		assert.deepEqual([ r[3].rx.packets, r[3].tx.packets, r[3].counters ], [ 110, 220, 'none' ]);
+		assert.deepEqual(r.slice(0, 3), [ undefined, { rx: 1600, tx: 1600 }, 'none' ], 'no rate for A; B as before');
+		/* and again: still no rate, not 0 bit/s from iwinfo's 0 twice */
+		r = await poll({ [A]: { rx_packets: 160, tx_packets: 320 }, [B]: b(4) });
+		assert.deepEqual(r.slice(0, 3), [ undefined, { rx: 1600, tx: 1600 }, 'none' ]);
+		assert.deepEqual(self.m.clients.filter(c => c.mac === A).map(c => [ c.rxBytes, c.txBytes, c.rxPackets, c.txPackets ]), [ [ null, null, 160, 320 ] ], 'no totals either: its frames, not 0 bytes');
+		/* its bytes are back, 4 GB since it joined: a first sample, never several Gbit/s against a 0 the driver did not give */
+		r = await poll({ [A]: { rx_bytes: 4000000000, tx_bytes: 4100000000 }, [B]: b(5) });
+		assert.deepEqual(r.slice(0, 3), [ undefined, { rx: 1600, tx: 1600 }, 'driver' ]);
+		r = await poll({ [A]: { rx_bytes: 4000005000, tx_bytes: 4100010000 }, [B]: b(6) });
+		assert.deepEqual(r.slice(0, 3), [ { rx: 8000, tx: 16000 }, { rx: 1600, tx: 1600 }, 'driver' ], 'and rated from there');
+		/* bytes one way only are no sample either */
+		r = await poll({ [A]: { tx_bytes: 4100020000, rx_packets: 1, tx_packets: 1 }, [B]: b(7) });
+		assert.deepEqual([ r[0], r[2], r[3].rx.bytes, r[3].tx.bytes ], [ undefined, 'none', 0, 0 ], 'half a pair is not mixed with iwinfo\'s 0');
+		/* alone on the page without bytes: no rate at all, and the client lane leaves the interface to the poll */
+		const lone = Object.create(view);
+		lone.initState({ board: {}, canWrite: false, canRdns: false, mdns: null });
+		for (const p of [ 5, 9 ]) {
+			counters = { [A]: { rx_packets: p, tx_packets: p } };
+			lone.ingest(await lone.fetch());
+			t += 5000;
+			assert.equal(lone.st.staRates[A], undefined);
+		}
+		assert.deepEqual(lone.ratesWant(lone.m).ifs, [], 'iwinfo\'s 0 for ath0 are not traffic');
+	} finally {
+		global.L = saved.L; global.window = saved.window; Date.now = saved.now;
+		for (const k of Object.keys(calls)) delete REPLIES[k];
+	}
+});
+
 /* #166 at the full poll (no fast lane here): two lines, each on a device that carries a LAN's VLAN too */
 test('a line with VLANs to take off: the poll\'s rate, each line\'s history and its details leave them out', () => {
 	const saved = global.window, savedL = global.L;
@@ -4390,9 +4453,9 @@ test('a port\'s drawer (#196): what its cell says and the hosts on it; its name 
 	self.canWrite = false;
 	assert.deepEqual([ portDrawer(self, 'lan3').name, portDrawer(self, 'lan3').actions ], [ 'Upstairs access point', [] ]);
 	self.canWrite = true;
-	/* a port that is gone, or was never one: said, with no control */
+	/* a port that is gone, or was never one: said of that port (the others are still listed), with no control */
 	const gone = self.drawerPort('lan9');
-	assert.deepEqual(gone.body.map(n => n.textContent), [ 'No Ethernet ports are reported right now.' ]);
+	assert.deepEqual(gone.body.map(n => n.textContent), [ 'This port is not reported right now.' ]);
 
 	/* a swconfig switch: a chip's port lists its VLAN device's hosts and has no name; the VLAN's device has, by itself */
 	const lan = n => ({ num: n, role: 'lan', index: n });
@@ -4422,6 +4485,78 @@ test('a port\'s drawer (#196): what its cell says and the hosts on it; its name 
 	assert.deepEqual([ o.name, o.hosts.map(n => n.textContent) ], [ hostile, [ hostile ] ]);
 	assert.ok(o.body.all().every(n => n.innerHTML === undefined), 'no markup from data');
 	assert.deepEqual(o.actions, [], 'no name for what is no device\'s name');
+}));
+
+test('a port\'s drawer: a swconfig trunk port lists the hosts of every VLAN device it is the one port of, each with its way to the wired list', () => withPatchDom(() => {
+	const lan = n => ({ num: n, role: 'lan', index: n });
+	const vlan = { devtype: 'vlan', up: true, carrier: true, 'link-supported': P_MODES };
+	const hosts = [ { mac: '00:00:5e:00:53:41', name: 'printer', port: 'eth0.10' }, { mac: '00:00:5e:00:53:42', name: 'camera', port: 'eth0.20' } ];
+	const sw = portsTile({ devs: { eth0: pEth(), eth1: pEth(), 'eth0.10': vlan, 'eth0.20': vlan, 'eth0.30': vlan }, lines: [], hosts,
+		switches: { 'eth0.10': { name: 'switch0', vlan: 10, ports: [ lan(3) ] }, 'eth0.20': { name: 'switch0', vlan: 20, ports: [ lan(3) ] }, 'eth0.30': { name: 'switch0', vlan: 30, ports: [ lan(3) ] } } });
+	Object.assign(sw, { closed: 0, closeDrawer() { this.closed++; } });
+	sw.m.wiredHosts = hosts;
+	assert.deepEqual(portCells(sw).map(c => [ c.name, c.hosts ]), [ [ 'eth1', [] ], [ 'LAN 3', [ '2 devices' ] ] ], 'the cell counts both');
+	const d = portDrawer(sw, 'switch0 3');
+	assert.deepEqual(d.hosts.map(n => n.textContent), [ 'printer', 'camera' ], 'the host on the second VLAN device too');
+	assert.ok(!d.body.textContent.includes('No devices heard'));
+	/* the wired list filters by one device: a control for each device with hosts, none for the VLAN without */
+	const show = d.body.find('vt-dactions')[1].children.filter(n => n.tag === 'button');
+	assert.deepEqual(show.map(b => b.textContent), [ 'Show the devices on eth0.10', 'Show the devices on eth0.20' ]);
+	show[1].on.click();
+	assert.deepEqual([ sw.closed, sw.shown ], [ 1, [ 'eth0.20' ] ]);
+	/* each VLAN device's own details are its own hosts, as before */
+	assert.deepEqual(portDrawer(sw, 'eth0.20').hosts.map(n => n.textContent), [ 'camera' ]);
+}));
+
+test('a port\'s drawer: a crowded forwarding table is said, not "No devices heard"; with the Clients tile hidden the rest of the hosts open in the drawer', () => withPatchDom(() => {
+	const empty = d => d.body.find('vt-empty-inline').map(n => n.textContent);
+	const CROWDED = [ 'Too many devices to list', 'The bridges have learned so many addresses that listing them here would strain this device.' ];
+	/* luci.vantage wired dumped nothing (crowded: true): what is on a bridge's port is not known */
+	const crowded = portsTile({ hosts: [] });
+	crowded.m.wiredHosts = [];
+	crowded.lastRaw = { fdbCrowded: true };
+	assert.deepEqual(empty(portDrawer(crowded, 'lan2')), CROWDED, 'the Clients list\'s own words');
+	/* a network's own port (no bridge) has its hosts from the neighbour table: what is said of it stays true */
+	crowded.m.routedDevs = [ 'lan2' ];
+	assert.deepEqual(empty(portDrawer(crowded, 'lan2')), [ 'No devices heard on this port' ]);
+	assert.deepEqual(empty(portDrawer(crowded, 'lan1')), CROWDED);
+	crowded.lastRaw = { fdbCrowded: false };
+	assert.deepEqual(empty(portDrawer(crowded, 'lan1')), [ 'No devices heard on this port' ]);
+
+	/* thirteen hosts on lan3: twelve listed, and the way to the rest */
+	const hosts = Array.from({ length: 13 }, (x, i) => ({ mac: '00:00:5e:00:53:' + (0x40 + i).toString(16), name: 'host' + (i + 1), port: 'lan3' }));
+	const self = portsTile({ hosts });
+	const rows = [];
+	Object.assign(self, { ui: { drawer: { kind: 'port', id: 'lan3' } }, closed: 0, painted: 0, closeDrawer() { this.closed++; }, paintDrawer() { this.painted++; } });
+	self.m.wiredHosts = hosts;
+	/* the Clients tile is laid out: its wired list has them all */
+	self.el.clients = { getClientRects: () => [ {} ] };
+	self.el.drawerBody = { querySelectorAll: () => rows };
+	let d = portDrawer(self, 'lan3');
+	let acts = d.body.find('vt-dactions')[1].children;
+	assert.deepEqual([ d.hosts.length, acts.map(n => [ n.tag, n.textContent ]) ], [ 12, [ [ 'button', 'Show the devices on lan3' ], [ 'span', '+1 more' ] ] ]);
+	acts[0].on.click();
+	assert.deepEqual([ self.closed, self.shown, self.painted ], [ 1, [ 'lan3' ], 0 ]);
+	/* the layout hides the Clients tile: no control leads to it; "+1 more" is one, and opens the rest here */
+	self.el.clients = { getClientRects: () => [] };
+	d = portDrawer(self, 'lan3');
+	acts = d.body.find('vt-dactions')[1].children;
+	assert.deepEqual([ d.hosts.length, acts.map(n => [ n.tag, n.getAttribute('type'), n.textContent ]) ], [ 12, [ [ 'button', 'button', '+1 more' ] ] ]);
+	const focused = [];
+	for (let i = 0; i < 13; i++) rows.push({ focus() { focused.push(i); } });
+	acts[0].on.click();
+	assert.deepEqual([ self.closed, self.shown, self.painted, self.ui.drawer ], [ 1, [ 'lan3' ], 1, { kind: 'port', id: 'lan3', all: true } ], 'the drawer stays open and is painted again; nothing is asked of the hidden list');
+	assert.deepEqual(focused, [ 12 ], 'the keyboard goes on to the first host that was not listed');
+	d = portDrawer(self, 'lan3');
+	assert.deepEqual([ d.hosts.map(n => n.textContent).slice(11), d.body.find('vt-dactions').length ], [ [ 'host12', 'host13' ], 1 ], 'all thirteen, and nothing more to open');
+	/* a poll's repaint keeps them open; another port's details, or this one's opened again, start at twelve */
+	assert.equal(portDrawer(self, 'lan3').hosts.length, 13);
+	self.ui.drawer = { kind: 'port', id: 'lan3' };
+	assert.equal(portDrawer(self, 'lan3').hosts.length, 12);
+	/* twelve or fewer with the tile hidden: all are listed, and there is no control to nowhere */
+	self.m.wiredHosts = hosts.slice(0, 12);
+	d = portDrawer(self, 'lan3');
+	assert.deepEqual([ d.hosts.length, d.body.find('vt-dactions').length ], [ 12, 1 ]);
 }));
 
 test('a port\'s name (#196): the form a device\'s name has, with an access point among its icons; saved by set_port, the names read again after every outcome', async () => {
@@ -4492,7 +4627,109 @@ test('a port\'s name (#196): the form a device\'s name has, with an access point
 	/* one way to save a port's name */
 	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
 	assert.equal([ ...src.matchAll(/callSetPort\(/g) ].length, 1);
-	assert.equal([ ...src.matchAll(/self\.savePort\(/g) ].length, 1, 'only the form saves');
+	assert.equal([ ...src.matchAll(/\.savePort\(/g) ].length, 2, 'the form saves, and the removal of a name whose port is not here');
+	assert.match(src, /\n\tdropPortName: function\(dev\) \{[\s\S]*?\n\t\tthis\.savePort\(dev, '', null\)\.then\(/, 'an empty name, nothing else');
+});
+
+test('a name kept for a port that is not reported any more: the Ports tile leads to that port\'s details, which say so of that port and remove the name', async () => {
+	const NAMES = () => [ { '.type': 'port', device: 'lan3', name: 'Upstairs access point', icon: 'ap' },
+		{ '.type': 'port', device: 'eth5', name: 'Workshop' }, { '.type': 'port', device: 'eth0.7', name: 'Camera VLAN' } ];
+	const portMap = list => load('vantage.names').portMap(list);
+	const body = c => { const b = new PNode('div'); for (const x of [].concat(c.body)) if (x instanceof FNode) b.appendChild(x); return b; };
+	const title = c => { const t = new PNode('div'); for (const x of [].concat(c.title)) if (x instanceof FNode) t.appendChild(x); return [ t.find('vt-drawer-name')[0].textContent, t.find('vt-drawer-sub')[0].textContent ]; };
+	const calls = [];
+	let self, done;
+	withPatchDom(() => {
+		/* lan3 is a port of the tile; the adapter eth5 was unplugged, and nobody is heard on eth0.7: nothing leads to their details */
+		self = Object.assign(Object.create(dview), { st: { devRates: Object.create(null) }, el: { ports: new PNode('div'), portsSum: new PNode('span') }, shown: [], canWrite: true, portNames: portMap(NAMES()) });
+		portsTile({}, self);
+		const foot = () => self.el.ports.find('vt-ports-foot');
+		assert.deepEqual(self.portsGone(), [ 'eth0.7', 'eth5' ]);
+		assert.equal(foot().length, 1, 'one last line in the tile');
+		assert.deepEqual(foot()[0].children.map(n => [ n.tag, n.getAttribute('class'), n.textContent ]), [
+			[ 'span', null, 'Named ports not reported right now:' ], [ 'button', 'vt-port-ref', 'Camera VLAN · eth0.7' ], [ 'button', 'vt-port-ref', 'Workshop · eth5' ] ]);
+		assert.equal(self.el.ports.children[self.el.ports.children.length - 1], foot()[0], 'after the cells');
+		assert.deepEqual(portCells(self).map(c => c.name), [ 'lan1', 'lan2', 'Upstairs access point', 'lan4', 'wan' ], 'the cells as they were');
+		foot()[0].children[2].on.click();
+		assert.deepEqual(self.opened, [ [ 'port', 'eth5' ] ], 'its details, as a cell opens a port\'s');
+		/* a poll with the same ports and names keeps the line and its controls; a host heard on eth0.7 takes it off the line */
+		const kept = foot()[0];
+		portsTile({}, self);
+		assert.equal(foot()[0], kept);
+		self.m.wiredHosts = [ { mac: '00:00:5e:00:53:51', name: 'camera', port: 'eth0.7' } ];
+		self.paintPorts();
+		assert.deepEqual(foot()[0].children.slice(1).map(n => n.textContent), [ 'Workshop · eth5' ]);
+		/* nothing where no such name exists, for a login that may not name things, or while a poll lists no port at all (nothing can be told then) */
+		self.portNames = portMap(NAMES().slice(0, 1));
+		portsTile({}, self);
+		assert.deepEqual([ self.portsGone(), foot().length ], [ [], 0 ]);
+		self.portNames = portMap(NAMES());
+		self.canWrite = false;
+		portsTile({}, self);
+		assert.equal(foot().length, 0);
+		self.canWrite = true;
+		portsTile({ devs: {} }, self);
+		assert.deepEqual([ self.portsGone(), self.el.ports.children.map(n => n.textContent) ], [ [], [ 'No Ethernet ports are reported right now.' ] ]);
+		portsTile({}, self);
+		assert.equal(foot().length, 1);
+		const css = fs.readFileSync(path.join(RES, 'vantage/app.css'), 'utf8');
+		assert.match(css, /\.vt-app \.vt-ports > \.vt-empty-inline, \.vt-app \.vt-ports > \.vt-ports-foot \{ grid-column: 1 \/ -1; \}/, 'the full width of the grid, as the tile\'s other line');
+
+		/* the details of a port that is not here: about that port, not "no ports" while four others are listed */
+		self.m.wiredHosts = [];
+		const gone = self.drawerPort('eth5');
+		assert.deepEqual(title(gone), [ 'Workshop', 'eth5' ], 'its name, and the device it was given to');
+		assert.deepEqual(body(gone).find('vt-empty-inline').map(n => n.textContent), [ 'This port is not reported right now.' ]);
+		/* removal only: one control, no form and no way to rename */
+		const controls = body(gone).all().filter(n => n.tag === 'button' || n.tag === 'input' || n.tag === 'a');
+		assert.deepEqual(controls.map(n => [ n.tag, n.getAttribute('type'), n.textContent ]), [ [ 'button', 'button', 'Remove name' ] ]);
+		assert.ok(body(gone).textContent.includes('Stored on this device in /etc/config/vantage'));
+		assert.equal(body(gone).find('vt-rename-slot').length, 0);
+		/* a port that never had a name, and a login that may not name things: said, with no control */
+		assert.deepEqual([ title(self.drawerPort('lan9')), body(self.drawerPort('lan9')).all().filter(n => n.tag === 'button').length ], [ [ 'lan9', 'Port' ], 0 ]);
+		self.canWrite = false;
+		assert.equal(body(self.drawerPort('eth5')).all().filter(n => n.tag === 'button').length, 0);
+		self.canWrite = true;
+		/* a port that is here keeps its details and its form */
+		assert.deepEqual(portDrawer(self, 'lan3').actions.map(b => b.textContent), [ 'Rename' ]);
+
+		/* removed through set_port with an empty name, as the form's "Remove name" sends it; the names are read again */
+		let reloads = 0, rerenders = 0, focused = 0;
+		Object.assign(self, { ui: { drawer: { kind: 'port', id: 'eth5' }, editing: null }, rerender() { rerenders++; },
+			loadAliases() { reloads++; return Promise.resolve({}); } });
+		self.el.drawerClose = { focus() { focused++; } };
+		const replies = [ () => Promise.resolve({ ok: false, error: 'failed' }), () => Promise.reject(new Error('RPCError')), () => Promise.resolve({ ok: true, op: 'delete', device: 'eth5' }) ];
+		REPLIES['luci.vantage set_port'] = (...a) => { calls.push(a); return replies[calls.length - 1](); };
+		const click = async () => { controls[0].on.click(); await new Promise(r => setTimeout(r, 0)); };
+		const said = () => withPatchDom(() => body(self.drawerPort('eth5')).find('vt-form-err').map(n => [ n.getAttribute('role'), n.textContent ]));
+		done = (async () => {
+			/* the device refused: said in the details, the name and its control stay */
+			/* a second click while the first is out sends nothing */
+			controls[0].on.click();
+			await click();
+			assert.deepEqual([ calls, reloads, rerenders ], [ [ [ 'eth5', '', '' ] ], 1, 1 ]);
+			assert.deepEqual(said(), [ [ 'alert', 'The device could not write /etc/config/vantage.' ] ]);
+			await click();
+			assert.deepEqual(said(), [ [ 'alert', 'Could not save the name (no permission or the device refused it).' ] ]);
+			assert.equal(focused, 0);
+			/* removed: nothing said, and the keyboard is on the details' Close (the control is gone with the name) */
+			self.loadAliases = () => { reloads++; self.portNames = portMap(NAMES().filter(s => s.device !== 'eth5')); return Promise.resolve({}); };
+			await click();
+			assert.deepEqual([ calls, reloads, rerenders, focused ], [ [ [ 'eth5', '', '' ], [ 'eth5', '', '' ], [ 'eth5', '', '' ] ], 3, 3, 1 ]);
+			assert.deepEqual(said(), []);
+			withPatchDom(() => {
+				assert.deepEqual([ title(self.drawerPort('eth5')), body(self.drawerPort('eth5')).all().filter(n => n.tag === 'button').length ], [ [ 'eth5', 'Port' ], 0 ]);
+				portsTile({}, self);
+				assert.deepEqual(self.el.ports.find('vt-ports-foot')[0].children.slice(1).map(n => n.textContent), [ 'Camera VLAN · eth0.7' ], 'and off the tile\'s line');
+			});
+		})();
+	});
+	try { await done; } finally { delete REPLIES['luci.vantage set_port']; }
+	/* no call and no poll of its own: the names the page has, against the ports and hosts of the poll */
+	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const fn = /\n\tportsGone: function\(\) \{[\s\S]*?\n\t\},\n/.exec(src)[0];
+	assert.doesNotMatch(fn, /\bcall[A-Z]\w*\(|rpc\.|L\.resolveDefault|fetch\(|poll\./);
+	assert.equal([ ...src.matchAll(/callSetPort\(/g) ].length, 1, 'one way to set_port: savePort');
 });
 
 test('a port\'s drawer: a deep link opens a port the device has or a wired host is on; a wired host\'s details lead to its port\'s', () => withPatchDom(() => {
@@ -4690,6 +4927,24 @@ test('top talkers: a paired access point\'s client is a row like the others, and
 	assert.deepEqual([ self.el.talkers.children[0] ].map(r => [ r.find('vt-talk-name')[0].textContent, via(r) ]), [ [ 'h2', 'via ap-hall' ] ]);
 }));
 
+test('top talkers: the shares shown never add up to more than 100 %', () => withFakeDom(() => {
+	const self = Object.create(dview);
+	const sta = (n, name) => ({ mac: '00:00:5e:00:53:a' + n, name, plainName: name, icon: 'phone', macLabel: '00:00:5E:00:53:A' + n });
+	self.m = talkModel({ wired: false, wiredHosts: [], clients: [ sta(1, 'phone'), sta(2, 'tablet'), sta(3, 'laptop') ] });
+	/* 33.5, 33.5 and 33 % of what the three move */
+	self.st = { devRates: {}, staRates: { '00:00:5e:00:53:a1': { rx: 35e3, tx: 300e3 }, '00:00:5e:00:53:a2': { rx: 0, tx: 335e3 }, '00:00:5e:00:53:a3': { rx: 30e3, tx: 300e3 } } };
+	self.st.talkers = self.talkers(self.m);
+	self.el = { talkers: new FNode('div') };
+	self.paintTalkers();
+	const rows = self.el.talkers.children;
+	const shown = rows.map(r => r.find('vt-talk-share')[0].textContent);
+	assert.deepEqual(rows.map(r => r.find('vt-talk-name')[0].textContent), [ 'phone', 'tablet', 'laptop' ]);
+	assert.deepEqual(shown, [ '34%', '33%', '33%' ], 'not 34, 34 and 33');
+	assert.equal(shown.reduce((n, t) => n + parseInt(t, 10), 0), 100);
+	/* the bars are the shares themselves */
+	assert.deepEqual(rows.map(r => r.find('vt-talk-fill')[0].style.width), [ '33.50%', '33.50%', '33.00%' ]);
+}));
+
 test('top talkers: without Wi-Fi the empty tile says why, and never names Wi-Fi', () => withFakeDom(() => {
 	const self = Object.create(dview);
 	const note = (m, rates) => {
@@ -4709,8 +4964,9 @@ test('top talkers: without Wi-Fi the empty tile says why, and never names Wi-Fi'
 	/* only the way to the gateway: no client either */
 	said.push(note(talkModel({ wiredHosts: [ every[3], every[4] ] }), TALK_RATES));
 	assert.equal(said[1], 'No clients connected.');
-	/* every host shares its port, here or on its access point: none can be measured */
-	said.push(note(talkModel({ wiredHosts: shared.concat(every[6]) }), TALK_RATES));
+	/* every host shares its port here: none can be measured (one an access point lists without a rate may have a port
+	   to itself there: the next test) */
+	said.push(note(talkModel({ wiredHosts: shared }), TALK_RATES));
 	assert.equal(said[2], 'No device has a port to itself; traffic on a shared port is not counted per device.');
 	/* one has a port to itself and is idle, or not measured yet */
 	said.push(note(talkModel({ wiredHosts: shared.concat(every[0]) }), { lan2: { rx: 0, tx: 0 }, lan1: { rx: 7e6, tx: 7e6 } }));
@@ -4722,6 +4978,47 @@ test('top talkers: without Wi-Fi the empty tile says why, and never names Wi-Fi'
 	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [] })), 'No clients connected.');
 	/* and a host that moves data is a row */
 	assert.equal(note(talkModel(), TALK_RATES), null);
+}));
+
+test('top talkers: the empty tile says no more than it knows: an access point\'s host without a rate may share its port there or wait for a second sample, and a paired access point itself is nobody to rank', () => withFakeDom(() => {
+	const self = Object.create(dview);
+	const note = (m, staRates) => {
+		self.m = m;
+		self.st = { devRates: {}, staRates: staRates || {} };
+		self.st.talkers = self.talkers(m);
+		self.el = { talkers: new FNode('div') };
+		self.paintTalkers();
+		return self.st.talkers.length ? null : self.el.talkers.children[0].textContent;
+	};
+	const NO_RATES = 'No traffic rates for the connected devices right now.', SHARED = 'No device has a port to itself; traffic on a shared port is not counted per device.';
+	const IDLE = 'Nobody is moving data right now.', NONE = 'No clients connected.';
+	const every = talkModel().wiredHosts, shared = every.filter(h => h.shared), unrated = every[6];
+	assert.deepEqual([ unrated.name, unrated.ap.rate ], [ 'h7', null ]);
+	/* ap-hall's one wired host on its first report: the report has no rate before its second counter sample, and none for a shared port either */
+	assert.equal(note(talkModel({ wiredHosts: [ unrated ] })), NO_RATES, 'not "no device has a port to itself": it may have');
+	assert.equal(note(talkModel({ wiredHosts: shared.concat(unrated) })), NO_RATES, 'nor beside hosts that do share a port here');
+	/* a host on a shared port here that ap-hall lists without a rate: the same doubt */
+	const behind = Object.assign({}, shared[0], { behind: { id: AP_ID, name: 'ap-hall', addr: '192.0.2.10', port: 'lan2', speed: null, rate: null } });
+	assert.equal(note(talkModel({ wiredHosts: [ behind, shared[1] ] })), NO_RATES);
+	/* hosts that share a port of this device and nothing else: none can be measured, as before */
+	assert.equal(note(talkModel({ wiredHosts: shared })), SHARED);
+	/* the second sample is in: the host has its port there alone, and is idle */
+	const rated = Object.assign({}, unrated, { ap: Object.assign({}, unrated.ap, { rate: { rx: 0, tx: 0 } }) });
+	assert.equal(note(talkModel({ wiredHosts: shared.concat(rated) })), IDLE);
+
+	/* a paired access point that is the only station here (a wireless link): it is not ranked, so nobody is; its busy link says nothing of "nobody" */
+	const link = { mac: '00:00:5e:00:53:b0', name: 'ap-hall radio' }, phone = { mac: '00:00:5e:00:53:a1', name: 'phone' };
+	const paired = [ { id: AP_ID, name: 'ap-hall', mac: '00:00:5e:00:53:b0', macs: [] } ];
+	const busy = { '00:00:5e:00:53:b0': { rx: 40e6, tx: 9e6 } };
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link ], accessPoints: paired }), busy), NONE);
+	/* its wired host without a rate yet: the doubt again, not "nobody is moving data" */
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [ unrated ], clients: [ link ], accessPoints: paired }), busy), NO_RATES);
+	/* a station of this device's own beside it, idle: as before */
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link, phone ], accessPoints: paired }), busy), IDLE);
+	/* a station by another address the access point calls its own is the access point too */
+	assert.equal(note(talkModel({ wired: false, wiredHosts: [], clients: [ link ], accessPoints: [ { id: AP_ID, name: 'ap-hall', mac: '00:00:5e:00:53:b9', macs: [ link.mac ] } ] }), busy), NONE);
+	/* the ranking is as SPEC has it: the access point itself in no row, however busy */
+	assert.deepEqual(self.st.talkers, []);
 }));
 
 /* ------------------------------------------ named devices that are offline */
@@ -5483,6 +5780,96 @@ test('details: a poll rebuilds them, but not under a selected text, and the focu
 		assert.equal(made.length, 5);
 	} finally { global.window = saved.window; if (saved.document === undefined) delete global.document; else global.document = saved.document; }
 });
+
+test('details: after a poll the focus is on the same host\'s row, wherever it is now, and on no other host\'s', () => {
+	const saved = { window: global.window, document: global.document };
+	const self = Object.create(dview);
+	const A = '00:00:5e:00:53:a1', B = '00:00:5e:00:53:b2', C = '00:00:5e:00:53:c3';
+	const ctl = mac => ({ mac: mac || null, focused: 0, focus() { this.focused++; }, getAttribute(k) { return k === 'data-mac' ? this.mac : null; } });
+	/* a link, then a row a host (a port's or a radio's list) */
+	let controls = [ ctl(), ctl(A), ctl(B) ], next = () => controls;
+	const body = { contains: () => false, querySelectorAll: () => controls, get childNodes() { return []; }, set childNodes(v) { controls = next(); } };
+	const focus = () => controls.map(c => [ c.mac, c.focused ]);
+	self.ui = { drawer: { kind: 'device', id: 'device' }, editing: null };
+	self.el = { drawer: { hidden: false }, drawerTitle: {}, drawerBody: body };
+	self.drawerDevice = () => ({ title: [], body: [] });
+	global.window = {};
+	global.document = { activeElement: null };
+	try {
+		/* the keyboard is on A's row; the poll lists B first: as many rows as before, in another order */
+		global.document.activeElement = controls[1];
+		next = () => [ ctl(), ctl(B), ctl(A) ];
+		self.paintDrawer();
+		assert.deepEqual(focus(), [ [ null, 0 ], [ B, 0 ], [ A, 1 ] ], 'Enter still opens A, not the host that took its place');
+		/* A left and C came: as many rows again, none of them A's. No host has the focus rather than another one */
+		global.document.activeElement = controls[2];
+		next = () => [ ctl(), ctl(B), ctl(C) ];
+		self.paintDrawer();
+		assert.deepEqual(focus(), [ [ null, 0 ], [ B, 0 ], [ C, 0 ] ]);
+		/* a row came before it: the count changed, the host is the same */
+		global.document.activeElement = controls[2];
+		next = () => [ ctl(), ctl(A), ctl(B), ctl(C) ];
+		self.paintDrawer();
+		assert.deepEqual(focus(), [ [ null, 0 ], [ A, 0 ], [ B, 0 ], [ C, 1 ] ]);
+		/* a control that is no host's row keeps its place, as before */
+		global.document.activeElement = controls[0];
+		next = () => [ ctl(), ctl(C), ctl(B), ctl(A) ];
+		self.paintDrawer();
+		assert.deepEqual(focus(), [ [ null, 1 ], [ C, 0 ], [ B, 0 ], [ A, 0 ] ]);
+	} finally { global.window = saved.window; if (saved.document === undefined) delete global.document; else global.document = saved.document; }
+	/* the rows say whose they are: a port's hosts and a radio's clients */
+	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	assert.equal([ ...src.matchAll(/'class': 'vt-dlist-row', 'data-mac': \w\.mac, /g) ].length, [ ...src.matchAll(/'class': 'vt-dlist-row'/g) ].length);
+	withPatchDom(() => {
+		const hosts = P_HOSTS.map((h, i) => Object.assign({ name: 'host' + i }, h));
+		const port = portsTile({ hosts });
+		port.m.wiredHosts = hosts;
+		assert.deepEqual(portDrawer(port, 'lan3').hosts.map(n => n.getAttribute('data-mac')), [ '00:00:5e:00:53:12', '00:00:5e:00:53:13', '00:00:5e:00:53:14' ]);
+	});
+});
+
+test('a name\'s form: Escape anywhere in it closes the form and not the details, and the keyboard is back on the control that opened it', () => withFakeDom(() => {
+	const f = Object.create(dview);
+	let painted = 0;
+	f.ui = { drawer: { kind: 'port', id: 'lan3' }, editing: null };
+	f.portNames = load('vantage.names').portMap([ { '.type': 'port', device: 'lan3', name: 'Upstairs access point', icon: 'ap' } ]);
+	/* the details as a poll or a cancelled form paints them: a control for the name and the form's slot, both built anew */
+	f.paintDrawer = function() { painted++; this.el.renameBtn = new FNode('button'); this.el.renameSlot = new FNode('div'); };
+	const open = () => {
+		const slot = new FNode('div');
+		f.el = { renameBtn: new FNode('button'), renameSlot: slot };
+		f.startPortRename('lan3');
+		return slot;
+	};
+	const key = (node, k) => { const ev = { key: k, target: node, stopped: 0, prevented: 0, stopPropagation() { this.stopped++; }, preventDefault() { this.prevented++; } }; return ev; };
+	/* from an icon's button, from Save, from Cancel and from the text field: the form's own handler has the key (a keydown bubbles to it) */
+	for (const pick of [ s => s.find('vt-icon-pick')[2], s => s.find('vt-btn-primary')[0], s => s.find('vt-btn')[1], s => s.find('vt-rename-input')[0] ]) {
+		const slot = open(), form = slot.find('vt-rename')[0], from = pick(slot), before = painted;
+		assert.ok(from instanceof FNode);
+		assert.equal(typeof form.on.keydown, 'function', 'one handler on the whole form');
+		const ev = key(from, 'Escape');
+		form.on.keydown(ev);
+		assert.deepEqual([ f.ui.editing, slot.children.length, painted - before ], [ null, 0, 1 ], 'the form is gone and the details are painted again');
+		assert.deepEqual([ ev.stopped, ev.prevented ], [ 1, 1 ], 'the key goes no further: the page\'s handler would close the details');
+		assert.equal(global.document.activeElement, f.el.renameBtn, 'on Rename, as it is now');
+		assert.deepEqual(f.ui.drawer, { kind: 'port', id: 'lan3' }, 'the details stay open');
+	}
+	/* any other key is the control's own */
+	const slot = open(), form = slot.find('vt-rename')[0], other = key(slot.find('vt-icon-pick')[0], 'Enter');
+	form.on.keydown(other);
+	assert.deepEqual([ f.ui.editing, other.stopped, other.prevented ], [ { port: 'lan3' }, 0, 0 ]);
+	/* the text field's own handler leaves Escape to the form's (it would stop the key there, and run this twice) */
+	const input = slot.find('vt-rename-input')[0], esc = key(input, 'Escape');
+	input.on.keydown(esc);
+	assert.deepEqual([ f.ui.editing, esc.stopped ], [ { port: 'lan3' }, 0 ]);
+	/* Cancel's click ends the same way */
+	slot.find('vt-btn')[1].on.click();
+	assert.equal(f.ui.editing, null);
+	assert.equal(global.document.activeElement, f.el.renameBtn);
+	/* every details view that has the form names its control */
+	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	assert.equal([ ...src.matchAll(/var rename = this\.el\.renameBtn = /g) ].length, [ ...src.matchAll(/this\.el\.renameSlot = E\(/g) ].length);
+}));
 
 test('leaf rows: five, then "+n more" opens the rest and "Show fewer" closes them again', () => withFakeDom(() => {
 	const v = loadView({ content: (el, kids) => { el.kids = kids; } });

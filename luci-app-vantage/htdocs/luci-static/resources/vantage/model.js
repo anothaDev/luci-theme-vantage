@@ -1266,11 +1266,13 @@ return baseclass.extend({
 	   member that was only guessed. A swconfig VLAN's hosts and line are
 	   one switch port's only where the VLAN has one port, or one with a
 	   link.
-	   -> [ { id, name, kind: 'dsa' | 'eth' | 'switch', dev, link, speed,
-	          counters, hosts, lines: [ interface ], sw } ] in name order,
-	   the swconfig ports last, MAX_PORTS at most. id: the device's name,
-	   or '<switch> <number>' (no device has a space in its name); dev:
-	   the device whose hosts are this port's, or null; link: true, false
+	   -> [ { id, name, kind: 'dsa' | 'eth' | 'switch', dev, devs, link,
+	          speed, counters, hosts, lines: [ interface ], sw } ] in name
+	   order, the swconfig ports last, MAX_PORTS at most. id: the device's
+	   name, or '<switch> <number>' (no device has a space in its name);
+	   devs: the devices whose hosts are this port's (a swconfig port's:
+	   the device of every VLAN it is the one port of), dev the first of
+	   them, or null; link: true, false
 	   or null (a switch that has not answered); counters: { rxErrors,
 	   txErrors, rxDropped, txDropped, collisions } since boot, null for
 	   a swconfig port (it has none here); hosts: null where they cannot
@@ -1305,7 +1307,7 @@ return baseclass.extend({
 			if (self.isWireless(n, d, wirelessNames)) return;
 			var s = obj(d.statistics), link = d.carrier === true ? true : d.carrier === false ? false : null;
 			out.push(byDev[n] = {
-				id: n, name: fmt.safeText(n, 32), kind: d.devtype === 'dsa' ? 'dsa' : 'eth', dev: n,
+				id: n, name: fmt.safeText(n, 32), kind: d.devtype === 'dsa' ? 'dsa' : 'eth', dev: n, devs: [ n ],
 				link: link, speed: link ? self.parseSpeed(d.speed) : null,
 				counters: { rxErrors: count(s.rx_errors), txErrors: count(s.tx_errors), rxDropped: count(s.rx_dropped), txDropped: count(s.tx_dropped), collisions: count(s.collisions) },
 				hosts: 0, lines: [], sw: null
@@ -1319,11 +1321,14 @@ return baseclass.extend({
 			var one = sw.ports.length === 1 ? sw.ports[0] : lit.length === 1 ? lit[0] : null;
 			sw.ports.forEach(function(p) {
 				var id = sw.name + ' ' + p.num, e = bySw[id];
-				if (!e) out.push(e = bySw[id] = { id: id, name: p.label, kind: 'switch', dev: null, link: p.link, speed: p.speed, counters: null, hosts: null, lines: [], sw: { name: sw.name, num: p.num } });
+				if (!e) out.push(e = bySw[id] = { id: id, name: p.label, kind: 'switch', dev: null, devs: [], link: p.link, speed: p.speed, counters: null, hosts: null, lines: [], sw: { name: sw.name, num: p.num } });
 				/* a port tagged in several VLANs is the one port of each:
-				   its hosts are the first's, a line on any leaves through it */
-				if (p === one) only[dev] = e;
-				if (p === one && !e.dev) { e.dev = dev; e.hosts = 0; byVlan[dev] = e; }
+				   its hosts are those of each one's device (devs; dev is
+				   the first), a line on any leaves through it */
+				if (p !== one) return;
+				only[dev] = byVlan[dev] = e;
+				if (!e.dev) { e.dev = dev; e.hosts = 0; }
+				e.devs.push(dev);
 			});
 		});
 
@@ -1848,11 +1853,13 @@ return baseclass.extend({
 					gen: wifi.genName(std, ss.band),
 					rx: wifi.phy(rx),
 					tx: wifi.phy(tx),
-					rxBytes: num(rx.bytes), txBytes: num(tx.bytes),
 					/* whose byte counters: 'driver' where the view put
 					   the driver's in for iwinfo's 0 (qcawificfg80211,
-					   luci.vantage stations), else null (iwinfo's) */
-					bytesFrom: s.counters === 'driver' ? 'driver' : null,
+					   luci.vantage stations), 'none' where that driver
+					   answered for the station without them (no bytes
+					   then, not iwinfo's 0), else null (iwinfo's) */
+					rxBytes: s.counters === 'none' ? null : num(rx.bytes), txBytes: s.counters === 'none' ? null : num(tx.bytes),
+					bytesFrom: s.counters === 'driver' || s.counters === 'none' ? s.counters : null,
 					rxPackets: num(rx.packets), txPackets: num(tx.packets),
 					txRetries: num(tx.retries), txFailed: num(tx.failed),
 					connected: finite(s.connected_time) ? s.connected_time : null,

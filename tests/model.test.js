@@ -2696,6 +2696,31 @@ test('ports: a swconfig switch: its ports as the plugin maps them, each once; th
 		assert.ok(model.ports({ eth1: ethDev() }, none, state, [], [], []).every(x => !x.sw), JSON.stringify(none));
 });
 
+test('ports: a swconfig trunk: a port that is the one port of several VLANs has the hosts of each of their devices', () => {
+	const lan = n => ({ num: n, role: 'lan', index: n });
+	/* LAN 3 carries VLANs 10 and 20 tagged and is the one port of each; VLAN 30 is on LAN 1 and LAN 2, both with a link */
+	const switches = {
+		'eth0.10': { name: 'switch0', vlan: 10, ports: [ lan(3) ] },
+		'eth0.20': { name: 'switch0', vlan: 20, ports: [ lan(3) ] },
+		'eth0.30': { name: 'switch0', vlan: 30, ports: [ lan(1), lan(2) ] }
+	};
+	const vlan = { devtype: 'vlan', up: true, carrier: true, 'link-supported': PORT_MODES };
+	const devs = { eth0: ethDev(), 'eth0.10': vlan, 'eth0.20': vlan, 'eth0.30': vlan };
+	const st = (n, link) => ({ port: n, link, speed: link ? 1000 : 0, duplex: true });
+	const state = { switch0: [ st(0, true), st(1, true), st(2, true), st(3, true) ] };
+	const hosts = [ { mac: '00:00:5e:00:53:41', port: 'eth0.10' }, { mac: '00:00:5e:00:53:42', port: 'eth0.20' }, { mac: '00:00:5e:00:53:43', port: 'eth0.20' }, { mac: '00:00:5e:00:53:44', port: 'eth0.30' } ];
+	const p = model.ports(devs, switches, state, [], hosts, []);
+	assert.deepEqual(p.map(x => [ x.id, x.dev, x.devs, x.hosts ]), [
+		[ 'switch0 1', null, [], null ], [ 'switch0 2', null, [], null ],
+		[ 'switch0 3', 'eth0.10', [ 'eth0.10', 'eth0.20' ], 3 ]
+	], 'the hosts of both VLAN devices are behind LAN 3; VLAN 30\'s cannot be told apart by port');
+	/* a VLAN that also reaches another port with a link is not that port's alone: its device stays out of the set */
+	const mixed = model.ports(devs, Object.assign({}, switches, { 'eth0.20': { name: 'switch0', vlan: 20, ports: [ lan(2), lan(3) ] } }), state, [], hosts, []);
+	assert.deepEqual(mixed.map(x => [ x.id, x.devs, x.hosts ])[2], [ 'switch0 3', [ 'eth0.10' ], 1 ]);
+	/* a port that is a device lists its own */
+	assert.deepEqual(model.ports({ eth0: ethDev(), eth1: ethDev() }, {}, {}, [], [], []).map(x => [ x.dev, x.devs ]), [ [ 'eth0', [ 'eth0' ] ], [ 'eth1', [ 'eth1' ] ] ]);
+});
+
 test('ports: the wired hosts learned on a port are counted on it, a paired access point\'s on none', () => {
 	const devs = { eth0: ethDev(), lan1: dsaDev(), lan2: dsaDev(), lan3: dsaDev(), 'lan3.20': { devtype: 'vlan', up: true, carrier: true, 'link-supported': PORT_MODES } };
 	const hosts = [ { mac: 'a', port: 'lan1' }, { mac: 'b', port: 'lan2' }, { mac: 'c', port: 'lan2' }, { mac: 'd', port: 'lan2' },

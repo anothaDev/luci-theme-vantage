@@ -97,10 +97,12 @@ test('form chrome: never stands between LuCI nodes, never changes their text', (
 	/* a page or section intro too; one folded before a view put a control
 	   into it loses the fold's marks, or it would stay cut with no button */
 	assert.ok(intro.includes("\t\tif (!desc.textContent.trim() || desc.querySelector(HELP_NOT)) {\n\t\t\tdesc.removeAttribute('data-v-help');\n\t\t\tdesc.removeAttribute('data-v-end');\n\t\t\treturn;\n\t\t}\n\t\tdesc.insertBefore("));
-	/* and the box of a button a view removed is closed, never asked for its parent */
-	assert.ok(src.includes("\tdecorateForms() {\n\t\t/* a view that rewrote a description took its (i) with it: the box\n\t\t   that button opened has nothing to belong to */\n\t\tif (this.helpBtn && !this.helpBtn.isConnected) this.closeHelp(false);\n"));
+	/* and the box of a button a view removed is closed, never asked for its parent
+	   (closed by the theme: a hover that waits on another button stays, tests/theme-help.test.js) */
+	assert.match(src, /\tdecorateForms\(\) \{\n(?:\t\t(?:\/\*|   )[^\n]*\n)*\t\tif \(this\.helpBtn && !this\.helpBtn\.isConnected\) this\.closeHelp\(false, true\);\n/);
 	assert.ok(src.includes("\t\t\tif (intro && intro.matches('.cbi-map-descr, .cbi-section-descr') && intro.contains(ev.target)) return;\n"));
-	assert.ok(src.includes("window.setTimeout(() => { if (btn.isConnected) this.openHelp(btn, desc, false, false); }, this.helpBtn ? 0 : 120);"));
+	/* a hover opens no box for a button that is gone, or no longer drawn */
+	assert.ok(src.includes("window.setTimeout(() => { if (btn.getClientRects().length) this.openHelp(btn, desc, false, false); }, this.helpBtn ? 0 : 120);"));
 	/* intro help goes inside the description, never beside it: ui.tabs finds
 	   a tab menu as its pane group's previous sibling */
 	assert.deepEqual(intro.match(placing), [ 'insertBefore' ]);

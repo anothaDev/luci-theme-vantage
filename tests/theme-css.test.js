@@ -393,6 +393,8 @@ test('VM sweep: log viewers keep their size on touch and wrap on phones; the fil
 	/* fields outside the page and its dialogs have the floor too: the login's, and the palette's at every width (#208) */
 	assert.ok(touch.sel.includes('.vt-login input'));
 	assert.match(bodyOf((s) => s === '.vt-pal-input'), /font:\s*400 max\(16px, var\(--fs-lg\)\)\/1 var\(--font\)/);
+	/* and it gives way: a field is as wide as its size attribute at least, wider than a phone's palette at a larger Text size */
+	assert.match(bodyOf((s) => s === '.vt-pal-input'), /flex:\s*1 1 auto;\s*min-width:\s*0;/);
 	/* a text box's lines stay apart with larger text: 20 px as ever at the default sizes of 13 and 16 px */
 	const field = themeRules.find((r) => !r.media && r.sel.includes('.vt-main textarea') && r.sel.includes('.modal textarea') && /line-height:/.test(r.body));
 	assert.match(field.body, /line-height:\s*max\(1\.25rem, 1\.25em\)/);
@@ -403,6 +405,13 @@ test('VM sweep: log viewers keep their size on touch and wrap on phones; the fil
 	assert.match(bodyOf((s) => s === '#content_syslog > div:has(> :is(input, select)) > *'), /margin:\s*0\s*!important/);
 });
 
+/* the log's own rules reach the text box that follows LuCI's Scroll
+   button row (System Log, Kernel Log, an app's log page) and no other:
+   luci-app-antiblock's Statistics has a text box alone in #content_syslog,
+   with no Scroll to tail to reach, and on a phone without field-sizing its
+   long lines were left unwrapped */
+const LOG_BOX = '#content_syslog > div + textarea';
+
 test('a wrapped System or Kernel Log grows to its text, so Scroll to tail and head reach its ends (#195)', () => {
 	/* LuCI gives the log a row per line and its buttons scroll the page past
 	   it: wrapped into those rows, the box scrolled inside and the page
@@ -410,19 +419,32 @@ test('a wrapped System or Kernel Log grows to its text, so Scroll to tail and he
 	const wraps = themeRules.filter((r) => r.sel.includes('.vt-main textarea[readonly]') && /white-space:\s*pre-wrap/.test(r.body));
 	assert.ok(wraps.length);
 	for (const w of wraps)
-		assert.ok(themeRules.some((r) => r.media === w.media && r.sel.includes('#content_syslog > textarea') && /field-sizing:\s*content/.test(r.body)), 'the log wraps but keeps its rows: ' + w.media);
+		assert.ok(themeRules.some((r) => r.media === w.media && r.sel.includes(LOG_BOX) && /field-sizing:\s*content/.test(r.body)), 'the log wraps but keeps its rows: ' + w.media);
 	/* a browser without field-sizing cannot grow the box: there, and only
 	   there, the log keeps LuCI's unwrapped rows, which fit it */
-	const plain = themeRules.filter((r) => r.sel.includes('#content_syslog > textarea') && /white-space:\s*pre\s*!important/.test(r.body));
-	const guarded = themeCss.match(/@supports not \(field-sizing: content\) \{\s*#content_syslog > textarea \{\s*white-space: pre !important;\s*\}\s*\}/g) || [];
+	const plain = themeRules.filter((r) => r.sel.includes(LOG_BOX) && /white-space:\s*pre\s*!important/.test(r.body));
+	const guarded = themeCss.split('@supports not (field-sizing: content) {').slice(1).map((part) => /^\s*([^{}]+?)\s*\{\s*white-space: pre !important;\s*\}\s*\}/.exec(part));
 	assert.equal(plain.length, wraps.length);
 	assert.equal(guarded.length, plain.length, 'the log is unwrapped outside @supports not (field-sizing: content)');
+	for (const g of guarded) assert.equal(g && g[1], LOG_BOX, 'and nothing else is');
 	for (const w of wraps) assert.ok(plain.some((r) => r.media === w.media), 'no unwrapped log for: ' + w.media);
 	/* only the log: Diagnostics' output and an app's log (LuCI 24.10's
 	   LogreadBox, 25 rows that follow the tail) keep their rows */
 	for (const r of themeRules)
 		if (/field-sizing:\s*content/.test(r.body))
-			for (const s of r.sel) assert.ok(!/textarea/.test(s) || s === '#content_syslog > textarea', 'another text box grows: ' + s);
+			for (const s of r.sel) assert.ok(!/textarea/.test(s) || s === LOG_BOX, 'another text box grows: ' + s);
+});
+
+test('the log\'s growing and its unwrapped fallback are for the box after the Scroll button row: a text box alone in there keeps its own (AntiBlock\'s Statistics)', () => {
+	const boxes = themeRules.filter((r) => r.sel.some((s) => /#content_syslog/.test(s) && /textarea/.test(s)));
+	assert.deepEqual(boxes.map((r) => [ r.sel.join(', '), r.media, r.body.trim() ]), [
+		/* its size is the type scale's wherever it is, so it grows with the Text size */
+		[ '#content_syslog > textarea', '', 'font-size: var(--fs-sm) !important;' ],
+		[ LOG_BOX, '(max-width: 720px)', 'field-sizing: content;' ],
+		[ LOG_BOX, '(max-width: 720px)', 'white-space: pre !important;' ]
+	]);
+	/* a box alone in there is a read-only viewer like Diagnostics': wrapped on phones, in every browser */
+	assert.match(phoneOf((s) => s === '.vt-main textarea[readonly]'), /white-space:\s*pre-wrap\s*!important;\s*overflow-wrap:\s*anywhere/);
 });
 
 test('a table in a scroller of its own: its header sticks at that scroller\'s top, not a top bar\'s height into it (#206)', () => {
@@ -437,6 +459,33 @@ test('a table in a scroller of its own: its header sticks at that scroller\'s to
 	assert.ok(!own[0].media, 'at every width');
 	assert.match(own[0].body, /^\s*--stick-top:\s*0px;\s*$/);
 	assert.match(menuJs, /t\.classList\.toggle\('vt-own-scroll', t\._vtOwn\);/);
+});
+
+test('a dialog\'s table: its header sticks at the top of the overlay, which is what scrolls there (Wireless -> Scan)', () => {
+	/* a browser counts a sticky offset from inside its scroller's padding.
+	   With the page's offset the header stood the top bar's height below
+	   the overlay's padding (132 px into a 1000 px window, rows passing
+	   above it); with 0 it still stood the padding below (80 px). The
+	   offset takes the padding off, whatever it is */
+	const ov = themeRules.filter((r) => r.sel.length === 1 && r.sel[0] === '#modal_overlay');
+	const base = ov.find((r) => !r.media);
+	assert.match(base.body, /overflow-y:\s*auto/, 'the overlay scrolls, not the dialog');
+	assert.match(base.body, /(^|[;\s])--stick-top:\s*calc\(-1 \* var\(--modal-top\)\);/);
+	assert.match(base.body, /(^|[;\s])--modal-top:\s*8vh;/);
+	/* each rule that sets the overlay's padding takes its top from that value, so the two cannot part */
+	const pads = ov.filter((r) => /(^|[;\s])padding[\w-]*\s*:/.test(r.body));
+	assert.deepEqual(pads.map((r) => r.media), [ '', '(max-width: 720px)' ], 'the page\'s and the phone\'s');
+	for (const r of pads) {
+		assert.match(r.body, /(^|[;\s])padding:\s*var\(--modal-top\)[\s;]/, r.media);
+		assert.doesNotMatch(r.body, /padding-(top|block)/, r.media);
+	}
+	assert.match(pads[1].body, /(^|[;\s])--modal-top:\s*var\(--sp-3\);/);
+	assert.equal(themeRules.filter((r) => /--modal-top\s*:/.test(r.body)).length, 2, 'set where the padding is, nowhere else');
+	/* three places set the offset: the page, a scroller in the page, the overlay; nothing between the overlay and a dialog's table */
+	assert.deepEqual(themeRules.filter((r) => /(^|[;\s])--stick-top\s*:/.test(r.body)).map((r) => r.sel.join(', ')), [ ':root', '#modal_overlay', '.vt-own-scroll' ]);
+	/* a dialog itself never scrolls or clips, which would make it the header's scroller */
+	for (const r of themeRules.filter((r) => r.sel.some((s) => /^#modal_overlay > \.modal(\.[\w-]+|:has\([^)]*\)|:not\([^)]*\))*$/.test(s))))
+		assert.doesNotMatch(r.body, /(^|[;\s])overflow(-[xy])?\s*:\s*(auto|scroll|hidden)/, r.sel.join(', '));
 });
 
 test('VM sweep: phone cards: one inset, empty cells go, wide columns and zone forwards span the card, lone buttons stay buttons', () => {
@@ -667,4 +716,31 @@ test('top bar and phone bottom bar are solid on iPhones and iPads, where Safari 
 	for (const r of solid) assert.match(r.body, /[^-]backdrop-filter:\s*none;\s*-webkit-backdrop-filter:\s*none;/, r.sel.join(', '));
 	assert.deepEqual(solid.map(r => r.media), [ '', bottom.media ], 'the top bar at every width, the bottom bar where the rail is one');
 	assert.ok(themeRules.indexOf(solid[0]) > themeRules.indexOf(top) && themeRules.indexOf(solid[1]) > themeRules.indexOf(bottom), 'after the rule it replaces');
+});
+
+test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the theme toggle on their pages only, and stand back for the app\'s own switch', () => {
+	/* whole selectors: the helper above splits one at a comma before :has() */
+	const mine = [ ...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g) ].map((m) => ({ sel: m[1].trim(), body: m[2] })).filter((r) => /quickstart|network_guide/.test(r.sel));
+	assert.equal(mine.length, 24);
+	/* every rule: a toggle state, then one of the two apps' pages. Nothing of it reaches another page */
+	for (const r of mine)
+		assert.match(r.sel, /^html\[data-darkmode="(true|false)"\] body(:is\(\[data-page\^="admin-quickstart"\], \[data-page\^="admin-network_guide"\]\)|\[data-page\^="admin-(quickstart|network_guide)"\])[: ]/, r.sel);
+	/* the apps' palette: either toggle state sets the same 20 variables, so neither is left to the OS colour scheme */
+	const vars = (b) => [ ...b.matchAll(/(--[\w-]+)\s*:/g) ].map((m) => m[1]).sort();
+	const pal = mine.filter((r) => /--card-bg-color\s*:/.test(r.body));
+	assert.deepEqual(pal.map((r) => /data-darkmode="(\w+)"/.exec(r.sel)[1]), [ 'false', 'true' ]);
+	assert.equal(vars(pal[0].body).length, 20);
+	assert.deepEqual(vars(pal[0].body), vars(pal[1].body));
+	/* from 0.18 the app has a switch of its own and views with further palettes that only it darkens:
+	   where that switch says the opposite, or such a view is shown, palette, icons, dialogs and tiles stand back */
+	const VIEWS = ':has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface))';
+	const guarded = mine.filter((r) => r.sel.includes(VIEWS));
+	assert.equal(guarded.length, 12);
+	for (const r of guarded)
+		assert.ok(r.sel.includes(':not([data-quickstart-theme="' + (/data-darkmode="true"/.test(r.sel) ? 'light' : 'dark') + '"], ' + VIEWS), r.sel);
+	for (const r of pal) assert.ok(guarded.includes(r));
+	/* a light theme sets the palette and the icons' ink back; only a dark one repaints what the apps colour by hand */
+	assert.equal(mine.filter((r) => /data-darkmode="false"/.test(r.sel)).length, 2);
+	/* !important only against the apps' inline styles */
+	assert.deepEqual(mine.filter((r) => /!important/.test(r.body)).map((r) => /(\.item\[style\*="background-color"\]|\.device_container|\.custom-table thead|\.custom-table tbody tr)$/.test(r.sel)), [ true, true, true, true ]);
 });

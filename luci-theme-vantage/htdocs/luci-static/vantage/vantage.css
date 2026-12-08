@@ -890,7 +890,10 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 }
 .vt-pal-field svg { width: 1.125rem; height: 1.125rem; color: var(--accent-text); flex: none; }
 .vt-pal-input {
-	flex: 1 1 auto;
+	/* min-width: a field is as wide as its size attribute at least: at a
+	   larger Text size that was wider than a phone's palette, which the
+	   focus then scrolled sideways, cutting its start off */
+	flex: 1 1 auto; min-width: 0;
 	height: 3.25rem;
 	border: 0; background: none; outline: none;
 	color: var(--text);
@@ -2318,7 +2321,13 @@ div:has(> .ifacebox > .ifacebox-head.cbi-tooltip-container) > .ifacebox { width:
 	position: fixed; inset: 0; z-index: 1000;
 	display: none;
 	overflow-y: auto;
-	padding: 8vh var(--sp-4) var(--sp-8);
+	--modal-top: 8vh;
+	padding: var(--modal-top) var(--sp-4) var(--sp-8);
+	/* the overlay is what scrolls under a dialog: a table's header (the
+	   Wireless scan's) sticks at its top, not the top bar's height into
+	   it. A browser counts the offset from inside the scroller's padding,
+	   so 0 would still leave it the padding down, with rows passing above */
+	--stick-top: calc(-1 * var(--modal-top));
 	background: var(--scrim);
 }
 body.modal-overlay-active { overflow: hidden; }
@@ -3020,6 +3029,76 @@ html[data-darkmode="true"] #adb-dash { --adb-blocked: #e8897e; --adb-allowed: #6
 html[data-darkmode="false"] :is(#ban-status, #ban-report) { --ban-ok: #1f8a5f; --ban-err: #c0392b; --ban-info: #2f6fb0; }
 html[data-darkmode="true"] :is(#ban-status, #ban-report) { --ban-ok: #63c79b; --ban-err: #e8897e; --ban-info: #7fb3e8; }
 
+/* add-ons: iStoreOS's QuickStart and Network Guide (luci-app-quickstart)
+   pick their light or dark palette by the OS colour scheme, so with the
+   theme toggle set the other way they stayed white in a dark page, or went
+   dark in a light one (#203). Their own two palettes, picked by the toggle
+   instead, on their pages only. From 0.18 the app has a switch of its own
+   (body[data-quickstart-theme]) and views with further palettes that only
+   it darkens (the five classes in :has): there, or where that switch says
+   the opposite, these stand back, so its palettes are never mixed. */
+html[data-darkmode="false"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="dark"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) {
+	--flow-bg-color: #fff; --flow-span-color: rgba(0, 0, 0, .6);
+	--card-bg-color: #fff; --card-box-shadow: 0 0 .625rem 1px #bfbfbf24;
+	--app-container_title-color: #1e1e1e; --tit-color: #1e1e1e;
+	--app-container_status-label_block: black; --app-container_status-label_bg: #f3f3f3;
+	--item-label_key-span-color: #333; --item-label_value-span-color: #333;
+	--item_btn-border: 1px solid #553afb; --item_btn-color: #553afb;
+	--popup-bg-color: #fff; --tag-bg-color: #f5f5f5;
+	--gradient-bg-color: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.8) 62%, rgba(255,255,255,1) 100%);
+	--border-color: #e5e5e5; --btn-border-color: #e5e5e5;
+	--SystemUpdateBanner-bg-color: #eff6ff; --SystemUpdateBanner-border-color: #bedbff;
+	--SystemInfo-bg-color: #f9fafd;
+}
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) {
+	--flow-bg-color: transparent; --flow-span-color: #cccccc;
+	--card-bg-color: #88888822; --card-box-shadow: 0 0 .5rem 0 rgba(0, 0, 0, .35);
+	--app-container_title-color: #cccccc; --tit-color: #cccccc;
+	--app-container_status-label_block: #727272; --app-container_status-label_bg: #0000001a;
+	--item-label_key-span-color: #cccccc; --item-label_value-span-color: #cccccc;
+	--item_btn-border: 1px solid #cccccc; --item_btn-color: #cccccc;
+	--popup-bg-color: #000; --tag-bg-color: #1e1e1e;
+	--gradient-bg-color: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.8) 62%, rgba(0,0,0,1) 100%);
+	--border-color: #0000001a; --btn-border-color: #727272;
+	--SystemUpdateBanner-bg-color: #2c2c2c; --SystemUpdateBanner-border-color: #2c2c2c;
+	--SystemInfo-bg-color: #2c2c2c;
+}
+/* its dark scheme also greys icons and circles; under a light theme a
+   circle's own colour cannot be given back and stays grey */
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) #app svg path { color: #666; }
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) #app svg circle { stroke: #666; }
+html[data-darkmode="false"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="dark"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) #app svg path { color: inherit; }
+/* what it colours outside the palette stays light in its own dark scheme
+   too; in the theme's colours, dark only. The dialogs (the modal is in
+   0.18 as well), and the home tiles' inline pastels (0.12) */
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) :is(.dialog-container, .modal-container) { background-color: var(--s2); color: var(--text); }
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) :is(.dialog-container .dialog-title, .dialog-container .input-group label, .modal-container .modal-title) { color: var(--text); }
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) .modal-container :is(.modal-header, .modal-footer) { border-color: var(--line); }
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) :is(.dialog-container .cancel-button, .modal-container .modal-button.cancel) { background-color: var(--s3); border-color: var(--line-2); color: var(--text); }
+html[data-darkmode="true"] body:is([data-page^="admin-quickstart"], [data-page^="admin-network_guide"]):not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) :is(.dialog-container .cancel-button, .modal-container .modal-button.cancel):hover { background-color: var(--s4); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"]:not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) .item_container .item[style*="background-color"] { background-color: var(--s3) !important; border-color: var(--line-2); color: var(--text); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"]:not([data-quickstart-theme="light"], :has(.canvas-home, .ordered-home, .network-dialog, .device-management, .device-feature-surface)) #app .item_container .item[style*="background-color"] :is(.dns_txt, svg path) { color: inherit; }
+/* device management (0.12; 0.18 rebuilt it and has none of these classes):
+   the page's inline black, which its tab labels inherit, the table's
+   inline header colour and row lines, the pager, the white buttons and the
+   search field. An inline style needs !important; the rest is weighted
+   under the app's own :hover, :focus and .active rules */
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .device_container { color: var(--text) !important; }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .custom-table thead { background: var(--s3) !important; }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .custom-table-container .custom-table tbody tr { border-bottom-color: var(--line) !important; }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] :is(.pagination-wrapper .pagination-info, .dialog-container .dialog-message) { color: var(--text-2); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] :is(.pagination-wrapper .pagination-controls button:not(.active), :is(.add-button, .del-button):not(.add-button--danger, .del-button--danger)) { background: var(--s3); border-color: var(--line-2); color: var(--text); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .pagination-wrapper .pagination-controls button:disabled { background: var(--s2); border-color: var(--line); color: var(--text-3); }
+html[data-darkmode="true"] body[data-page^="admin-quickstart"] .search_box .search_container .search_input { border-color: var(--line-2); color: var(--text); }
+/* Network Guide (0.12 and 0.18) lies on the theme's page, not on a card,
+   in either of the app's palettes: a light strip behind the headings,
+   black text, pure blue links and a light box for <code> */
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page :is(h2.title, h3.desc) { background-color: transparent; }
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page :is(h2.title, .title, .network-message li) { color: var(--text); }
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page :is(h3.desc, .desc) { color: var(--text-2); }
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page .network-message li a { color: var(--accent-text); }
+html[data-darkmode="true"] body[data-page^="admin-network_guide"] #page code { background-color: var(--s3); }
+
 /* Network -> Firewall: what a rule does reads at a glance. LuCI marks a
    rule's raw target on its action (var[data-tooltip], never translated)
    and each policy on its select's option values, so none of this depends
@@ -3659,16 +3738,19 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	.vt-main textarea[readonly] { white-space: pre-wrap !important; overflow-wrap: anywhere; }
 	/* the System and Kernel Log get a row per line, and their Scroll to
 	   tail/head move the page past them: wrapped, they grow to their text
-	   rather than scroll inside (#195) */
-	#content_syslog > textarea { field-sizing: content; }
+	   rather than scroll inside (#195). The log is the box after LuCI's
+	   Scroll button row, on its own pages and an app's log page alike;
+	   a box alone in there has no such buttons and is a viewer like any
+	   other (AntiBlock's Statistics) */
+	#content_syslog > div + textarea { field-sizing: content; }
 	/* a browser that cannot grow them keeps LuCI's rows unwrapped there */
 	@supports not (field-sizing: content) {
-		#content_syslog > textarea { white-space: pre !important; }
+		#content_syslog > div + textarea { white-space: pre !important; }
 	}
 	.cbi-progressbar { max-width: none; }
 	.network-status-table > .ifacebox { max-width: none; }
 
-	#modal_overlay { padding: var(--sp-3); }
+	#modal_overlay { --modal-top: var(--sp-3); padding: var(--modal-top) var(--sp-3) var(--sp-3); }
 	#modal_overlay > .modal { padding: var(--sp-4); }
 	#modal_overlay > .modal > h4:first-child { margin: calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)) var(--sp-3); padding: var(--sp-3) var(--sp-4); }
 	#modal_overlay > .modal .cbi-page-actions, #modal_overlay > .modal > .right, #modal_overlay > .modal > .button-row {

@@ -231,8 +231,12 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   their card, never the page. A table's header row sticks under the top
   bar while the page scrolls; in a box that scrolls on its own (an app's
   list with a height, #206) it sticks at that box's top, which the
-  theme's script tells from the box's overflow when the table comes
-  and when the window is resized.
+  theme's script tells from the box's overflow when the table comes,
+  when it is moved, when a box around it changes its class or style, and
+  when the window is resized. In a dialog it sticks at the top of the
+  overlay, which is what scrolls there (the offset takes the overlay's
+  top padding off: a browser counts it from inside the padding; seen in
+  Chromium).
 - **Wide screens**: the content column is 1320 px wide, centred; on
   windows past about 1920 px it grows with them, keeping about 200 px
   clear on each side, up to 2400 px, so a 2K or 4K screen at 100 %
@@ -286,7 +290,11 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   size on touch and wraps on phones, where it grows to its text so that
   LuCI's Scroll to tail and Scroll to head reach its ends (in a browser
   without CSS `field-sizing` it cannot grow, and keeps LuCI's unwrapped
-  lines there instead). Phone cards
+  lines there instead). The log is the text box after LuCI's Scroll
+  button row, on LuCI's two pages and on an app's log page alike; a text
+  box alone in `#content_syslog` (AntiBlock's Statistics) has no such
+  buttons and is a read-only viewer like any other: it wraps on phones
+  in every browser. Phone cards
   use one inset for every cell, hide empty cells, and give LuCI's wide
   columns (descriptions, addresses) the card's width. A tooltip is never
   clipped by the box that holds it and is sized to its text.
@@ -304,6 +312,21 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
 - Add-ons: adblock and banIP pick their status palettes from the OS
   colour scheme; the theme sets their own light or dark palette from
   `html[data-darkmode]` instead, so they follow the theme toggle.
+  iStoreOS's QuickStart and Network Guide (#203) do the same with a
+  palette of their own: the theme sets the 20 variables in which its
+  light and dark form differ by the toggle, on their pages only
+  (`body[data-page]` starting `admin-quickstart` or
+  `admin-network_guide`), and under a dark theme
+  repaints what they colour outside that palette (device management's
+  inline colours, the pager, dialogs, the home tiles, Network Guide's
+  headings, links and `<code>`) in the theme's tokens. From 0.18 the app
+  has a light/dark switch of its own and rebuilt views with further
+  palettes: on a page that shows one of those, or where that switch says
+  the opposite of the toggle, the theme's rules stand back, so two
+  palettes are never mixed; there the app's own switch decides. Not
+  reached: charts the app paints on a canvas, and its action dialogs.
+  Written from the app's stylesheets (0.12.10 and 0.18.0) on
+  reconstructed markup; iStoreOS cannot be run here.
 - **Row actions**: a table row with a main action (Edit, else LuCI's
   "important" button) and at least two others shows the main one and a ⋯
   menu with those, at one width so rows line up. Add, "important" and
@@ -547,7 +570,12 @@ percent smaller than the text around it so it looks the same size.
   replaces the device's in the network path, the Ports tile (not a swconfig
   chip's ports) and the wired filter, and finds its hosts in the search;
   the device stays in the tooltip. The icon `ap` gives the port's box a
-  paired access point's look.
+  paired access point's look. A name whose port is neither a port of
+  the tile nor a wired host's (an adapter that was unplugged) is listed
+  on the tile's last line for a login that may name things; its details
+  say that the port is not reported right now and remove the name
+  (`set_port` with an empty name). A device with one port has no tile,
+  so no such line.
 - **Insight over decoration**: per-client experience score with a reason,
   Wi-Fi generation badges and legacy-client flags, top talkers by live
   throughput, new/recently-gone clients, busiest radio; each insight links
@@ -571,8 +599,14 @@ percent smaller than the text around it so it looks the same size.
   what this device sent is the device's download. A wired host's row
   opens its details. The tile exists without Wi-Fi too, which gives a
   wired-only device five tiles (network path, throughput, system,
-  clients, top talkers); where every host there shares its port, the
-  tile says that none can be measured.
+  clients, top talkers); where every host there shares its port on this
+  device, the tile says that none can be measured; where a paired access
+  point's report gives a wired host no rate (it shares its port there,
+  or has no second counter sample yet: the report does not say which),
+  it says that no rates are available right now. A paired access point
+  itself is no station for this text. The shares are shown in whole
+  percentage points handed out by largest remainder, so the rows never
+  total more than 100.
 - **Entity search**: under the Vantage theme the command palette (Ctrl+K
   or `/`) also finds, while the dashboard is open: the clients (Wi-Fi
   stations and wired hosts, a paired access point's with its name, and
@@ -833,8 +867,15 @@ percent smaller than the text around it so it looks the same size.
   cell opens its details: the same in full, the wired hosts learned on
   it (each opens its own details; one control shows them in the Clients
   tile's wired list, as the port's node on the path does) and its name.
-  A swconfig chip's port lists the hosts of its VLAN's device and has no
-  name; that device has, in the details a host on it leads to. An access
+  A swconfig chip's port lists the hosts of the device of every VLAN it
+  is the one port of (a control for each device with hosts) and has no
+  name; that device has, in the details a host on it leads to. Where
+  `luci.vantage wired` reports a crowded forwarding table, a bridge
+  port's details say so instead of that no device was heard. Where the
+  layout hides the Clients tile, the rest of a port's hosts open in the
+  details. A poll's rebuild keeps the keyboard on the same host's row
+  (by its MAC), and Escape ends a name form from any of its controls.
+  An access
   point with one port has no tile: that port
   is on the path already, as the uplink's.
   The ports are read from `network.device status`, which the poll has
@@ -861,7 +902,7 @@ percent smaller than the text around it so it looks the same size.
   errors; the hosts and the line of a switch VLAN are one port's only
   where the VLAN has one port, or one with a link (a port tagged in
   several such VLANs is each one's: a line on any is marked on it, and
-  its hosts are those of the first). Limits of what the
+  its hosts are those of each one's device). Limits of what the
   dashboard can read: netifd lists the devices the configuration uses,
   so a port no interface or bridge names is missing; the roles
   `/etc/board.json` gives a device's own ports ("lan", "wan") are not
@@ -1356,7 +1397,10 @@ percent smaller than the text around it so it looks the same size.
   own `assoclist`: iwinfo is served by rpcd itself, which the plugin
   cannot wait on. The view asks only for an interface of a radio read
   from the config whose stations all read 0 bytes, and uses the counters
-  in iwinfo's place. That driver's byte counters are 32 bits wide: one
+  in iwinfo's place. A station the driver answers for without both
+  byte counters has no byte sample that poll: no rate, no byte totals,
+  never iwinfo's 0; its interface stays the poll's. That driver's byte
+  counters are 32 bits wide: one
   that goes back (a wrap at 4 GiB, a station that joined again) gives
   that station no rate for that poll, never a negative one.
   `set_alias({mac, name, icon})`
@@ -1371,7 +1415,14 @@ percent smaller than the text around it so it looks the same size.
   refused past 64, through the same code. `set_quiet({mac, quiet})`
   (#110) keeps one `quiet` section per unicast MAC while `quiet` is true
   and none when false, refuses a new one past 512, and likewise writes
-  and commits config `vantage` only. The plugin's regular expressions
+  and commits config `vantage` only. The three load that config by its
+  path (`/etc/config/vantage`), for which libuci keeps no staged
+  changes: a call reads what is committed, writes the file whole or not
+  at all, and neither commits nor drops what someone staged with
+  `uci set` (before 1.3.3 a name committed it, and a name that could not
+  be written dropped it); a call that fails leaves nothing staged, so
+  none reverts. Seen on 24.10 under rpcd and with libuci 2025.12 in the
+  tests. The plugin's regular expressions
   are module constants: ucode compiles a literal each time it is
   reached, and a counted repeat costs milliseconds on a router.
   It imports rtnl and nl80211 before uci, ubus and fs, the modules
@@ -1954,8 +2005,9 @@ any provider's.
   region), `ExitNodeStatus` (the exit node in use, by its name, and
   whether it is online), and each peer's name, addresses, `Online` and
   `PrimaryRoutes` (#194: the subnets an online peer routes, each over
-  the peer's name, in a second list after the devices; what the peer
-  serves, whatever this router's accept-routes setting).
+  the peer's name, in a second list after the devices, eight sent and
+  every one counted in `total`, a peer's seventeenth and later too; what
+  the peer serves, whatever this router's accept-routes setting).
   A peer with `ShareeNode` (a device of someone outside the tailnet this
   router is shared to, which `tailscale status` hides) is left out
   before anything is counted, named or listed.
