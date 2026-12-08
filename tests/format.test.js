@@ -44,6 +44,56 @@ test('fmt: bits, bytes, PHY rates, durations, placeholders for junk', () => {
 });
 
 
+test('fmt: Persian digits at display; the number format and technical values stay', () => {
+	const before = global.document;
+	global.document = { documentElement: { lang: 'fa' } };
+	try {
+		assert.equal(fmt.digits('0123456789'), '۰۱۲۳۴۵۶۷۸۹');
+		assert.equal(fmt.digits(null), '');
+		/* only the digits change: the point, the minus, the thousands space and every unit stay */
+		assert.equal(fmt.count(20224239), '۲۰\u202f۲۲۴\u202f۲۳۹');
+		assert.equal(fmt.count(-12345), '−۱۲\u202f۳۴۵');
+		assert.equal(fmt.bits(2.95e6), '۲.۹۵ Mbit/s');
+		assert.equal(fmt.rates(376e6, 3.4e6), '↓ ۳۷۶  ↑ ۳.۴ Mbit/s');
+		assert.equal(fmt.bytes(897781760), '۸۵۶ MiB');
+		assert.equal(fmt.pct(47.3, 1), '۴۷.۳%');
+		assert.equal(fmt.duration(125), '۲m ۵s');
+		assert.equal(fmt.ago(12000), '۱۲ s ago');
+		assert.equal(fmt.daysAgo(3), '۳ days ago');
+		assert.equal(fmt.dbm(-81), '−۸۱ dBm');
+		assert.equal(fmt.load(26048), '۰.۴۰');
+		assert.equal(fmt.celsius(77.8), '۷۸\u00a0°C');
+		assert.equal(fmt.mhz(5975), '۵۹۷۵ MHz');
+		/* MACs, hex and names are for copying: Latin digits, whatever the language */
+		assert.equal(fmt.mac('02-00-5e-00-53-0f'), '02:00:5E:00:53:0F');
+		assert.equal(fmt.macTail('00:00:5e:00:53:c1'), '53:C1');
+		assert.equal(fmt.safeText('Office 5G', 64), 'Office 5G');
+		/* a region code is still Persian */
+		global.document.documentElement.lang = 'fa-IR';
+		assert.equal(fmt.count(1234), '۱۲۳۴');
+	} finally {
+		if (before === undefined) delete global.document;
+		else global.document = before;
+	}
+});
+
+test('fmt: Latin digits under every other language, or no document at all', () => {
+	const before = global.document;
+	try {
+		for (const lang of [ 'en', 'de', 'de-DE', 'ru', 'zh-Hans', '', undefined ]) {
+			global.document = { documentElement: { lang } };
+			assert.equal(fmt.count(12345), '12\u202f345', String(lang));
+			assert.equal(fmt.bits(2.95e6), '2.95 Mbit/s', String(lang));
+			assert.equal(fmt.mac('02-00-5e-00-53-0f'), '02:00:5E:00:53:0F', String(lang));
+		}
+	} finally {
+		if (before === undefined) delete global.document;
+		else global.document = before;
+	}
+	assert.equal(fmt.count(12345), '12\u202f345', 'no document');
+});
+
+
 test('fmt: traffic reads in bytes when picked; link rates stay bitrates', () => {
 	try {
 		fmt.setSpeedUnits('bytes');

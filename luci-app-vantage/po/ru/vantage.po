@@ -69,7 +69,7 @@ msgstr[0] "%d соединение с аппаратным ускорением 
 msgstr[1] "%d соединения с аппаратным ускорением могут не учитываться"
 msgstr[2] "%d соединений с аппаратным ускорением могут не учитываться"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:160
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:183
 msgid "%d day ago"
 msgid_plural "%d days ago"
 msgstr[0] "%d день назад"
@@ -86,7 +86,7 @@ msgstr[2] "%d дней назад"
 msgid "%d devices"
 msgstr "Устройств: %d"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:150
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:173
 msgctxt "vantage"
 msgid "%d h ago"
 msgstr "%d ч назад"
@@ -103,13 +103,13 @@ msgctxt "vantage"
 msgid "%d min"
 msgstr "%d мин"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:149
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:172
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:884
 msgctxt "vantage"
 msgid "%d min ago"
 msgstr "%d мин назад"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:161
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:184
 msgid "%d month ago"
 msgid_plural "%d months ago"
 msgstr[0] "%d месяц назад"
@@ -177,7 +177,7 @@ msgctxt "vantage"
 msgid "%d s"
 msgstr "%d с"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:148
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:171
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:884
 msgctxt "vantage"
 msgid "%d s ago"
@@ -197,7 +197,7 @@ msgstr "Слабых: %d"
 msgid "%d wired"
 msgstr "Проводных: %d"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:162
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:185
 msgid "%d year ago"
 msgid_plural "%d years ago"
 msgstr[0] "%d год назад"
@@ -239,7 +239,7 @@ msgstr "%s (новое в этой сессии)"
 msgid "%s Gbit/s"
 msgstr "%s Гбит/с"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:212
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:235
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js:104
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:802
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4948
@@ -672,12 +672,12 @@ msgstr ""
 "К самому маршрутизатору может обращаться кто угодно из интернета. Установите "
 "для этой зоны входящую политику «Отклонять»."
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "B"
 msgstr "Б"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "B/s"
 msgstr "Б/с"
@@ -1188,7 +1188,7 @@ msgctxt "vantage"
 msgid "Full"
 msgstr "Полный"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "GB/s"
 msgstr "ГБ/с"
@@ -1204,7 +1204,7 @@ msgstr "Шлюз"
 msgid "Gateway %s"
 msgstr "Шлюз %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "Gbit/s"
 msgstr "Гбит/с"
@@ -1218,7 +1218,7 @@ msgctxt "vantage"
 msgid "Generation"
 msgstr "Поколение"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "GiB"
 msgstr "ГиБ"
@@ -1393,7 +1393,7 @@ msgstr "Ядро"
 msgid "Kernel %s"
 msgstr "Ядро %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "KiB"
 msgstr "КиБ"
@@ -1527,7 +1527,7 @@ msgstr "MAC"
 msgid "MAC address"
 msgstr "MAC-адрес"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "MB/s"
 msgstr "МБ/с"
@@ -1544,7 +1544,7 @@ msgstr "Сделать %s уже"
 msgid "Make %s wider"
 msgstr "Сделать %s шире"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgid "Mbit/s"
 msgstr "Мбит/с"
 
@@ -1569,7 +1569,7 @@ msgstr "Используемая память"
 msgid "Mesh peer"
 msgstr "Узел mesh-сети"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "MiB"
 msgstr "МиБ"
@@ -2016,7 +2016,7 @@ msgstr "Пауза"
 msgid "Paused while hidden"
 msgstr "Приостановлено, пока скрыто"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgid "PiB"
 msgstr "ПиБ"
 
@@ -2399,12 +2399,12 @@ msgstr "Система"
 msgid "System settings"
 msgstr "Настройки системы"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "TB/s"
 msgstr "ТБ/с"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgid "Tbit/s"
 msgstr "Тбит/с"
 
@@ -2604,7 +2604,7 @@ msgstr ""
 "Пропускная способность по каналам; клавиши со стрелками читают значения во "
 "времени"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "TiB"
 msgstr "ТиБ"
@@ -3109,7 +3109,7 @@ msgstr "за %s"
 msgid "behind %s, VLAN %d"
 msgstr "за %s, VLAN %d"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "bit/s"
 msgstr "бит/с"
@@ -3137,7 +3137,7 @@ msgstr "сбор…"
 msgid "custom rule file"
 msgstr "пользовательский файл правил"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:168
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:191
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:800
 msgid "dBm"
 msgstr "дБм"
@@ -3205,7 +3205,7 @@ msgstr "шлюз %s"
 msgid "half duplex"
 msgstr "полудуплекс"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:92
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:115
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4086
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4318
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:5722
@@ -3246,17 +3246,17 @@ msgstr "интернет"
 msgid "its port %s"
 msgstr "её порт %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:147
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:170
 msgctxt "vantage"
 msgid "just now"
 msgstr "только что"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "kB/s"
 msgstr "кБ/с"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "kbit/s"
 msgstr "кбит/с"
@@ -3412,7 +3412,7 @@ msgstr "набор в %s"
 msgid "this router"
 msgstr "этот маршрутизатор"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:159
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:182
 msgid "today"
 msgstr "сегодня"
 

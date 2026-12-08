@@ -59,7 +59,7 @@ msgid "%d connection offloaded to hardware may be missing"
 msgid_plural "%d connections offloaded to hardware may be missing"
 msgstr[0] "%d 个硬件卸载的连接可能未被统计"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:160
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:183
 msgid "%d day ago"
 msgid_plural "%d days ago"
 msgstr[0] "%d 天前"
@@ -74,7 +74,7 @@ msgstr[0] "%d 天前"
 msgid "%d devices"
 msgstr "%d 台设备"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:150
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:173
 msgctxt "vantage"
 msgid "%d h ago"
 msgstr "%d 小时前"
@@ -89,13 +89,13 @@ msgctxt "vantage"
 msgid "%d min"
 msgstr "%d 分钟"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:149
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:172
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:884
 msgctxt "vantage"
 msgid "%d min ago"
 msgstr "%d 分钟前"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:161
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:184
 msgid "%d month ago"
 msgid_plural "%d months ago"
 msgstr[0] "%d 个月前"
@@ -153,7 +153,7 @@ msgctxt "vantage"
 msgid "%d s"
 msgstr "%d 秒"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:148
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:171
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:884
 msgctxt "vantage"
 msgid "%d s ago"
@@ -173,7 +173,7 @@ msgstr "%d 个信号弱"
 msgid "%d wired"
 msgstr "%d 个有线"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:162
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:185
 msgid "%d year ago"
 msgid_plural "%d years ago"
 msgstr[0] "%d 年前"
@@ -213,7 +213,7 @@ msgstr "%s（本次新增）"
 msgid "%s Gbit/s"
 msgstr "%s Gbit/s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:212
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:235
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js:104
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:802
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4948
@@ -627,12 +627,12 @@ msgid ""
 "to reject."
 msgstr "互联网上的任何主机都能访问路由器本身。请将此区域的入站数据设为拒绝。"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "B"
 msgstr "B"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "B/s"
 msgstr "B/s"
@@ -1120,7 +1120,7 @@ msgctxt "vantage"
 msgid "Full"
 msgstr "完整"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "GB/s"
 msgstr "GB/s"
@@ -1136,7 +1136,7 @@ msgstr "网关"
 msgid "Gateway %s"
 msgstr "网关 %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "Gbit/s"
 msgstr "Gbit/s"
@@ -1150,7 +1150,7 @@ msgctxt "vantage"
 msgid "Generation"
 msgstr "代际"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "GiB"
 msgstr "GiB"
@@ -1324,7 +1324,7 @@ msgstr "内核"
 msgid "Kernel %s"
 msgstr "内核 %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "KiB"
 msgstr "KiB"
@@ -1453,7 +1453,7 @@ msgstr "MAC"
 msgid "MAC address"
 msgstr "MAC 地址"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "MB/s"
 msgstr "MB/s"
@@ -1470,7 +1470,7 @@ msgstr "使 %s 变窄"
 msgid "Make %s wider"
 msgstr "使 %s 加宽"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgid "Mbit/s"
 msgstr "Mbit/s"
 
@@ -1495,7 +1495,7 @@ msgstr "已用内存"
 msgid "Mesh peer"
 msgstr "Mesh 节点"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "MiB"
 msgstr "MiB"
@@ -1929,7 +1929,7 @@ msgstr "已暂停"
 msgid "Paused while hidden"
 msgstr "页面隐藏时暂停"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgid "PiB"
 msgstr "PiB"
 
@@ -2310,12 +2310,12 @@ msgstr "系统"
 msgid "System settings"
 msgstr "系统设置"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "TB/s"
 msgstr "TB/s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgid "Tbit/s"
 msgstr "Tbit/s"
 
@@ -2502,7 +2502,7 @@ msgstr "吞吐量图表"
 msgid "Throughput per link; arrow keys read the values over time"
 msgstr "每条链路的吞吐量；方向键可查看历史值"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "TiB"
 msgstr "TiB"
@@ -2994,7 +2994,7 @@ msgstr "位于 %s 之后"
 msgid "behind %s, VLAN %d"
 msgstr "位于 %s 之后，VLAN %d"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "bit/s"
 msgstr "bit/s"
@@ -3022,7 +3022,7 @@ msgstr "采集中…"
 msgid "custom rule file"
 msgstr "自定义规则文件"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:168
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:191
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:800
 msgid "dBm"
 msgstr "dBm"
@@ -3090,7 +3090,7 @@ msgstr "网关 %s"
 msgid "half duplex"
 msgstr "半双工"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:92
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:115
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4086
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4318
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:5722
@@ -3130,17 +3130,17 @@ msgstr "互联网"
 msgid "its port %s"
 msgstr "其端口 %s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:147
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:170
 msgctxt "vantage"
 msgid "just now"
 msgstr "刚刚"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "kB/s"
 msgstr "kB/s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "kbit/s"
 msgstr "kbit/s"
@@ -3296,7 +3296,7 @@ msgstr "%s 中的地址集合"
 msgid "this router"
 msgstr "此路由器"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:159
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:182
 msgid "today"
 msgstr "今天"
 

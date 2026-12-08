@@ -7,6 +7,23 @@
 
 var DASH = '—';
 
+/* Persian reads the digits of its own script; the rest of a number stays
+   as fmt writes it (a point for the decimal, the narrow space between
+   thousands), so translations' format strings and placeholders do not
+   change. Only the document's language decides, and only at display:
+   MACs, hex, SSIDs and other values meant to be copied keep Latin. */
+var FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+function isFa() {
+	var lang = typeof document !== 'undefined' && document.documentElement ? document.documentElement.lang : '';
+	return /^fa(?:[-_]|$)/i.test(lang || '');
+}
+
+function shape(s) {
+	s = String(s);
+	return isFa() ? s.replace(/[0-9]/g, function(d) { return FA_DIGITS.charAt(+d); }) : s;
+}
+
 function num(v) { if (v == null || v === '') return null; v = +v; return isFinite(v) ? v : null; }
 
 /* 3 significant digits, at most 2 decimals: 1.23, 12.3, 123 */
@@ -26,6 +43,12 @@ var SPEED_UNITS = 'bits';
 
 return baseclass.extend({
 	DASH: DASH,
+
+	/* ASCII digits as the document's language writes them: Persian's own
+	   under fa, Latin for every other language */
+	digits: function(s) {
+		return s == null ? '' : shape(s);
+	},
 
 	/* N_() with English's rule where no catalogue has the string: LuCI
 	   picks the form by the language's rule even then, and a one-form
@@ -57,7 +80,7 @@ return baseclass.extend({
 		if (bps == null || bps < 0) return { v: DASH, u: '' };
 		var u = [ _('bit/s', 'vantage'), _('kbit/s', 'vantage'), _('Mbit/s'), _('Gbit/s', 'vantage'), _('Tbit/s') ], i = 0;
 		while (bps >= 1000 && i < u.length - 1) { bps /= 1000; i++; }
-		return { v: i === 0 ? bps.toFixed(0) : sig3(bps), u: u[i] };
+		return { v: shape(i === 0 ? bps.toFixed(0) : sig3(bps)), u: u[i] };
 	},
 
 	/* bits per second -> { v: '372', u: 'Mbit/s' }; as bytes (the theme's
@@ -69,7 +92,7 @@ return baseclass.extend({
 		bps /= 8;
 		var u = [ _('B/s', 'vantage'), _('kB/s', 'vantage'), _('MB/s', 'vantage'), _('GB/s', 'vantage'), _('TB/s', 'vantage') ], i = 0;
 		while (bps >= 1000 && i < u.length - 1) { bps /= 1000; i++; }
-		return { v: i === 0 ? bps.toFixed(0) : sig3(bps), u: u[i] };
+		return { v: shape(i === 0 ? bps.toFixed(0) : sig3(bps)), u: u[i] };
 	},
 
 	bits: function(bps) {
@@ -101,7 +124,7 @@ return baseclass.extend({
 		if (n == null) return DASH;
 		var s = String(Math.round(Math.abs(n)));
 		if (s.length > 4) s = s.replace(/\B(?=(\d{3})+$)/g, '\u202f');
-		return (n < 0 ? '−' : '') + s;
+		return shape((n < 0 ? '−' : '') + s);
 	},
 
 	/* binary units for memory/storage */
@@ -110,7 +133,7 @@ return baseclass.extend({
 		if (b == null || b < 0) return DASH;
 		var u = [ _('B', 'vantage'), _('KiB', 'vantage'), _('MiB', 'vantage'), _('GiB', 'vantage'), _('TiB', 'vantage'), _('PiB') ], i = 0;
 		while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
-		return (i === 0 ? b.toFixed(0) : b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2)) + ' ' + u[i];
+		return shape((i === 0 ? b.toFixed(0) : b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2)) + ' ' + u[i]);
 	},
 
 	/* PHY rate from iwinfo (kbit/s) -> '576 Mbit/s' */
@@ -124,7 +147,7 @@ return baseclass.extend({
 	pct: function(p, digits) {
 		p = num(p);
 		if (p == null) return DASH;
-		return p.toFixed(digits || 0) + '%';
+		return shape(p.toFixed(digits || 0) + '%');
 	},
 
 	/* seconds -> '5d 23h', '4h 12m', '3m 20s', '12s' */
@@ -133,10 +156,10 @@ return baseclass.extend({
 		if (s == null || s < 0) return DASH;
 		s = Math.floor(s);
 		var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-		if (d) return d + 'd ' + h + 'h';
-		if (h) return h + 'h ' + m + 'm';
-		if (m) return m + 'm ' + (s % 60) + 's';
-		return s + 's';
+		if (d) return shape(d + 'd ' + h + 'h');
+		if (h) return shape(h + 'h ' + m + 'm');
+		if (m) return shape(m + 'm ' + (s % 60) + 's');
+		return shape(s + 's');
 	},
 
 	/* milliseconds since -> 'just now', '12 s ago', '3 min ago' */
@@ -145,9 +168,9 @@ return baseclass.extend({
 		if (ms == null || ms < 0) return DASH;
 		var s = Math.round(ms / 1000);
 		if (s < 3) return _('just now', 'vantage');
-		if (s < 60) return _('%d s ago', 'vantage').format(s);
-		if (s < 3600) return _('%d min ago', 'vantage').format(Math.floor(s / 60));
-		return _('%d h ago', 'vantage').format(Math.floor(s / 3600));
+		if (s < 60) return shape(_('%d s ago', 'vantage').format(s));
+		if (s < 3600) return shape(_('%d min ago', 'vantage').format(Math.floor(s / 60)));
+		return shape(_('%d h ago', 'vantage').format(Math.floor(s / 3600)));
 	},
 
 	/* whole days since -> 'today', '12 days ago', '5 months ago', '3 years
@@ -157,27 +180,27 @@ return baseclass.extend({
 		if (d == null || d < 0) return DASH;
 		d = Math.floor(d);
 		if (d < 1) return _('today');
-		if (d < 60) return this.N_(d, '%d day ago', '%d days ago').format(d);
-		if (d < 731) return this.N_(Math.round(d / 30.44), '%d month ago', '%d months ago').format(Math.round(d / 30.44));
-		return this.N_(Math.floor(d / 365.25), '%d year ago', '%d years ago').format(Math.floor(d / 365.25));
+		if (d < 60) return shape(this.N_(d, '%d day ago', '%d days ago').format(d));
+		if (d < 731) return shape(this.N_(Math.round(d / 30.44), '%d month ago', '%d months ago').format(Math.round(d / 30.44)));
+		return shape(this.N_(Math.floor(d / 365.25), '%d year ago', '%d years ago').format(Math.floor(d / 365.25)));
 	},
 
 	dbm: function(v) {
 		v = num(v);
 		if (v == null || v === 0) return DASH;
-		return (v < 0 ? '−' + Math.abs(v) : String(v)) + ' ' + _('dBm');
+		return shape((v < 0 ? '−' + Math.abs(v) : String(v)) + ' ' + _('dBm'));
 	},
 
 	/* load average as reported by system.info (fixed point, 65536 = 1.0) */
 	load: function(v) {
 		v = num(v);
-		return v == null ? DASH : (v / 65536).toFixed(2);
+		return v == null ? DASH : shape((v / 65536).toFixed(2));
 	},
 
 	/* degrees Celsius, whole: 77.8 -> '78 °C' (no-break space) */
 	celsius: function(c) {
 		c = num(c);
-		return c == null ? DASH : Math.round(c) + '\u00a0°C';
+		return c == null ? DASH : shape(Math.round(c) + '\u00a0°C');
 	},
 
 	/* upper-case, colon separated; anything else is returned unchanged */
@@ -209,6 +232,6 @@ return baseclass.extend({
 	/* frequency MHz -> '5975 MHz' / '5.975 GHz' is less readable; keep MHz */
 	mhz: function(v) {
 		v = num(v);
-		return v ? _('%s MHz').format(v) : DASH;
+		return v ? shape(_('%s MHz').format(v)) : DASH;
 	}
 });

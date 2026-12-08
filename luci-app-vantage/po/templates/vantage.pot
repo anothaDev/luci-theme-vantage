@@ -54,7 +54,7 @@ msgid_plural "%d connections offloaded to hardware may be missing"
 msgstr[0] ""
 msgstr[1] ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:160
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:183
 msgid "%d day ago"
 msgid_plural "%d days ago"
 msgstr[0] ""
@@ -70,7 +70,7 @@ msgstr[1] ""
 msgid "%d devices"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:150
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:173
 msgctxt "vantage"
 msgid "%d h ago"
 msgstr ""
@@ -86,13 +86,13 @@ msgctxt "vantage"
 msgid "%d min"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:149
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:172
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:884
 msgctxt "vantage"
 msgid "%d min ago"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:161
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:184
 msgid "%d month ago"
 msgid_plural "%d months ago"
 msgstr[0] ""
@@ -155,7 +155,7 @@ msgctxt "vantage"
 msgid "%d s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:148
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:171
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:884
 msgctxt "vantage"
 msgid "%d s ago"
@@ -175,7 +175,7 @@ msgstr ""
 msgid "%d wired"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:162
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:185
 msgid "%d year ago"
 msgid_plural "%d years ago"
 msgstr[0] ""
@@ -216,7 +216,7 @@ msgstr ""
 msgid "%s Gbit/s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:212
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:235
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js:104
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:802
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4948
@@ -627,12 +627,12 @@ msgstr ""
 msgid "Anything on the internet can reach the router itself. Set this zone's Input to reject."
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "B"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "B/s"
 msgstr ""
@@ -1096,7 +1096,7 @@ msgctxt "vantage"
 msgid "Full"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "GB/s"
 msgstr ""
@@ -1112,7 +1112,7 @@ msgstr ""
 msgid "Gateway %s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "Gbit/s"
 msgstr ""
@@ -1126,7 +1126,7 @@ msgctxt "vantage"
 msgid "Generation"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "GiB"
 msgstr ""
@@ -1291,7 +1291,7 @@ msgstr ""
 msgid "Kernel %s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "KiB"
 msgstr ""
@@ -1422,7 +1422,7 @@ msgstr ""
 msgid "MAC address"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "MB/s"
 msgstr ""
@@ -1439,7 +1439,7 @@ msgstr ""
 msgid "Make %s wider"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgid "Mbit/s"
 msgstr ""
 
@@ -1464,7 +1464,7 @@ msgstr ""
 msgid "Mesh peer"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "MiB"
 msgstr ""
@@ -1884,7 +1884,7 @@ msgstr ""
 msgid "Paused while hidden"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgid "PiB"
 msgstr ""
 
@@ -2262,12 +2262,12 @@ msgstr ""
 msgid "System settings"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "TB/s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgid "Tbit/s"
 msgstr ""
 
@@ -2423,7 +2423,7 @@ msgstr ""
 msgid "Throughput per link; arrow keys read the values over time"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:111
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:134
 msgctxt "vantage"
 msgid "TiB"
 msgstr ""
@@ -2870,7 +2870,7 @@ msgstr ""
 msgid "behind %s, VLAN %d"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "bit/s"
 msgstr ""
@@ -2898,7 +2898,7 @@ msgstr ""
 msgid "custom rule file"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:168
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:191
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:800
 msgid "dBm"
 msgstr ""
@@ -2966,7 +2966,7 @@ msgstr ""
 msgid "half duplex"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:92
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:115
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4086
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:4318
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js:5722
@@ -3006,17 +3006,17 @@ msgstr ""
 msgid "its port %s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:147
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:170
 msgctxt "vantage"
 msgid "just now"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:70
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:93
 msgctxt "vantage"
 msgid "kB/s"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:58
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:81
 msgctxt "vantage"
 msgid "kbit/s"
 msgstr ""
@@ -3172,7 +3172,7 @@ msgstr ""
 msgid "this router"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:159
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js:182
 msgid "today"
 msgstr ""
 
