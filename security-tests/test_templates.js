@@ -133,7 +133,7 @@ function environment(o) {
 		},
 		config: { main: { lang: 'auto', mediaurlbase: '/luci-static/vantage' } },
 		dispatcher: {
-			lang: o.hostile ? 'en' + HOSTILE : 'en',
+			lang: o.hostile ? 'en' + HOSTILE : (o.lang ?? 'en'),
 			build_url: (...p) => '/cgi-bin/luci/' + p.filter(x => /^[A-Za-z0-9_%.\/,;-]+$/.test(String(x))).join('/'),
 			is_authenticated: () => o.authed ? { sid: 'a'.repeat(32) } : null,
 			menu_json: () => ({ children: { admin: { title: SECRET.title } } }),
@@ -316,10 +316,10 @@ test('login: fuser is never echoed, hostile inputs change no markup, the hostnam
 	const notHost = html => { for (const [ k, v ] of Object.entries(SECRET)) if (k !== 'hostname') assert.ok(!html.includes(v), `login: ${k} (${v}) leaked`); };
 	notHost(evil.html);
 	notHost(good.html);
-	assert.match(good.html, /<h1 class="vt-login-title">SECRET-HOSTNAME<\/h1>/, 'the hostname is the heading');
+	assert.match(good.html, /<h1 class="vt-login-title" dir="auto">SECRET-HOSTNAME<\/h1>/, 'the hostname is the heading');
 	assert.equal(good.html.split(SECRET.hostname).length - 1, 1, 'the hostname once');
-	assert.match(evil.html, /<h1 class="vt-login-title">SECRET-HOSTNAME&#34;&#62;&#60;script&#62;/, 'a hostile hostname is encoded');
-	assert.match(renderLogin({ path: ADMIN, noHostname: true }).html, /<h1 class="vt-login-title">Authorization Required<\/h1>/, 'none: as before');
+	assert.match(evil.html, /<h1 class="vt-login-title" dir="auto">SECRET-HOSTNAME&#34;&#62;&#60;script&#62;/, 'a hostile hostname is encoded');
+	assert.match(renderLogin({ path: ADMIN, noHostname: true }).html, /<h1 class="vt-login-title" dir="auto">Authorization Required<\/h1>/, 'none: as before');
 	assert.deepEqual(evil.calls.ubus, [], 'login page called ubus');
 	assert.deepEqual(evil.calls.uci, [ 'uhttpd.main.listen_https', 'luci.main.vantage_https', 'vantage_theme.appearance.theme', 'vantage_theme.appearance.login', 'vantage_theme.appearance.power', 'vantage_theme.appearance.unfocused', 'system.@system.hostname' ],
 		'login page read more than the HTTPS ports, the switch for the move to them, the Appearance saved for every browser and the hostname');
@@ -500,6 +500,31 @@ test('login form: post back without action, contract field names and autocomplet
 	assert.deepEqual(ports, [ 443, 8443, 1 ]);
 	assert.ok(ports.every(p => Number.isInteger(p) && p > 0 && p < 65536));
 	assert.equal(decode(attr(forms[0], 'data-https-probe')), '/luci-static/resources/icons/loading.svg');
+});
+
+test('dir: the page reflects the language\'s direction (rtl for the right-to-left ones, ltr for the rest)', () => {
+	/* LuCI's language codes come as dispatcher.lang; the base of the code
+	   decides, so pt_BR stays left to right and ar, fa and the rest do not */
+	const dir = (o) => attrOf(o.render(o).html, 'html', 'dir');
+	const pages = [
+		{ name: 'header, logged in', render: o => renderPage({ path: ADMIN, authed: true, lang: o.lang }) },
+		{ name: 'header, anonymous', render: o => renderPage({ path: [ 'admin', 'x' ], lang: o.lang }) },
+		{ name: 'login', render: o => renderLogin({ path: ADMIN, lang: o.lang }) }
+	];
+	for (const p of pages) {
+		for (const lang of [ 'fa', 'ar', 'he', 'ps', 'ug', 'ckb', 'arc', 'dv', 'ku', 'nqo', 'sd', 'ur', 'yi' ])
+			assert.equal(dir({ ...p, lang }), 'rtl', `${p.name}: ${lang}`);
+		for (const lang of [ 'en', 'de', 'zh_Hans', 'pt_BR', 'nb_NO', 'bg', 'ms', 'en-us' ])
+			assert.equal(dir({ ...p, lang }), 'ltr', `${p.name}: ${lang}`);
+		/* lang with a hostile base still yields a fixed dir (entity-encoded into the attribute) */
+		assert.equal(dir({ ...p, lang: 'en' + HOSTILE }), 'ltr', `${p.name}: hostile`);
+	}
+	/* the login heading's own direction: a hostname in either script reads
+	   as it was typed, inside a right-to-left or a left-to-right page alike */
+	for (const lang of [ 'en', 'fa' ]) {
+		const h1 = tokenize(renderLogin({ path: ADMIN, lang }).html).tags.find(t => t.name === 'h1');
+		assert.equal(h1.attrs.find(a => a[0] === 'dir')[1], 'auto', `login heading under ${lang}`);
+	}
 });
 
 test('login: luci.main.vantage_https \'stay\' hands the page no HTTPS port to move to; nothing else does (#137)', () => {

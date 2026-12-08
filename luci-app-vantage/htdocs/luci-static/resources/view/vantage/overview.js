@@ -3175,7 +3175,7 @@ return view.extend({
 		o.root = E('div', { 'class': 'vt-ov vt-fold-keep', 'role': 'group', 'aria-label': name }, [
 			o.bar = E('div', { 'class': 'vt-ov-bar' }, [
 				o.grip,
-				E('span', { 'class': 'vt-ov-name' }, [ name ]),
+				E('span', { 'class': 'vt-ov-name', 'dir': 'auto' }, [ name ]),
 				E('span', { 'class': 'vt-ov-btns' }, [ o.up, o.down, o.left, o.right, o.narrow, o.size, o.wide, o.hide ])
 			])
 		]);
@@ -3908,7 +3908,7 @@ return view.extend({
 				cls: named && named.icon === 'ap' ? ' vt-node-port-ap' : '' };
 			sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid' + sn.cls, 'click': function() { self.showWired(p); } },
 				(named && named.icon ? [ E('span', { 'class': 'vt-node-ico' }, [ icon(named.icon) ]) ] : []).concat([
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name', 'dir': 'auto' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]) ].concat(sn.rate ? [ sn.rate ] : []))
 				]));
 			return sn;
 		}
@@ -3935,7 +3935,7 @@ return view.extend({
 				var col = E('div', { 'class': 'vt-branch-ssids' });
 				m.ssids.filter(function(s) { return s.radio === r.id; }).forEach(function(s) {
 					var sn = { id: s.id, data: s, tone: null, ico: null, name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: mesh ? span('vt-leaf-rows') : null };
-					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
+					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name', 'dir': 'auto' }, [ sn.name ]);
 					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid',
 						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band); } }, [
 						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : []))
@@ -3981,7 +3981,7 @@ return view.extend({
 			a.nodes.forEach(function(n) {
 				var sn = { id: 's:' + n.id, node: n.id, badge: span('vt-band'), name: E('span'), count: span('vt-tn'), rows: span('vt-leaf-rows') };
 				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showAp(a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rows ])
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name', 'dir': 'auto' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rows ])
 				]);
 				ab.ssids.push(sn);
 				acol.appendChild(sn.el);
@@ -3990,7 +3990,7 @@ return view.extend({
 			if (a.wired) {
 				var wn = { id: 'w', wiredNode: true, name: E('span'), count: span('vt-tn'), rows: span('vt-leaf-rows') };
 				wn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(null, a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ wn.name ]), E('span', { 'class': 'vt-node-sub' }, [ wn.count ]), wn.rows ])
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name', 'dir': 'auto' }, [ wn.name ]), E('span', { 'class': 'vt-node-sub' }, [ wn.count ]), wn.rows ])
 				]);
 				ab.ssids.push(wn);
 				acol.appendChild(wn.el);
@@ -4278,7 +4278,7 @@ return view.extend({
 	lineNodes: function(h) {
 		function span(cls) { return E('span', { 'class': cls }); }
 		function oneLine(x, name, num, weak) {
-			x.cname = E('span', { 'class': 'vt-cl-name' }, name);
+			x.cname = E('span', { 'class': 'vt-cl-name', 'dir': 'auto' }, name);
 			/* its tooltip carries the name from now on (setTitle) */
 			x.el.vtTip = '';
 			x.weak = weak ? span('vt-dots') : null;
@@ -4303,7 +4303,7 @@ return view.extend({
 			else oneLine(b, [ b.title, ' ', b.addr ], []);
 			b.ssids.forEach(function(sn) {
 				if (sn.data) oneLine(sn, [ sn.title ], [ sn.count ], true);
-				else oneLine(sn, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, sn.badge ? [ sn.badge, ' ', sn.name ] : [ sn.name ]) ], [ sn.count ], !!sn.badge);
+				else oneLine(sn, [ E('span', { 'class': 'vt-node-title vt-ssid-name', 'dir': 'auto' }, sn.badge ? [ sn.badge, ' ', sn.name ] : [ sn.name ]) ], [ sn.count ], !!sn.badge);
 			});
 		});
 	},
@@ -5502,7 +5502,7 @@ return view.extend({
 			E('div', { 'class': 'vt-who' }, [
 				avatar(c),
 				E('div', { 'class': 'vt-who-text' }, [
-					E('div', { 'class': 'vt-who-label', 'title': label }, [ label ]),
+					E('div', { 'class': 'vt-who-label', 'title': label, 'dir': 'auto' }, [ label ]),
 					E('div', { 'class': 'vt-who-sub' }, (made ? [] : [ E('span', { 'class': 'vt-src vt-src-' + c.nameSource, 'title': _('Name from: %s').format(this.sourceText(c)) }, [ c.nameSourceLabel ]) ])
 						.concat(tags, [ E('span', { 'class': 'vt-mono vt-who-id' }, [ c.secondary ]) ]))
 				])
@@ -5714,7 +5714,7 @@ return view.extend({
 			return E('button', { 'type': 'button', 'class': 'vt-ssid' + (g.clients ? '' : ' vt-ssid-idle'), 'title': _('Show the clients of %s').format(g.ssid),
 				'click': function() { self.filterSsid(g.ssid); } }, [
 				E('span', { 'class': 'vt-ssid-main' }, [
-					E('span', { 'class': 'vt-ssid-top' }, [ E('span', { 'class': 'vt-ssid-name' }, [ g.ssid || _('(hidden)') ]), g.hidden ? pill(_('Hidden', 'vantage'), 'muted') : '' ]),
+					E('span', { 'class': 'vt-ssid-top' }, [ E('span', { 'class': 'vt-ssid-name', 'dir': 'auto' }, [ g.ssid || _('(hidden)') ]), g.hidden ? pill(_('Hidden', 'vantage'), 'muted') : '' ]),
 					E('span', { 'class': 'vt-ssid-meta' }, bands.concat([ E('span', { 'class': 'vt-sec' + (tone ? ' vt-t-warn' : ''), 'title': g.security.long }, [ tone ? icon(tone, 'vt-ico-sm') : '', g.security.short ]) ]))
 				]),
 				E('span', { 'class': 'vt-ssid-side' }, [

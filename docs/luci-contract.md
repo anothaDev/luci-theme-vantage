@@ -26,7 +26,11 @@ at LuCI 26.124.63982~650a6ca. Line references are to that tree.
 
 ### Header must
 
-- doctype, `<html lang="{{ dispatcher.lang }}">`, charset, viewport, CSS;
+- doctype, `<html lang="{{ dispatcher.lang }}" dir="{{ rtl ? 'rtl' : 'ltr' }}">`
+  (the base of the language code, lowercased, decides `dir`: Persian,
+  Arabic, Hebrew, Urdu and the rest get `rtl`, everything else `ltr`;
+  the stylesheet mirrors an RTL page and gives it the theme's Vazirmatn),
+  charset, viewport, CSS;
 - load `admin/translations/<lang>` (defines `window.TR`) and then
   **`{{ resource }}/cbi.js` before `luci.js`** — otherwise `luci-loaded`
   never fires and every view spins forever;

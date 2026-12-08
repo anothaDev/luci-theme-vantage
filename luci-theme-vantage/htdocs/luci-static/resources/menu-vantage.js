@@ -177,6 +177,9 @@ function iconFor(name) {
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
+/* the page's writing direction, set by the templates from LuCI's language */
+const isRtl = () => !!document.documentElement && document.documentElement.dir === 'rtl';
+
 /* SVG elements from constant descriptions (ICONS, chart defs, chart
    shapes). Tags and attribute names are closed sets written as literals:
    anything else throws, so no caller can create script, a, foreignObject
@@ -1491,7 +1494,12 @@ return baseclass.extend({
 		fly.setAttribute('role', 'region');
 		fly.setAttribute('aria-labelledby', 'vt-fly-title');
 
-		const x = Math.max(8, Math.min(btn.getBoundingClientRect().left - 8, window.innerWidth - 328));
+		/* the flyout starts just before the crumb, on the page's start side:
+		   left on a left-to-right page, right on a right-to-left one */
+		const crumb = btn.getBoundingClientRect();
+		const x = isRtl()
+			? Math.max(8, Math.min(window.innerWidth - crumb.right - 8, window.innerWidth - 328))
+			: Math.max(8, Math.min(crumb.left - 8, window.innerWidth - 328));
 		fly.style.setProperty('--x', x.toFixed(0) + 'px');
 		fly.classList.add('is-switch');
 		btn.setAttribute('aria-expanded', 'true');
@@ -2364,7 +2372,10 @@ return baseclass.extend({
 		const top = r.bottom + 6;
 		if (box.offsetHeight > floor - 8 - top) box.style.maxHeight = Math.max(0, floor - 8 - top).toFixed(0) + 'px';
 		box.style.top = top.toFixed(0) + 'px';
-		box.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)).toFixed(0) + 'px';
+		/* aligned with the button's start edge, which is the left on a
+		   left-to-right page and the right on a right-to-left one */
+		const start = isRtl() ? r.left : r.right - w;
+		box.style.left = Math.max(8, Math.min(start, window.innerWidth - w - 8)).toFixed(0) + 'px';
 		btn.setAttribute('aria-controls', 'vt-appearance');
 		btn.setAttribute('aria-expanded', 'true');
 		this.appearBtn = btn;
@@ -2829,7 +2840,8 @@ return baseclass.extend({
 		const room = down ? below : above;
 		if (h > room) menu.style.maxHeight = Math.max(0, room).toFixed(0) + 'px';
 		const top = down ? r.bottom + 6 : r.top - 6 - Math.min(h, room);
-		const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+		const end = isRtl() ? r.left : r.right - w;
+		const left = Math.max(8, Math.min(end, window.innerWidth - w - 8));
 		menu.style.top = top.toFixed(0) + 'px';
 		menu.style.left = left.toFixed(0) + 'px';
 		btn.setAttribute('aria-expanded', 'true');
@@ -3063,7 +3075,9 @@ return baseclass.extend({
 		const room = down ? below : above;
 		if (ht > room) pop.style.maxHeight = Math.max(0, room).toFixed(0) + 'px';
 		const top = down ? r.bottom + 6 : r.top - 6 - Math.min(ht, room);
-		const left = Math.max(8, Math.min(r.left - 8, window.innerWidth - w - 8));
+		/* beside the help button, toward the page's start */
+		const beside = isRtl() ? r.right + 8 - w : r.left - 8;
+		const left = Math.max(8, Math.min(beside, window.innerWidth - w - 8));
 		pop.style.top = top.toFixed(0) + 'px';
 		pop.style.left = left.toFixed(0) + 'px';
 		btn.setAttribute('aria-expanded', 'true');

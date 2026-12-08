@@ -193,7 +193,8 @@ your catalogues; there is nothing else to set up.
 - The app's JavaScript is ES5 style (`var`, function expressions); the
   theme's uses `const`/`let` and arrow functions. Match the file you edit.
 - No dependencies, no CDNs, no fonts from another host. The theme's
-  fixed-width font is in its package; text uses the system's fonts.
+  fixed-width font and its right-to-left one (Vazirmatn) are in its
+  package; text uses the system's fonts.
 - Short comments that explain why.
 
 ## Pull requests

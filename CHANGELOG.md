@@ -9,6 +9,13 @@ packages are listed at
 
 ## 1.3.3 - unreleased
 
+- **Theme: right-to-left pages** (Persian, Arabic, Hebrew, Urdu and the
+  rest, by LuCI's language). The shell mirrors on such a page (rail,
+  flyout, page frame, icons and accent bars that point one way turn
+  around), and the page is set in the theme's Vazirmatn (SIL Open Font
+  License 1.1, one WOFF2 file), whose Arabic range covers Persian while
+  Latin and digits keep the system's fonts. Every other page is exactly
+  as before.
 - **Theme: text follows the browser's font size setting** (#208,
   [@hrw](https://github.com/hrw)). Every text size was fixed in pixels,
   so a larger default font size in the browser's settings changed

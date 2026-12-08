@@ -468,7 +468,7 @@ html[data-rail="pinned"] .vt-brand-name:not([hidden]) { display: block; }
 	background: none;
 	color: var(--text-2);
 	font: inherit; font-weight: 500;
-	text-align: left;
+	text-align: start;
 	cursor: pointer;
 	text-decoration: none !important;
 	white-space: nowrap;
@@ -650,7 +650,7 @@ a.vt-crumb:hover { color: var(--text); }
 	background: var(--s2);
 	color: var(--text-3);
 	font: inherit; cursor: pointer;
-	text-align: left;
+	text-align: start;
 }
 .vt-search:hover { border-color: var(--text-3); color: var(--text-2); }
 .vt-search-label { flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1128,7 +1128,7 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 }
 .cbi-section-create > * { margin: 0; }
 .cbi-section-create > .cbi-section-create-name { max-width: 240px; }
-.cbi-section-remove { text-align: right; padding: var(--sp-2) 0; }
+.cbi-section-remove { text-align: end; padding: var(--sp-2) 0; }
 /* several nodes of one typed section in a card: a rule between them */
 .cbi-section-node + :is(.cbi-section-node, .cbi-section-remove) { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--line); }
 
@@ -1770,7 +1770,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 	color: var(--text-3);
 	font-size: var(--fs-micro); font-weight: 600;
 	letter-spacing: .08em; text-transform: uppercase;
-	text-align: left;
+	text-align: start;
 	white-space: nowrap;
 	vertical-align: middle;
 }
@@ -1799,7 +1799,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 	background: var(--s1);
 	border-bottom: 1px solid var(--line-2);
 }
-.tr.placeholder > .td, tr.placeholder > td { height: 64px; text-align: left; font-style: normal; color: var(--text-3); padding: var(--sp-5); }
+.tr.placeholder > .td, tr.placeholder > td { height: 64px; text-align: start; font-style: normal; color: var(--text-3); padding: var(--sp-5); }
 
 /* tables in a card run edge to edge; header sticks under the top bar */
 .cbi-section > .table, .cbi-section > div > .table, .cbi-section > div > div > .table.assoclist,
@@ -1872,7 +1872,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 /* the buttons end the row, the filter row's Reset with them; a title
    over them (Static Lease) starts where they start, as every other
    column's title does */
-.td.cbi-section-actions, .cbi-section-table-filter > .th.cbi-section-actions { text-align: right; }
+.td.cbi-section-actions, .cbi-section-table-filter > .th.cbi-section-actions { text-align: end; }
 .td.cbi-section-actions > div:not(.btn, .cbi-button) { display: inline-flex; gap: 4px; flex-wrap: nowrap; align-items: center; }
 .td.cbi-section-actions .btn, .td.cbi-section-actions .cbi-button { padding: 0 10px; }
 /* three or more row actions: the main one plus ⋯ (menu-vantage.js
@@ -1905,7 +1905,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 	min-height: calc(var(--ctl-h) - 4px); padding: 4px 8px;
 	border: 0; border-radius: var(--r-sm);
 	background: transparent; color: var(--text);
-	font: inherit; font-size: var(--fs-base); font-weight: 400; text-align: left; white-space: nowrap; cursor: pointer;
+	font: inherit; font-size: var(--fs-base); font-weight: 400; text-align: start; white-space: nowrap; cursor: pointer;
 }
 .vt-actmenu-item:hover { background: var(--s4); }
 .vt-actmenu-item:focus-visible { background: var(--s4); outline: none; box-shadow: inset 2px 0 0 var(--accent-text); }
@@ -2035,7 +2035,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	align-items: baseline;
 	min-width: 0;
 	white-space: normal;
-	text-align: left;
+	text-align: start;
 	font-size: 0; line-height: 0;
 }
 :is(.ifacebox-body, .ifacebadge) > span:has(> .nowrap) > br { display: none; }
@@ -2078,7 +2078,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	border: 1px solid var(--line);
 	border-radius: var(--r-lg);
 	overflow: hidden;
-	text-align: left;
+	text-align: start;
 	vertical-align: top;
 }
 .ifacebox-head {
@@ -2121,7 +2121,7 @@ div:has(> .ifacebox > .ifacebox-head.cbi-tooltip-container) > .ifacebox { width:
 	display: flex; align-items: center; gap: 8px;
 	padding: 10px 10px 2px;
 	background: none; border-bottom: 0;
-	font-family: var(--mono); font-weight: 600 !important; text-align: left;
+	font-family: var(--mono); font-weight: 600 !important; text-align: start;
 }
 .ifacebox:has(> .ifacebox-head.cbi-tooltip-container) > .ifacebox-head:first-child::before {
 	content: ""; flex: none;
@@ -2158,7 +2158,7 @@ div:has(> .ifacebox > .ifacebox-head.cbi-tooltip-container) > .ifacebox { width:
 	padding: 14px 16px 4px;
 	background: none; border: 0; box-shadow: none;
 	color: var(--text) !important;
-	font-size: var(--fs-md); text-align: left;
+	font-size: var(--fs-md); text-align: start;
 }
 .network-status-table .ifacebox-head strong { font-weight: 600; font-family: var(--mono); letter-spacing: -.01em; }
 /* up is the normal case and draws nothing; a box that is down (an
@@ -2599,7 +2599,7 @@ body[data-page^="admin-status-realtime"] #view .table:has(strong[style*="border-
 	height: auto; min-width: 0;
 	padding: 0 !important;
 	border: 0 !important;
-	text-align: left !important;
+	text-align: start !important;
 	background: none;
 	line-height: 1.35;
 }
@@ -2638,7 +2638,7 @@ body[data-page^="admin-status-realtime"] #view #settings-row input { max-width: 
 :is(.btn, .cbi-button).toggle-lookups:hover { background: var(--s4); border-color: var(--text-3); color: var(--text); }
 #connections .tr > .td { height: 40px; padding-top: 7px; padding-bottom: 7px; }
 #connections .tr > .td:first-child { padding-left: var(--card-px); }
-#connections .tr > .td:last-child, #connections .tr > .th:last-child { padding-right: var(--card-px); text-align: right; white-space: nowrap; }
+#connections .tr > .td:last-child, #connections .tr > .th:last-child { padding-right: var(--card-px); text-align: end; white-space: nowrap; }
 #connections .tr > .th:first-child { padding-left: var(--card-px); }
 #connections .tr:not(.table-titles) > .td:is(:nth-child(1), :nth-child(2)) {
 	color: var(--v-text-2);
@@ -2722,7 +2722,7 @@ body[data-page^="admin-status-channel_analysis"] #view [data-tab-title]:not([dat
 	body[data-page^="admin-status-realtime"] #view #settings-row { flex-wrap: wrap; }
 	body[data-page^="admin-status-realtime"] #view #settings-row > * { flex: 1 1 100% !important; }
 	body[data-page^="admin-status-realtime"] #view #settings-row > .right > .btn { margin-left: 0; }
-	#connections .tr:not(.table-titles) > .td:last-child { text-align: left; }
+	#connections .tr:not(.table-titles) > .td:last-child { text-align: start; }
 }
 
 /* ----------------------------------------------------------- 8. login */
@@ -2804,7 +2804,7 @@ body[data-page="admin-statistics-graphs"] p.controls > .nowrap > .cbi-button { m
 .cbi-section-table .ifacebox { width: 168px; }
 .cbi-section-table .ifacebox-head {
 	padding: 7px 12px;
-	font-size: var(--fs-sm); font-weight: 600; text-align: left;
+	font-size: var(--fs-sm); font-weight: 600; text-align: start;
 }
 .cbi-section-table .ifacebox-body {
 	display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
@@ -2838,7 +2838,7 @@ body[data-page="admin-statistics-graphs"] p.controls > .nowrap > .cbi-button { m
 }
 
 /* Network -> Wireless: radios as group headers, networks as rows */
-.td[data-name="_badge"] > .center { text-align: left; }
+.td[data-name="_badge"] > .center { text-align: start; }
 /* the space between items is each item's own margin, not a gap: a
    hidden " | " is still a flex item, and a gap around it indented a line
    that starts with one (a network's second line, #122) */
@@ -2928,7 +2928,7 @@ body[data-page="admin-statistics-graphs"] p.controls > .nowrap > .cbi-button { m
 .v-meter-row > .v-meter-label { grid-area: label; color: var(--text-2); overflow-wrap: anywhere; }
 .v-meter-row > .v-meter-label small { display: block; color: var(--text-3); font: var(--fs-micro) var(--mono); }
 .v-meter-row > .v-meter-bar { grid-area: bar; }
-.v-meter-row > .v-meter-val { grid-area: val; color: var(--text-2); font: var(--fs-sm) var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.v-meter-row > .v-meter-val { grid-area: val; color: var(--text-2); font: var(--fs-sm) var(--mono); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .v-meter-row > .v-meter-val b { color: var(--text); font-weight: 600; }
 
 /* Share the widest table's intrinsic width with its headings and dividers. */
@@ -3182,7 +3182,7 @@ html[data-darkmode="true"] :is(#ban-status, #ban-report) { --ban-ok: #63c79b; --
 	background: var(--s1); color: var(--text);
 	border: 1px solid var(--line-2); border-radius: var(--r-sm);
 	box-shadow: none; cursor: pointer;
-	font: 500 var(--fs-micro)/1.3 var(--mono); text-transform: none; text-align: left;
+	font: 500 var(--fs-micro)/1.3 var(--mono); text-transform: none; text-align: start;
 	overflow-wrap: anywhere;
 }
 .v-nft-link:hover { border-color: var(--text-3); }
@@ -3553,7 +3553,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 		height: auto;
 		padding: 4px 10px;
 		border: 0;
-		text-align: left !important;
+		text-align: start !important;
 	}
 	/* one inset for every cell of a card, in sections and free-standing
 	   tables (Software, Diagnostics) alike */
@@ -3572,7 +3572,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	}
 	:is(.vt-main, .modal) .table .tr > .td[data-title]:not(:only-child) { flex-basis: 50%; }
 	:is(.vt-main, .modal) .table .tr > .td[data-title]:last-child:nth-child(odd) { flex-basis: 100%; }
-	:is(.vt-main, .modal) .table .tr > .td.cbi-section-actions { flex-basis: 100%; text-align: left !important; }
+	:is(.vt-main, .modal) .table .tr > .td.cbi-section-actions { flex-basis: 100%; text-align: start !important; }
 	:is(.vt-main, .modal) .table .tr > .td:not(.cbi-value-field) { white-space: normal; overflow-wrap: anywhere; }
 	/* a named grid section's name cell heads its card */
 	:is(.vt-main, .modal) .table .tr > .td.cbi-section-table-titles { flex-basis: 100%; color: var(--text); font-weight: 600; }
@@ -3690,7 +3690,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 	.cbi-value-field > div[id$="-ifc-description"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 	.v-meter-rows { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 	.v-meter-row { grid-template-areas: "label" "bar" "val"; row-gap: 6px; }
-	.v-meter-row > .v-meter-val { text-align: left; white-space: normal; }
+	.v-meter-row > .v-meter-val { text-align: start; white-space: normal; }
 	.v-meter-row > .v-meter-label small { display: inline; margin-left: 6px; }
 	/* Software: "Actions" is one group of three buttons; it ran past the
 	   card and widened the page. Groups of buttons only wrap here. */
@@ -3723,4 +3723,137 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 @media print {
 	.vt-rail, .vt-flyout, .vt-topbar, .vt-tabs, .cbi-page-actions, .vt-foot, body.vt-auth .vt-shell::before { display: none !important; }
 	.vt-frame { margin: 0 !important; }
+}
+
+/* ------------------------------------------------- right-to-left pages */
+
+/* The templates set dir="rtl" from LuCI's language (Persian, Arabic,
+   Hebrew, Urdu and the rest). Only what CSS cannot mirror on its own is
+   here: the shell's fixed geometry, the icons and shadows that point one
+   way, and the two places where the view draws its own arrows. Every
+   rule is scoped to html[dir="rtl"], so a left-to-right page is exactly
+   as before. Text is aligned with start/end in the rules above, which
+   follow the direction wherever it changes. */
+
+html[dir="rtl"] body.vt-auth .vt-shell::before {
+	left: auto; right: 0;
+	border-right: 0; border-left: 1px solid var(--line);
+}
+
+html[dir="rtl"] .vt-rail {
+	left: auto; right: 0;
+	border-right: 0; border-left: 1px solid var(--line);
+}
+
+/* the active item's bar sits on the rail's inner edge, which is its start */
+html[dir="rtl"] .vt-rail-item.is-active > .vt-rail-link::before {
+	left: auto; right: -8px;
+	border-radius: 3px 0 0 3px;
+}
+
+html[data-rail="pinned"][dir="rtl"] .vt-rail-pin {
+	justify-content: flex-start;
+	padding-right: 0; padding-left: 12px;
+}
+
+html[data-rail="pinned"][dir="rtl"] .vt-frame { margin-left: 0; margin-right: var(--rail-w-pinned); }
+
+html[dir="rtl"] .vt-rail-sub { padding: 0 20px 0 0; }
+html[dir="rtl"] .vt-rail-sub a {
+	border-left: 0; border-right: 1px solid var(--line-2);
+	text-align: right;
+}
+html[dir="rtl"] .vt-rail-sub a:hover { border-right-color: var(--text-3); }
+html[dir="rtl"] .vt-rail-sub a[aria-current] {
+	border-right: 2px solid var(--accent-text);
+	padding-right: 9px; padding-left: 10px;
+}
+
+/* the flyout opens toward the page, which is leftwards now, and slides in
+   from its own side */
+html[dir="rtl"] .vt-flyout {
+	left: auto; right: var(--rail-w);
+	border-right: 0; border-left: 1px solid var(--line-2);
+	animation-name: vt-fly-in-rtl;
+}
+@keyframes vt-fly-in-rtl { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+/* the page switcher under a crumb: its offset is from the page's start */
+html[dir="rtl"] .vt-flyout.is-switch { left: auto; right: var(--x, var(--rail-w)); }
+
+html[dir="rtl"] .vt-fly-sub {
+	margin: 0 18px var(--sp-1) 0;
+	border-left: 0; border-right: 1px solid var(--line-2);
+}
+html[dir="rtl"] .vt-fly-sub a { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+html[dir="rtl"] .vt-fly-sub a[aria-current] { box-shadow: inset -2px 0 0 var(--accent-text); }
+
+html[dir="rtl"] .vt-frame { margin-left: 0; margin-right: var(--rail-w); }
+html[dir="rtl"] .vt-anon .vt-frame { margin-right: 0; }
+
+/* the rail's caret points into the page, which is leftwards now; expanded
+   it points down, as on a left-to-right page */
+html[dir="rtl"] .vt-rail-caret { transform: scaleX(-1); }
+html[data-rail="pinned"][dir="rtl"] .vt-rail-item.is-expanded > .vt-rail-link .vt-rail-caret { transform: rotate(90deg); }
+
+html[dir="rtl"] .vt-pal-item[aria-selected="true"]::before { left: auto; right: 0; }
+html[dir="rtl"] .vt-pal-foot .vt-pal-count { margin-left: 0; margin-right: auto; }
+
+/* the select and dropdown arrows sit at the field's end, which is the left
+   side now */
+html[dir="rtl"] .vt-main select, html[dir="rtl"] .cbi-input-select, html[dir="rtl"] .modal select {
+	padding-right: 10px; padding-left: 30px;
+	background-position: 15px 50%, 10px 50%;
+}
+html[dir="rtl"] .cbi-dropdown:not(.btn, .cbi-button) > .open {
+	background-position: 15px 50%, 10px 50%;
+}
+html[dir="rtl"] .cbi-dropdown > .open { border-left: 0; border-right: 1px solid transparent; }
+html[dir="rtl"] .cbi-dropdown.btn > .open, html[dir="rtl"] .cbi-dropdown.cbi-button > .open {
+	border-left: 0; border-right: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+html[dir="rtl"] .cbi-dropdown[open] > ul.dropdown { left: -1px; right: -1px; }
+html[dir="rtl"] .cbi-dropdown.btn[open] > ul.dropdown,
+html[dir="rtl"] .cbi-dropdown.cbi-button[open] > ul.dropdown { left: -1px; right: auto; }
+html[dir="rtl"] .cbi-dropdown > ul.dropdown > li.focus,
+html[dir="rtl"] .vt-actmenu-item:focus-visible,
+html[dir="rtl"] :is(.vt-main, .modal) select:not([multiple], [size], .vt-app *) option:focus-visible {
+	box-shadow: inset -2px 0 0 var(--accent-text);
+}
+
+/* an alert's or a zone's accent bar is on the start edge */
+html[dir="rtl"] .alert-message { border-left: 0; border-right: 3px solid var(--info); }
+html[dir="rtl"] .alert-message.info, html[dir="rtl"] .alert-message.notice { border-left: 0; border-right-color: var(--info); }
+html[dir="rtl"] .alert-message.success { border-left: 0; border-right-color: var(--ok); }
+html[dir="rtl"] .alert-message.warning { border-left: 0; border-right-color: var(--warn); }
+html[dir="rtl"] .alert-message.error, html[dir="rtl"] .alert-message.danger { border-left: 0; border-right-color: var(--err); }
+html[dir="rtl"] .cbi-section-error { border-left: 0; border-right: 3px solid var(--err); }
+html[dir="rtl"] .vt-login-error, html[dir="rtl"] .vt-login-info { border-left: 0; border-right: 3px solid var(--err); }
+html[dir="rtl"] .vt-login-info { border-right-color: var(--info); }
+html[dir="rtl"] .zonebadge[style*="--zone-color-rgb"] { box-shadow: inset -3px 0 0 rgb(var(--zone-color-rgb)); padding-left: 0; padding-right: 10px; }
+html[dir="rtl"] .zonebadge[style*="background-color:#"] { padding-left: 0; padding-right: 10px; }
+
+/* LuCI's tooltips hang from their field's start edge */
+html[dir="rtl"] .cbi-tooltip-container:hover > .cbi-tooltip { left: auto; right: 0; }
+
+/* arrows a page or the firewall flow draws by hand */
+html[dir="rtl"] .v-nft-arrow { margin-right: 0; margin-left: 6px; }
+html[dir="rtl"] .v-nft-arrow::after {
+	right: auto; left: -6px;
+	border-left: 0; border-right: 6px solid var(--text-3);
+}
+html[dir="rtl"] .v-nft-branch::before { margin-left: 0; margin-right: -6px; }
+html[dir="rtl"] .v-nft-card > summary::before {
+	border-right: 0; border-left: 2px solid var(--text-3);
+	transform: rotate(90deg);
+}
+html[dir="rtl"] .v-nft-card[open] > summary::before { transform: rotate(-90deg); }
+
+/* the phone layout: the rail and the flyout take the bottom edge, where
+   start and end no longer matter for the column; the sheet's handle does */
+@media (max-width: 900px) {
+	html[dir="rtl"] .vt-rail, html[data-rail="pinned"][dir="rtl"] .vt-rail { left: 0; right: 0; border-left: 0; }
+	html[dir="rtl"] .vt-rail-item.is-active > .vt-rail-link::before { left: calc(50% - 10px); right: auto; border-radius: 0 0 3px 3px; }
+	html[dir="rtl"] .vt-frame, html[data-rail="pinned"][dir="rtl"] .vt-frame { margin: 0; }
+	html[dir="rtl"] .vt-flyout { left: 0; right: 0; border-left: 0; }
+	html[dir="rtl"] .vt-fly-head::before { left: 50%; margin-left: -18px; }
 }

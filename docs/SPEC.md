@@ -361,6 +361,18 @@ An inline `font-family: monospace` of a view (Diagnostics' output box,
 many an app's log) is set to the same font.
 The dashboard under another theme keeps the system's fixed-width font.
 
+A page in a language written right to left (Persian, Arabic, Hebrew,
+Urdu and the rest: the templates set `dir="rtl"` from LuCI's language)
+gets the theme's second font, Vazirmatn (SIL Open Font License 1.1, one
+WOFF2 file, `dev/fonts/build-vazirmatn.sh`): its Arabic-script range
+covers Persian, and the rest of a line, Latin and digits included, falls
+back to the system's fonts through the face's own `unicode-range`. Only
+a right-to-left page reaches it, and there the shell mirrors: the rail,
+the flyout and the page frame move to the other side, icons and accent
+bars that point one way turn around. A left-to-right page is exactly as
+before. Text is aligned with start/end wherever it can be, so the rest
+follows the direction on its own.
+
 One type scale for the theme and the dashboard: 10.5 / 12 / 13 / 14 /
 16 / 20 / 24 px at the browser's default text size of 16 px (`--fs-*`,
 shared as `--v-fs-*`). The theme sets it in rem, so text follows the

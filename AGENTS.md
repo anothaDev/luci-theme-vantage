@@ -207,9 +207,10 @@ the result.
   expressions, no arrow functions. Theme JavaScript (`menu-vantage.js`,
   `vantage-theme/`) uses `const`/`let` and arrow functions. Follow the file
   you are in. No ES modules, no dependencies, no CDNs, no fonts or other
-  files from another host. The one font the theme carries, its
-  fixed-width one, is in the package (`fonts/`, built by
-  `dev/fonts/build.sh`); text uses the system's fonts.
+  files from another host. The fonts the theme carries are in the package
+  (`fonts/`): its fixed-width one (`dev/fonts/build.sh`) and Vazirmatn
+  for right-to-left pages (`dev/fonts/build-vazirmatn.sh`); text uses the
+  system's fonts.
 - CSS is shipped unminified (`LUCI_MINIFY_CSS:=0`) because it uses modern
   syntax; JS may go through LuCI's jsmin in builds.
 - **Translations.** Wrap every user-visible string in `_()` (templates:

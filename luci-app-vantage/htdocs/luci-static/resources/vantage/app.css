@@ -218,7 +218,7 @@ html[data-darkmode="true"] .vt-app {
 	/* themes style bare buttons (centred, fixed height, shadows); the
 	   dashboard's buttons are layout elements with their own classes */
 	font: inherit; color: inherit; letter-spacing: normal; text-transform: none;
-	justify-content: flex-start; align-items: center; text-align: left;
+	justify-content: flex-start; align-items: center; text-align: start;
 	height: auto; min-height: 0; white-space: normal; user-select: auto; vertical-align: baseline;
 }
 .vt-app .vt-mono { font-family: var(--vt-mono); font-size: .92em; letter-spacing: -.01em; }
@@ -391,7 +391,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-edit-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vt-app .vt-edit-hidden:empty { display: none; }
 .vt-app .vt-edit-hidden .vt-fchip .vt-ico { width: 12px; height: 12px; }
-.vt-app .vt-editbar-actions { display: flex; gap: 8px; margin-left: auto; }
+.vt-app .vt-editbar-actions { display: flex; gap: 8px; margin-inline-start: auto; }
 /* the chart and network path picks wrap as one group */
 .vt-app .vt-edit-picks { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 16px; min-width: 0; }
 .vt-app .vt-edit-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -547,14 +547,14 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-rsum {
 	display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 2px; margin: 0;
 	border: 0; border-top: 1px solid var(--vt-line); border-radius: 0; background: transparent; box-shadow: none;
-	color: var(--vt-text); text-align: left; cursor: pointer; font-weight: var(--vt-fw-regular);
+	color: var(--vt-text); text-align: start; cursor: pointer; font-weight: var(--vt-fw-regular);
 }
 .vt-app .vt-rsum:hover { background: var(--vt-hover); }
 .vt-app .vt-rsum .vt-status { margin: 0; }
 .vt-app .vt-rsum-main { font-weight: var(--vt-fw-semibold); font-size: var(--vt-fs-base); white-space: nowrap; }
 /* the count gives way when the row is short of room (a longer language, a narrow phone) */
 .vt-app .vt-rsum-sub { font-size: var(--vt-fs-sm); color: var(--vt-text-3); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.vt-app .vt-rsum-rate { margin-left: auto; font-size: var(--vt-fs-sm); color: var(--vt-text-2); white-space: nowrap; }
+.vt-app .vt-rsum-rate { margin-inline-start: auto; font-size: var(--vt-fs-sm); color: var(--vt-text-2); white-space: nowrap; }
 .vt-app .vt-rsum > .vt-ico { color: var(--vt-text-3); }
 
 .vt-app .vt-empty {
@@ -574,7 +574,7 @@ html[data-darkmode="true"] .vt-app {
    finger, and wraps where a phone has no room for it in one line */
 .vt-app .vt-banner.vt-news { margin: 0 0 var(--vt-sp-4); padding: 0 0 0 10px; }
 .vt-app .vt-news .vt-link { align-self: stretch; min-width: 0; padding: 4px 0; white-space: normal; }
-.vt-app .vt-news .vt-icon-action { margin-left: auto; }
+.vt-app .vt-news .vt-icon-action { margin-inline-start: auto; }
 
 .vt-app .vt-head {
 	display: flex; align-items: center; gap: 14px;
@@ -656,7 +656,7 @@ html[data-darkmode="true"] .vt-app {
 	display: flex; align-items: flex-start; gap: 10px; min-width: 0;
 	padding: 11px 12px; border-radius: var(--vt-r);
 	border: 1px solid var(--vt-line); background: var(--vt-surface);
-	color: var(--vt-text); text-decoration: none; text-align: left; cursor: pointer;
+	color: var(--vt-text); text-decoration: none; text-align: start; cursor: pointer;
 	box-shadow: var(--vt-shadow);
 	transition: border-color .15s, transform .15s, background .15s;
 	--vt-cc: var(--vt-ok);
@@ -675,8 +675,8 @@ html[data-darkmode="true"] .vt-app {
 }
 /* (the health cards only: Firewall -> Overview's warnings share .vt-chip
    and keep their icon before the title) */
-.vt-app .vt-health .vt-chip-ico { position: absolute; top: 10px; right: 10px; }
-.vt-app .vt-health .vt-chip-top { padding-right: 30px; }
+.vt-app .vt-health .vt-chip-ico { position: absolute; top: 10px; inset-inline-end: 10px; }
+.vt-app .vt-health .vt-chip-top { padding-inline-end: 30px; }
 .vt-app :is(.vt-chip-warn, .vt-chip-err) .vt-chip-ico { background: color-mix(in oklab, var(--vt-cc) 15%, transparent); color: var(--vt-cc); }
 .vt-app .vt-chip-ico .vt-ico { width: 16px; height: 16px; stroke-width: 1.7; }
 .vt-app .vt-health .vt-chip { align-self: stretch; position: relative; overflow: hidden; }
@@ -790,7 +790,7 @@ html[data-darkmode="true"] .vt-app {
 	border: 1px solid var(--vt-line); border-radius: var(--vt-r);
 	background: var(--vt-surface); color: var(--vt-text);
 	box-shadow: var(--vt-shadow);
-	text-align: left; cursor: pointer; height: auto; line-height: 1.3; text-transform: none; font-weight: var(--vt-fw-regular);
+	text-align: start; cursor: pointer; height: auto; line-height: 1.3; text-transform: none; font-weight: var(--vt-fw-regular);
 	transition: border-color .15s, transform .15s, box-shadow .15s;
 }
 .vt-app .vt-node:hover { border-color: color-mix(in oklab, var(--vt-accent-line) 60%, var(--vt-line)); transform: translateY(-1px); box-shadow: var(--vt-shadow-raise); background: var(--vt-surface); }
@@ -837,7 +837,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-mesh .vt-leaf-row:hover { background: var(--vt-surface-3); }
 .vt-app .vt-path-mesh .vt-leaf-row:hover .vt-leaf-name { text-decoration: underline; }
 .vt-app .vt-path-mesh .vt-leaf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vt-text); }
-.vt-app .vt-path-mesh .vt-leaf-sig { text-align: right; white-space: nowrap; }
+.vt-app .vt-path-mesh .vt-leaf-sig { text-align: end; white-space: nowrap; }
 .vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-ok { color: var(--vt-ok); }
 .vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-warn { color: var(--vt-warn); }
 .vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-crit { color: var(--vt-err); }
@@ -1234,7 +1234,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-tip-link + .vt-tip-link { margin-top: 5px; }
 .vt-app .vt-tip-label { color: var(--vt-text-3); font-size: var(--vt-fs-micro); white-space: nowrap; }
 .vt-app .vt-tip-row { display: grid; grid-template-columns: 12px auto minmax(0, 1fr); align-items: center; column-gap: 8px; line-height: 1.6; color: var(--vt-text-2); }
-.vt-app .vt-tip-row b { font-weight: var(--vt-fw-bold); color: var(--vt-text); white-space: nowrap; text-align: right; }
+.vt-app .vt-tip-row b { font-weight: var(--vt-fw-bold); color: var(--vt-text); white-space: nowrap; text-align: end; }
 
 /* ------------------------------------------------------------ 8. radios */
 
@@ -1248,7 +1248,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-radio-off { opacity: .75; }
 .vt-app .vt-radio-head { display: flex; align-items: center; gap: 8px; }
 .vt-app .vt-radio-name { font-weight: var(--vt-fw-semibold); font-size: var(--vt-fs-base); }
-.vt-app .vt-status { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); color: var(--vt-text-2); }
+.vt-app .vt-status { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); color: var(--vt-text-2); }
 .vt-app .vt-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--vt-ok); }
 .vt-app .vt-status-warn::before { background: var(--vt-warn); }
 .vt-app .vt-status-err::before { background: var(--vt-err); }
@@ -1373,7 +1373,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-fmenu-item {
 	display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px;
 	min-height: calc(var(--vt-ctl) - 4px); padding: 4px 8px; margin: 0; min-width: 0; width: 100%;
-	border: 0; border-radius: var(--vt-r-sm); background: transparent; box-shadow: none; text-align: left; text-transform: none;
+	border: 0; border-radius: var(--vt-r-sm); background: transparent; box-shadow: none; text-align: start; text-transform: none;
 	color: var(--vt-text); font-size: var(--vt-fs-base); font-weight: var(--vt-fw-regular); cursor: pointer;
 }
 .vt-app .vt-fmenu-item:hover, .vt-app .vt-fmenu-item:focus-visible { background: var(--vt-pop-hover); outline: none; }
@@ -1394,7 +1394,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-ctable { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; min-width: 800px; }
 .vt-app .vt-ctable th {
 	position: sticky; top: 0; z-index: 1;
-	padding: 0 10px; height: var(--vt-ctl); text-align: left; white-space: nowrap; letter-spacing: normal; text-transform: none;
+	padding: 0 10px; height: var(--vt-ctl); text-align: start; white-space: nowrap; letter-spacing: normal; text-transform: none;
 	background: var(--vt-surface); border-bottom: 1px solid var(--vt-line-2);
 	font-weight: var(--vt-fw-regular);
 }
@@ -1408,7 +1408,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-sort:hover { color: var(--vt-text); }
 .vt-app .vt-sort-ind { font-size: var(--vt-fs-micro); width: 8px; color: var(--vt-accent-text); }
 .vt-app .vt-ctable td {
-	height: auto; line-height: 1.4; overflow-wrap: normal; text-align: left;
+	height: auto; line-height: 1.4; overflow-wrap: normal; text-align: start;
 	padding: 9px 10px; vertical-align: middle;
 	border-bottom: 1px solid var(--vt-line);
 }
@@ -1489,7 +1489,7 @@ html[data-darkmode="true"] .vt-app {
 	display: flex; align-items: center; gap: 10px; width: 100%;
 	padding: 8px;
 	border: 0; border-radius: var(--vt-r-sm); background: transparent; box-shadow: none;
-	text-align: left; cursor: pointer; color: var(--vt-text); height: auto; min-width: 0; text-transform: none; font-weight: var(--vt-fw-regular);
+	text-align: start; cursor: pointer; color: var(--vt-text); height: auto; min-width: 0; text-transform: none; font-weight: var(--vt-fw-regular);
 }
 .vt-app .vt-talk-row:hover, .vt-app .vt-ssid:hover, .vt-app .vt-dlist-row:hover { background: var(--vt-hover); }
 .vt-app .vt-talk-rank { width: 14px; font-size: var(--vt-fs-sm); color: var(--vt-text-3); font-weight: var(--vt-fw-semibold); text-align: center; flex: none; }
@@ -1566,7 +1566,7 @@ html[data-darkmode="true"] .vt-app {
 	display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; min-width: 0;
 	margin: 0; padding: 8px 10px; border: 1px solid var(--vt-line); border-radius: var(--vt-r);
 	background: var(--vt-surface); box-shadow: none; color: var(--vt-text);
-	text-align: left; height: auto; line-height: 1.3; text-transform: none; font-weight: var(--vt-fw-regular);
+	text-align: start; height: auto; line-height: 1.3; text-transform: none; font-weight: var(--vt-fw-regular);
 }
 .vt-app button.vt-port { cursor: pointer; transition: border-color .15s; }
 .vt-app button.vt-port:hover { border-color: color-mix(in oklab, var(--vt-accent-line) 60%, var(--vt-line)); background: var(--vt-surface); }
@@ -1865,10 +1865,10 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-row:hover { background: var(--vt-hover); }
 	.vt-app .vt-ctable tr.vt-row-sel { background: var(--vt-accent-soft); border-color: var(--vt-accent-line); }
 	.vt-app .vt-ctable td.vt-td-name { grid-column: 1; grid-row: 1; min-width: 0; box-shadow: none !important; }
-	.vt-app .vt-ctable td.vt-td-signal, .vt-app .vt-ctable td.vt-td-link { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; padding-top: 2px; text-align: right; }
+	.vt-app .vt-ctable td.vt-td-signal, .vt-app .vt-ctable td.vt-td-link { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; padding-top: 2px; text-align: end; }
 	.vt-app .vt-ctable td.vt-td-net { grid-column: 1; grid-row: 2; padding-left: 44px; }
 	.vt-app .vt-net { flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap; }
-	.vt-app .vt-ctable td.vt-td-live { grid-column: 2; grid-row: 2; justify-self: end; text-align: right; }
+	.vt-app .vt-ctable td.vt-td-live { grid-column: 2; grid-row: 2; justify-self: end; text-align: end; }
 	.vt-app .vt-live-cell { min-width: 0; }
 	.vt-app .vt-live-cell .vt-mini, .vt-app .vt-live-split { display: none; }
 	.vt-app .vt-ctable td.vt-td-exp, .vt-app .vt-ctable td.vt-td-seen { grid-column: 1 / -1; grid-row: 3; padding-left: 44px; }
@@ -1925,3 +1925,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app.vt-low .vt-flow-on { opacity: .8; }
 .vt-app.vt-low .vt-flow-3.vt-flow-on { stroke-width: 3; }
 .vt-app.vt-low .vt-flows { display: none; }
+
+/* Right-to-left pages (the theme sets dir="rtl" from LuCI's language) need
+   nothing here: the logical properties above and overview.js's dir="auto"
+   on names carry them. */

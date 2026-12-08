@@ -178,7 +178,8 @@ queries, subgrid). Any evergreen browser from 2023 or later works: Chrome
 or Edge 117+, Firefox 121+, Safari 16.2+ (these minimum versions come from
 the features the CSS uses; older browsers are not tested). No external
 fonts, scripts or CDNs are loaded, so the UI works without internet access;
-the fixed-width font comes from the router with the theme.
+the fixed-width font and the one right-to-left pages use (Vazirmatn) come
+from the router with the theme.
 
 ## Get the packages
 

@@ -455,10 +455,10 @@ test('VM sweep: phone cards: one inset, empty cells go, wide columns and zone fo
 });
 
 test('#143: a titled actions column starts its title where its buttons start', () => {
-	assert.match(bodyOf((s) => s === '.td.cbi-section-actions'), /text-align:\s*right/);
+	assert.match(bodyOf((s) => s === '.td.cbi-section-actions'), /text-align:\s*end/);
 	assert.doesNotMatch(bodyOf((s) => s === '.th.cbi-section-actions'), /text-align/);
 	/* with Table Filters on, that cell of the filter row holds Reset */
-	assert.match(bodyOf((s) => s === '.cbi-section-table-filter > .th.cbi-section-actions'), /text-align:\s*right/);
+	assert.match(bodyOf((s) => s === '.cbi-section-table-filter > .th.cbi-section-actions'), /text-align:\s*end/);
 });
 
 test('VM sweep: unzoned grey, short header rows, placeholders, view toggles and ComboButton labels', () => {
@@ -651,4 +651,67 @@ test('top bar and phone bottom bar are solid on iPhones and iPads, where Safari 
 	for (const r of solid) assert.match(r.body, /[^-]backdrop-filter:\s*none;\s*-webkit-backdrop-filter:\s*none;/, r.sel.join(', '));
 	assert.deepEqual(solid.map(r => r.media), [ '', bottom.media ], 'the top bar at every width, the bottom bar where the rail is one');
 	assert.ok(themeRules.indexOf(solid[0]) > themeRules.indexOf(top) && themeRules.indexOf(solid[1]) > themeRules.indexOf(bottom), 'after the rule it replaces');
+});
+
+test('right-to-left pages: the shell mirrors, the font switches, and no rule reaches a left-to-right page', () => {
+	/* the templates set dir="rtl" from LuCI's language; every rule of the
+	   block is scoped to html[dir="rtl"] (the phone block too), so a
+	   left-to-right page is exactly as before */
+	const rtl = themeRules.filter(r => r.sel.some(s => /\[dir="rtl"\]/.test(s)));
+	const ends = (r, cls) => r.sel.some(s => s.endsWith(cls) || s.includes(cls + '.'));
+	assert.ok(rtl.length > 25, 'found the RTL block');
+	for (const r of rtl)
+		for (const s of r.sel)
+			assert.match(s, /\[dir="rtl"\]/, 'a rule that is not scoped to a right-to-left page: ' + s);
+	/* the page's text font: Vazirmatn on an RTL page only, its face left to
+	   the system's for Latin and numbers through its unicode-range */
+	assert.match(themeCss, /html\[dir="rtl"\] \{\s*--font: "Vazirmatn",/);
+	/* the shell's fixed geometry: the rail's column and its hairline, the
+	   frame's margin, the flyout's side, all move from left to right */
+	const rail = rtl.find(r => ends(r, '.vt-rail') && !r.media && r.sel.length === 1);
+	assert.match(rail.body, /left:\s*auto;\s*right:\s*0;/);
+	assert.match(rail.body, /border-right:\s*0;\s*border-left:\s*1px solid var\(--line\);/);
+	const frame = rtl.find(r => r.sel.length === 1 && r.sel[0] === 'html[dir="rtl"] .vt-frame');
+	assert.match(frame.body, /margin-left:\s*0;\s*margin-right:\s*var\(--rail-w\);/);
+	const pinFrame = rtl.find(r => r.sel[0] === 'html[data-rail="pinned"][dir="rtl"] .vt-frame');
+	assert.match(pinFrame.body, /margin-right:\s*var\(--rail-w-pinned\);/);
+	const fly = rtl.find(r => ends(r, '.vt-flyout') && !r.media && r.sel.length === 1);
+	assert.match(fly.body, /left:\s*auto;\s*right:\s*var\(--rail-w\);/);
+	assert.match(fly.body, /animation-name:\s*vt-fly-in-rtl;/);
+	/* the flyout that opens under a crumb keeps its offset on the start side */
+	const sw = rtl.find(r => ends(r, '.vt-flyout.is-switch'));
+	assert.match(sw.body, /left:\s*auto;\s*right:\s*var\(--x, var\(--rail-w\)\);/);
+	/* the two icons that point one way: the rail's caret and the pin's */
+	const caret = rtl.find(r => ends(r, '.vt-rail-caret'));
+	assert.match(caret.body, /transform:\s*scaleX\(-1\);/);
+	const pin = rtl.find(r => ends(r, '.vt-rail-pin'));
+	assert.match(pin.body, /padding-right:\s*0;\s*padding-left:\s*12px;/);
+	/* the view's own arrows (firewall flow) */
+	const arrow = rtl.find(r => ends(r, '.v-nft-arrow::after'));
+	assert.match(arrow.body, /right:\s*auto;\s*left:\s*-6px;/);
+	assert.match(arrow.body, /border-left:\s*0;\s*border-right:\s*6px solid var\(--text-3\);/);
+	/* LuCI's markup the theme restyles: the select's arrow to its end, the
+	   alert's accent bar to its start edge, the tooltip's hanging side */
+	const sel = rtl.find(r => ends(r, '.cbi-input-select'));
+	assert.match(sel.body, /padding-right:\s*10px;\s*padding-left:\s*30px;/);
+	assert.match(sel.body, /background-position:\s*15px 50%, 10px 50%;/);
+	const alert = rtl.find(r => ends(r, '.alert-message') && r.sel.length === 1 && !r.media);
+	assert.match(alert.body, /border-left:\s*0;\s*border-right:\s*3px solid var\(--info\);/);
+	const tip = rtl.find(r => ends(r, '.cbi-tooltip'));
+	assert.match(tip.body, /left:\s*auto;\s*right:\s*0;/);
+	/* the phone layout keeps working on an RTL page: the rail and the
+	   flyout take the bottom edge, the frame's margin goes */
+	const phone = rtl.filter(r => /max-width: 900px/.test(r.media));
+	assert.ok(phone.length >= 4, 'the phone block of the RTL rules');
+	const railPhone = phone.find(r => ends(r, '.vt-rail'));
+	assert.match(railPhone.body, /left:\s*0;\s*right:\s*0;\s*border-left:\s*0;/);
+	/* every class an RTL rule styles is one the theme already styles
+	   elsewhere or emits itself, never one the dashboard owns (rule 7): a
+	   class inside :not() is an exclusion, not something styled */
+	const app = appClasses();
+	const rtlClasses = new Set(rtl.flatMap(r => r.sel)
+		.map(s => s.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, ''))
+		.join(' ').match(/\.[a-z][\w-]*/g) || []);
+	for (const c of rtlClasses)
+		assert.ok(!app.has(c.slice(1)), 'RTL rule names a class the app also uses: ' + c);
 });
