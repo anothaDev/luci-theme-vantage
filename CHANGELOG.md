@@ -7,6 +7,14 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.3.3 - unreleased
+
+- **Theme: text follows the browser's font size setting** (#208,
+  [@hrw](https://github.com/hrw)). Every text size was fixed in pixels,
+  so a larger default font size in the browser's settings changed
+  nothing. The sizes now scale with that setting; with the browser's
+  default of 16 px they are the same as before.
+
 ## 1.3.2 - 2026-12-08
 
 - **Theme: Safari's own bars on iPhones and iPads follow the theme**

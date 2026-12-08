@@ -23,17 +23,33 @@ test('every theme token the app reads is defined by the theme', () => {
 	assert.deepEqual([ ...new Set(uses.map(u => u.name)) ].filter(n => !defined.has(n)), []);
 });
 
-test('one type scale: every font size comes from it, but iOS\'s 16px for fields', () => {
+test('one type scale: every font size comes from it, but the 16 px floor of fields on touch screens', () => {
 	for (const n of [ 'micro', 'sm', 'base', 'md', 'lg', 'xl', '2xl' ]) {
 		assert.ok(defined.has('--v-fs-' + n), '--v-fs-' + n);
 		assert.match(appCss, new RegExp('--vt-fs-' + n + ': var\\(--v-fs-' + n + ', \\d+(\\.\\d+)?px\\);'));
 	}
-	const pxSizes = css => [ ...css.matchAll(/(?<![\w-])font(?:-size)?\s*:([^;{}]*)/g) ]
-		.map(m => m[1].trim())
-		.filter(v => /(^|\s)\d+(\.\d+)?px/.test(v.split('/')[0]))
-		.filter(v => !/^16px( !important)?$/.test(v));
-	assert.deepEqual(pxSizes(appCss), []);
-	assert.deepEqual(pxSizes(themeCss), []);
+	const sizes = css => [ ...css.matchAll(/(?<![\w-])font(?:-size)?\s*:([^;{}]*)/g) ].map(m => m[1].trim());
+	const pxSizes = css => sizes(css).filter(v => /(^|[\s(])\d+(\.\d+)?px/.test(v.split('/')[0]));
+	/* a field on a touch screen: 16 px at least (iOS zooms into anything smaller), and with the scale above that */
+	const floor = /^max\(16px, var\(--(vt-)?fs-lg\)\)( !important)?$/;
+	assert.deepEqual(pxSizes(appCss).filter(v => !floor.test(v)), []);
+	assert.deepEqual(pxSizes(themeCss).filter(v => !floor.test(v)), []);
+	assert.equal(pxSizes(appCss).length + pxSizes(themeCss).length, 2, 'the two field rules');
+});
+
+test('the theme\'s type scale is in rem: today\'s sizes at the browser\'s default of 16 px, larger or smaller with that setting (#208)', () => {
+	const px = { micro: 10.5, sm: 12, base: 13, md: 14, lg: 16, xl: 20, '2xl': 24 };
+	for (const [ n, size ] of Object.entries(px)) {
+		const m = new RegExp('^\\t--fs-' + n + ': ([^;]+);', 'm').exec(themeCss);
+		assert.ok(m, '--fs-' + n);
+		/* rem, never em: text under a parent of font-size 0 (the Wireless overview's separators) would be zero with it (#209) */
+		assert.match(m[1], /^(\d*\.)?\d+rem$/, '--fs-' + n + ' in rem');
+		assert.equal(parseFloat(m[1]) * 16, size, '--fs-' + n + ' at 16 px');
+		/* the dashboard under another theme keeps the same sizes in px: what that theme makes of rem is not ours */
+		assert.match(appCss, new RegExp('--vt-fs-' + n + ': var\\(--v-fs-' + n + ', ' + String(size).replace('.', '\\.') + 'px\\);'));
+	}
+	/* nothing else sets the root's size, which rem is of */
+	assert.doesNotMatch(themeCss, /(^|\})\s*(html|:root)[^{}]*\{[^}]*(?<![\w-])font(-size)?\s*:/);
 });
 
 test('controls share one height: the app takes the theme\'s, on touch too', () => {

@@ -1908,7 +1908,7 @@ html[data-darkmode="true"] .vt-app {
 
 /* touch: 16px text in fields (iOS zooms into anything smaller) */
 @media (pointer: coarse) {
-	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: 16px; }
+	.vt-app .vt-filter .vt-filter-input, .vt-app .vt-rename .vt-rename-input { font-size: max(16px, var(--vt-fs-lg)); }
 	/* menu items are touch targets, as the theme's dropdown choices */
 	.vt-app .vt-fmenu-item, .vt-app .vt-select option { min-height: var(--vt-ctl); }
 	.vt-app .vt-wg-more, .vt-app .vt-upnp-more { min-height: var(--vt-ctl); }

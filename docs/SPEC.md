@@ -362,10 +362,18 @@ many an app's log) is set to the same font.
 The dashboard under another theme keeps the system's fixed-width font.
 
 One type scale for the theme and the dashboard: 10.5 / 12 / 13 / 14 /
-16 / 20 / 24 px (`--fs-*`, shared as `--v-fs-*`). Every font size comes
-from it, except the 16 px of fields on touch screens (iOS zooms into
-anything smaller); monospace text is set a few percent smaller than the
-text around it so it looks the same size.
+16 / 20 / 24 px at the browser's default text size of 16 px (`--fs-*`,
+shared as `--v-fs-*`). The theme sets it in rem, so text follows the
+browser's font size setting (since 1.3.3, #208; in px before, that
+setting changed nothing). Never in em: text under a parent of font size
+0 would be zero with it (the Wireless overview hides its separators
+so). The layout keeps its px: boxes, breakpoints and control heights do
+not grow with the text, so with larger text a wide table scrolls inside
+its card sooner and a tight label is shortened sooner. The dashboard
+under another theme keeps the sizes in px. Every font size comes from
+the scale; a field on a touch screen is 16 px at least (iOS zooms into
+anything smaller) and `--fs-lg` above that; monospace text is set a few
+percent smaller than the text around it so it looks the same size.
 
 ## 4. App v1 (`luci-app-vantage`)
 

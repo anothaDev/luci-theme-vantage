@@ -384,7 +384,7 @@ test('VM sweep: Status -> Firewall (nftables) chains are cards, cells beat the v
 });
 
 test('VM sweep: log viewers keep their size on touch and wrap on phones; the filter rows wrap', () => {
-	const touch = themeRules.find((r) => /pointer: coarse\), \(max-width: 720px\)/.test(r.media) && /font-size:\s*16px/.test(r.body));
+	const touch = themeRules.find((r) => /pointer: coarse\), \(max-width: 720px\)/.test(r.media) && /font-size:\s*max\(16px, var\(--fs-lg\)\)/.test(r.body));
 	assert.ok(touch.sel.includes('.vt-main textarea:not([readonly])') && !touch.sel.includes('.vt-main textarea'));
 	/* LuCI puts wrap="off" and an inline white-space on them */
 	assert.match(phoneOf((s) => s === '.vt-main textarea[readonly]'), /white-space:\s*pre-wrap\s*!important/);
@@ -434,6 +434,9 @@ test('VM sweep: phone cards: one inset, empty cells go, wide columns and zone fo
 	assert.match(phoneOf((s) => /\.td\[data-title\]:is\(\.col-7, \.col-8, \.col-9, \.col-10\)$/.test(s)), /flex-basis:\s*100%/);
 	/* (the rule splitter cuts this selector at its inner comma) */
 	assert.match(phoneOf((s) => s.startsWith('#connections .tr:not(.table-titles) > .td:is(:nth-child(3)')), /overflow-wrap:\s*anywhere/);
+	/* a card's cell there is as high as its label and value: not the table's row height, which larger text overran (#208) */
+	assert.match(bodyOf((s) => s === '#connections .tr > .td'), /height:\s*40px/);
+	assert.match(phoneOf((s) => s === '#connections .tr > .td'), /height:\s*auto;\s*padding-top:\s*4px;\s*padding-bottom:\s*4px/);
 	assert.match(phoneOf((s) => s === '#cbi-firewall-zone .tr > .td:has(.zone-forwards)'), /flex-basis:\s*100%/);
 	/* Software's Install… is a div.btn directly in the actions cell */
 	for (const r of themeRules)
