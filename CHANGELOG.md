@@ -14,6 +14,9 @@ packages are listed at
   so a larger default font size in the browser's settings changed
   nothing. The sizes now scale with that setting; with the browser's
   default of 16 px they are the same as before.
+- **Theme: the login fields are 16 px on phones and touch screens**,
+  like every other field: iPhones zoom into a smaller one when it is
+  tapped.
 
 ## 1.3.2 - 2026-12-08
 

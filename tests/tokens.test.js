@@ -28,13 +28,17 @@ test('one type scale: every font size comes from it, but the 16 px floor of fiel
 		assert.ok(defined.has('--v-fs-' + n), '--v-fs-' + n);
 		assert.match(appCss, new RegExp('--vt-fs-' + n + ': var\\(--v-fs-' + n + ', \\d+(\\.\\d+)?px\\);'));
 	}
-	const sizes = css => [ ...css.matchAll(/(?<![\w-])font(?:-size)?\s*:([^;{}]*)/g) ].map(m => m[1].trim());
-	const pxSizes = css => sizes(css).filter(v => /(^|[\s(])\d+(\.\d+)?px/.test(v.split('/')[0]));
-	/* a field on a touch screen: 16 px at least (iOS zooms into anything smaller), and with the scale above that */
-	const floor = /^max\(16px, var\(--(vt-)?fs-lg\)\)( !important)?$/;
-	assert.deepEqual(pxSizes(appCss).filter(v => !floor.test(v)), []);
-	assert.deepEqual(pxSizes(themeCss).filter(v => !floor.test(v)), []);
-	assert.equal(pxSizes(appCss).length + pxSizes(themeCss).length, 2, 'the two field rules');
+	/* a field: 16 px at least (iOS zooms into anything smaller), and with the scale above that; nothing else names px */
+	const FLOOR = /max\(16px, var\(--(vt-)?fs-lg\)\)/;
+	const sizes = css => [ ...css.matchAll(/(?<![\w-])font(?:-size)?\s*:([^;{}]*)/g) ].map(m => m[1].trim().split('/')[0]);
+	const px = css => sizes(css).filter(v => /(^|[\s(])\d+(\.\d+)?px/.test(v.replace(FLOOR, '')));
+	const floors = css => sizes(css).filter(v => FLOOR.test(v)).length;
+	const addons = fs.readdirSync(root).filter(d => /^luci-app-vantage-/.test(d)).map(d => path.join(root, d, 'htdocs/luci-static/resources/vantage'))
+		.filter(d => fs.existsSync(d)).flatMap(d => fs.readdirSync(d).filter(f => f.endsWith('.css')).map(f => fs.readFileSync(path.join(d, f), 'utf8')));
+	assert.ok(addons.length >= 1, 'found the add-ons\' styles');
+	for (const css of [ appCss, themeCss ].concat(addons)) assert.deepEqual(px(css), []);
+	/* the fields of pages (on touch), the palette's; the dashboard's filter and rename; the pairing fields */
+	assert.deepEqual([ floors(themeCss), floors(appCss), addons.map(floors).reduce((a, b) => a + b, 0) ], [ 2, 1, 1 ]);
 });
 
 test('the theme\'s type scale is in rem: today\'s sizes at the browser\'s default of 16 px, larger or smaller with that setting (#208)', () => {
@@ -45,6 +49,8 @@ test('the theme\'s type scale is in rem: today\'s sizes at the browser\'s defaul
 		/* rem, never em: text under a parent of font-size 0 (the Wireless overview's separators) would be zero with it (#209) */
 		assert.match(m[1], /^(\d*\.)?\d+rem$/, '--fs-' + n + ' in rem');
 		assert.equal(parseFloat(m[1]) * 16, size, '--fs-' + n + ' at 16 px');
+		/* and that is what the dashboard is handed, not a size of its own */
+		assert.match(themeCss, new RegExp('^\\t--v-fs-' + n + ': var\\(--fs-' + n + '\\);', 'm'));
 		/* the dashboard under another theme keeps the same sizes in px: what that theme makes of rem is not ours */
 		assert.match(appCss, new RegExp('--vt-fs-' + n + ': var\\(--v-fs-' + n + ', ' + String(size).replace('.', '\\.') + 'px\\);'));
 	}

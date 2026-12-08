@@ -865,7 +865,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	height: 52px;
 	border: 0; background: none; outline: none;
 	color: var(--text);
-	font: 400 var(--fs-lg)/1 var(--font);
+	font: 400 max(16px, var(--fs-lg))/1 var(--font);   /* a field: 16 px at least, see the touch rule */
 }
 .vt-pal-input::placeholder { color: var(--text-3); }
 .vt-pal-input:focus, .vt-pal-input:focus-visible { outline: none; box-shadow: none; border: 0; }
@@ -1165,7 +1165,7 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 	border: 1px solid var(--line-2);
 	border-radius: var(--r);
 	font-size: var(--fs-base);
-	line-height: 20px;
+	line-height: max(20px, 1.25em);      /* 20 px as ever; a text box's lines apart with larger text */
 	transition: border-color .12s, box-shadow .12s;
 }
 .vt-main textarea, .cbi-input-textarea, .modal textarea { max-width: 100%; min-height: 88px; font-family: var(--mono); font-size: var(--fs-sm); resize: vertical; }
@@ -3646,7 +3646,7 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 /* touch, at any width: 16px text in fields (iOS zooms below that),
    bigger check marks, a little more air between rows */
 @media (pointer: coarse), (max-width: 720px) {
-	.vt-main input, .vt-main select, .vt-main textarea:not([readonly]), .cbi-dropdown:not(.btn, .cbi-button), .modal input, .modal select { font-size: max(16px, var(--fs-lg)) !important; }
+	.vt-main input, .vt-main select, .vt-main textarea:not([readonly]), .cbi-dropdown:not(.btn, .cbi-button), .modal input, .modal select, .vt-login input { font-size: max(16px, var(--fs-lg)) !important; }
 }
 @media (pointer: coarse) {
 	input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
