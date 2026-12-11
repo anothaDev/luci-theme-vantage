@@ -40,50 +40,8 @@ function loadView(dom) {
 }
 const VIEW_SRC = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
 
-/* a small DOM, as in view.test.js, with what patch() reads of a node */
-class FNode {
-	constructor(tag) {
-		this.tag = tag; this.attrs = {}; this.childNodes = []; this.on = {}; this.text = null;
-		this.style = { setProperty(k, v) { this[k] = v; } };
-		const self = this;
-		this.classList = {
-			add(c) { const l = (self.attrs.class || '').split(' ').filter(Boolean); if (!l.includes(c)) l.push(c); self.attrs.class = l.join(' '); },
-			toggle(c, on) { const l = (self.attrs.class || '').split(' ').filter(x => x && x !== c); if (on) l.push(c); self.attrs.class = l.join(' '); },
-			contains(c) { return (self.attrs.class || '').split(' ').includes(c); }
-		};
-	}
-	get nodeType() { return 1; }
-	get tagName() { return this.tag.toUpperCase(); }
-	getAttributeNames() { return Object.keys(this.attrs); }
-	get firstChild() { return this.childNodes[0] || null; }
-	get children() { return this.childNodes.filter(n => n instanceof FNode); }
-	getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
-	setAttribute(k, v) { this.attrs[k] = String(v); }
-	appendChild(n) { this.childNodes.push(n); return n; }
-	removeChild(n) { this.childNodes.splice(this.childNodes.indexOf(n), 1); return n; }
-	replaceChild(n, o) { this.childNodes[this.childNodes.indexOf(o)] = n; return o; }
-	get textContent() { return this.text != null ? this.text : this.childNodes.map(n => n instanceof FNode ? n.textContent : n.data).join(''); }
-	set textContent(v) { this.text = String(v); this.childNodes = []; }
-	all() { return [ this ].concat(...this.children.map(c => c.all())); }
-	find(cls) { return this.all().filter(n => (n.attrs.class || '').split(' ').includes(cls)); }
-	querySelectorAll(sel) { return this.all().slice(1).filter(n => n.classList.contains(sel.replace(/^\./, ''))); }
-	focus() { FNode.focused = this; }
-}
-function withDom(fn) {
-	const text = s => ({ nodeType: 3, data: String(s) });
-	const saved = { E: global.E, document: global.document, L: global.L, now: Date.now };
-	global.E = (tag, attrs, children) => {
-		const n = new FNode(tag);
-		for (const [ k, v ] of Object.entries(attrs || {})) if (typeof v === 'function') n.on[k] = v; else if (v != null) n.setAttribute(k, v);
-		if (!Array.isArray(children)) { if (children != null) n.innerHTML = String(children); return n; }
-		for (const c of children) if (c instanceof FNode) n.appendChild(c); else if (c != null) n.childNodes.push(text(c));
-		return n;
-	};
-	global.document = { createElementNS: (ns, tag) => new FNode(tag), createTextNode: text };
-	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/'), resolveDefault: (p, d) => Promise.resolve(p).then(v => v == null ? d : v, () => d) };
-	try { return fn(); }
-	finally { for (const k of [ 'E', 'document', 'L' ]) if (saved[k] === undefined) delete global[k]; else global[k] = saved[k]; Date.now = saved.now; }
-}
+const { FNode, withPatchDom, dashboardSources } = require('./dom-stub');
+const withDom = fn => withPatchDom(fn, { restoreNow: true });
 
 const view = loadView();
 
@@ -612,10 +570,11 @@ test('UPnP tile: built once like any tile, named for Customize, its link LuCI\'s
 	assert.equal(t.find('vt-tile-title')[0].textContent, 'UPnP');
 	assert.deepEqual(t.find('vt-link').map(a => [ a.getAttribute('href'), a.textContent ]), [ [ '/cgi-bin/luci/admin/services/upnp', 'Status' ] ]);
 	assert.deepEqual([ t.find('vt-tile-extra')[0].children[0], t.children[1] ], [ self.el.upnpSum, self.el.upnp ]);
-	assert.match(VIEW_SRC, /\n\t\t\tupnp: this\.buildUpnp\(\),\n/);
-	assert.match(VIEW_SRC, /\n\t\t\tupnp: _\('UPnP'\),\n/);
-	assert.match(VIEW_SRC, /this\.paintPorts\(\);\n\t\tthis\.paintUpnp\(\);\n/);
-	assert.match(VIEW_SRC, /this\.laidUpnp !== !!this\.m\.upnp/);
+	const allSrc = dashboardSources();
+	assert.match(allSrc, /\n\t\t\tupnp: this\.buildUpnp\(\),\n/);
+	assert.match(allSrc, /\n\t\t\tupnp: _\('UPnP'\),\n/);
+	assert.match(allSrc, /this\.paintPorts\(\);\n\t\tthis\.paintUpnp\(\);\n/);
+	assert.match(allSrc, /this\.laidUpnp !== !!this\.m\.upnp/);
 }));
 
 /* fetch to model to tile: the poll's own answer, through the page's state */
@@ -700,8 +659,9 @@ test('layout: arranging without the tile keeps its stored entry, hidden or not, 
 	const stored = [ e('hero', 0, 4), e('upnp', 0, 2, true), e('clients', 0, 3), e('sys', 3, 1) ];
 	assert.deepEqual(self.keepAbsent(now, stored).map(x => x.id + (x.hide ? ':h' : '')), [ 'hero', 'upnp:h', 'clients', 'sys' ]);
 	/* the view tells the layout, and stores under the same keys as before */
-	assert.match(VIEW_SRC, /upnp = !!this\.m\.upnp;\n\t\tvar list = this\.drag \? this\.drag\.list : this\.layoutFor\(tier, wired, wg, ports, extra, upnp\);/);
-	assert.match(VIEW_SRC, /var k = layout\.key\(tier, wired\);\n\t\treturn layout\.normalize\(this\.layouts\[k\] \|\| null, tier, wired, wg, ports, extra, upnp\);/);
+	const allSrc = dashboardSources();
+	assert.match(allSrc, /upnp = !!this\.m\.upnp;\n\t\tvar list = this\.drag \? this\.drag\.list : this\.layoutFor\(tier, wired, wg, ports, extra, upnp\);/);
+	assert.match(allSrc, /var k = layout\.key\(tier, wired\);\n\t\treturn layout\.normalize\(this\.layouts\[k\] \|\| null, tier, wired, wg, ports, extra, upnp\);/);
 });
 
 /* --------------------------------------------------------------- replay */

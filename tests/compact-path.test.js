@@ -10,37 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { load, RES } = require('./luci-stub');
 
-/* elements as LuCI's E() and dom.content() build them, text nodes as strings */
-class FNode {
-	constructor(tag) {
-		this.tag = tag; this.attrs = {}; this.childNodes = []; this.on = {}; this.text = null;
-		this.style = { setProperty(k, v) { this[k] = v; } };
-		const self = this;
-		this.classList = {
-			add(c) { const l = (self.attrs.class || '').split(' ').filter(Boolean); if (!l.includes(c)) l.push(c); self.attrs.class = l.join(' '); },
-			remove(c) { self.classList.toggle(c, false); },
-			toggle(c, on) { const l = (self.attrs.class || '').split(' ').filter(x => x && x !== c); if (on) l.push(c); self.attrs.class = l.join(' '); },
-			contains(c) { return (self.attrs.class || '').split(' ').includes(c); }
-		};
-	}
-	get children() { return this.childNodes.filter(n => n instanceof FNode); }
-	getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
-	setAttribute(k, v) { this.attrs[k] = String(v); }
-	appendChild(n) { if (n instanceof FNode && n.parent) n.parent.removeChild(n); n.parent = this; this.childNodes.push(n); return n; }
-	insertBefore(n, ref) { if (n instanceof FNode && n.parent) n.parent.removeChild(n); n.parent = this; const i = this.childNodes.indexOf(ref); this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); return n; }
-	removeChild(n) { const i = this.childNodes.indexOf(n); if (i >= 0) this.childNodes.splice(i, 1); if (n instanceof FNode) n.parent = null; return n; }
-	addEventListener(t, f) { this.on[t] = f; }
-	get textContent() { return this.text != null ? this.text : this.childNodes.map(n => typeof n === 'string' ? n : n.textContent).join(''); }
-	set textContent(v) { this.text = String(v); this.childNodes = []; }
-	all() { return [ this ].concat(...this.children.map(c => c.all())); }
-	find(cls) { return this.all().filter(n => (n.attrs.class || '').split(' ').includes(cls)); }
-	html() {
-		const a = Object.keys(this.attrs).sort().map(k => ' ' + k + '=' + JSON.stringify(this.attrs[k])).join('');
-		return '<' + this.tag + a + '>' + (this.text != null ? JSON.stringify(this.text) : '') + this.childNodes.map(n => typeof n === 'string' ? JSON.stringify(n) : n.html()).join('') + '</' + this.tag + '>';
-	}
-}
-function append(n, ch) { [].concat(ch).forEach(c => { if (c instanceof FNode) n.appendChild(c); else if (c != null) n.childNodes.push(String(c)); }); }
-const fdom = { content(el, ch) { el.childNodes.forEach(c => { if (c instanceof FNode) c.parent = null; }); el.childNodes = []; el.text = null; append(el, ch); } };
+const { FNode, append, fdom, dashboardSources } = require('./dom-stub');
 
 const SRC = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
 function loadView() {
@@ -313,7 +283,7 @@ test('path form: picked under Customize beside the chart style; kept, marked for
 	assert.deepEqual([ pick.children[0].getAttribute('for'), pick.children[0].textContent ], [ 'vt-path-form', 'Network path' ]);
 	assert.deepEqual(select.children.map(o => [ o.getAttribute('value'), o.textContent ]), [ [ 'full', 'Full' ], [ 'compact', 'Compact, one line each' ] ]);
 	assert.equal(select.value, 'full');
-	assert.ok(SRC.includes("[ this.buildChartPick(), this.buildPathPick(), this.buildBackdropPick() ]"), 'beside the chart style');
+	assert.ok(dashboardSources().includes("[ this.buildChartPick(), this.buildPathPick(), this.buildBackdropPick() ]"), 'beside the chart style');
 	let painted = 0;
 	self.m = {};
 	self.hero = {};
@@ -372,16 +342,16 @@ test('compact path: its styles apply under .vt-path-compact only; a narrower tre
 	for (const r of mine) for (const s of r.sel.split(',')) assert.match(s, /\.vt-path\.vt-path-compact\b/, s);
 	const block = (at) => { const i = css.indexOf(at); assert.ok(i >= 0, at); return css.slice(i, css.indexOf('\n}', i)); };
 	/* below the wide layout the tree has the tile's width but 34 px: under 500 px of it the rate up goes, under 400 px the short form */
-	assert.match(block('@container vthero (max-width: 33.3125rem)'), /\.vt-cl-up \{ display: none; \}/);
-	const narrow = block('@container vthero (max-width: 27.0625rem)');
+	assert.match(block('@container vthero (width <= 33.3125rem)'), /\.vt-cl-up \{ display: none; \}/);
+	const narrow = block('@container vthero (width <= 27.0625rem)');
 	assert.match(narrow, /\.vt-cl-long \{ display: none; \}/);
 	assert.match(narrow, /\.vt-cl-short \{ display: inline; \}/);
 	/* and the names more room: set in 26 px, not 34 */
 	assert.match(narrow, /\.vt-branches \{ --vt-nest: 1\.625rem; \}/);
 	assert.match(narrow, /\.vt-branch-ssids \{ padding-left: 1\.625rem; \}/);
-	assert.match(block('@container vthero (max-width: 63.75rem) {\n\t.vt-app .vt-path.vt-path-compact {'), /grid-template-columns: minmax\(0, 1fr\)/);
+	assert.match(block('@container vthero (width <= 63.75rem) {\n\t.vt-app .vt-path.vt-path-compact {'), /grid-template-columns: minmax\(0, 1fr\)/);
 	/* the wide layout: the tree has the room access points' branches have */
-	assert.match(block('@container vthero (min-width: 63.8125rem) {\n\t.vt-app .vt-path.vt-path-compact {'), /grid-template-columns: minmax\(9\.375rem, \.7fr\) minmax\(5\.625rem, \.4fr\) minmax\(11\.5rem, \.85fr\) minmax\(0, 3\.4fr\)/);
+	assert.match(block('@container vthero (width > 63.75rem) {\n\t.vt-app .vt-path.vt-path-compact {'), /grid-template-columns: minmax\(9\.375rem, \.7fr\) minmax\(5\.625rem, \.4fr\) minmax\(11\.5rem, \.85fr\) minmax\(0, 3\.4fr\)/);
 	/* as wide as its longest name needs (a name 36em at most), no fixed cap; a line without a count lends its name that cell */
 	const tree = rules.find(r => r.sel === '.vt-app .vt-path.vt-path-compact .vt-branches' && /display: flex/.test(r.body)).body;
 	assert.match(tree, /width: fit-content;/);
