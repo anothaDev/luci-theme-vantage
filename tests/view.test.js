@@ -284,7 +284,7 @@ test('wired branch: each port node shows its traffic, all its hosts\' together',
 	assert.deepEqual([ shared.name.textContent, shared.count.textContent, shared.rate.textContent ], [ 'lan5', '2 devices', '↓ 12.3 Mbit/s  ↑ 3 kbit/s' ]);
 	assert.equal(shared.el.attrs.title, 'Show the devices on lan5\nPort total: ↓ 12.3 Mbit/s · ↑ 3 kbit/s');
 	assert.deepEqual([ alone.name.textContent, alone.rate.textContent, alone.el.attrs.title ], [ 'lan6 · h03', '—', 'Show the devices on lan6' ], 'no counters yet: a dash, no total');
-	assert.equal(b.sub.textContent, '↓ 12.3 Mbit/s');
+	assert.equal(b.sub.textContent, '↓ 12.3 Mbit/s  ↑ 3 kbit/s', 'both ways, as a port and an access point');
 });
 
 test('wired branch: hosts behind a paired access point count in its branch, not here; the access point itself goes by its pairing name', () => {

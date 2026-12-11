@@ -392,7 +392,7 @@ test('the full path: a Wi-Fi or wired card says what it is by a muted icon in it
 	/* the Wired node: titled, its count and rate under it, no label above */
 	const wired = self.hero.radios.filter(b => b.wired)[0];
 	assert.deepEqual(wired.el.find('vt-node-body')[0].children.map(c => [ c.getAttribute('class'), c.textContent ]),
-		[ [ 'vt-node-title', 'Wired' ], [ 'vt-node-sub vt-tn', '3 devices' ], [ 'vt-node-sub vt-tn', '↓ 12.3 Mbit/s' ] ]);
+		[ [ 'vt-node-title', 'Wired' ], [ 'vt-node-sub vt-tn', '3 devices' ], [ 'vt-node-sub vt-tn', '↓ 12.3 Mbit/s  ↑ 1 kbit/s' ] ]);
 	assert.equal(wired.el.find('vt-node-kicker').length, 0);
 	/* compact: no corner icons; the Wired line titled as the full card */
 	const compact = hero(routerModel([ hall() ]), 'compact', RATES);
@@ -416,4 +416,14 @@ test('the full path: a named port its hosts share leads its data line with the p
 		const port = self.hero.radios.filter(b => b.wired)[0].ssids.filter(s => s.port === 'lan2')[0];
 		assert.deepEqual([ port.name.textContent, port.count.textContent ], [ 'Desk switch', want ], form);
 	}
+}));
+
+test('the full path: a radio and the Wired node show their rate both ways, ↓ and ↑, as a port and an access point do', () => withPage({}, () => {
+	const self = hero(routerModel([ hall() ]), 'full', RATES);
+	const [ radio, off ] = self.hero.radios.filter(b => b.badge);
+	assert.deepEqual([ radio.sub.textContent, off.sub.textContent ], [ '↓ 2.1 Mbit/s  ↑ 3 kbit/s', 'Disabled' ]);
+	assert.equal(self.hero.radios.filter(b => b.wired)[0].sub.textContent, '↓ 12.3 Mbit/s  ↑ 1 kbit/s');
+	/* no counters yet: a dash, as before */
+	const bare = hero(routerModel(null), 'full');
+	assert.deepEqual([ bare.hero.radios.filter(b => b.badge)[0].sub.textContent, bare.hero.radios.filter(b => b.wired)[0].sub.textContent ], [ '—', '—' ]);
 }));

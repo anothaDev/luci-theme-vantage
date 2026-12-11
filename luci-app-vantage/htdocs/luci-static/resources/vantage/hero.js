@@ -505,7 +505,7 @@ var METHODS = {
 			txt(b.badge, wifi.bandLabel(r.band));
 			txt(b.gen, r.gen || '');
 			txt(b.title, r.channel ? _('Ch %d · %d MHz').format(r.channel, r.width || 20) : _('Channel —'));
-			txt(b.sub, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? '↓ ' + fmt.bits(rr.tx) : fmt.DASH);
+			txt(b.sub, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? fmt.rates(rr.tx, rr.rx) : fmt.DASH);
 			b.active = !!(rr && rr.rx + rr.tx > 50e3);
 			b.rate = rr ? rr.rx + rr.tx : 0;
 			if (h.compact) self.paintLine(b, rr || null, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : null);
@@ -549,7 +549,7 @@ var METHODS = {
 	updateWiredBranch: function(b) {
 		var t = this.paintPortNodes(b.ssids);
 		txt(b.title, t.n === 1 ? _('1 device') : _('%d devices').format(t.n));
-		txt(b.sub, t.seen ? '↓ ' + fmt.bits(t.tx) : fmt.DASH);
+		txt(b.sub, t.seen ? fmt.rates(t.tx, t.rx) : fmt.DASH);
 		b.active = !!(t.seen && t.rx + t.tx > 50e3);
 		b.rate = t.seen ? t.rx + t.tx : 0;
 		if (b.dn) this.paintLine(b, t.seen ? { rx: t.rx, tx: t.tx } : null);
