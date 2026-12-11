@@ -323,3 +323,9 @@ test('the path: a card\'s kind icon is muted and in its corner, never in the acc
 	assert.match(kind, /pointer-events: none/, 'a click is the card\'s');
 	assert.match(body('.vt-app .vt-node:has(> .vt-node-kind) .vt-node-title'), /padding-inline-end: 1\.5rem/);
 });
+
+test('the path: the gateway\'s title ("No default route") wraps on a narrow card instead of being cut', () => {
+	const body = sel => rules.filter(r => r.sel === sel).map(r => r.body).join(' ');
+	assert.match(body('.vt-app .vt-path-mesh .vt-node-gw:not(.vt-node-line) .vt-node-title'), /white-space: normal; overflow-wrap: anywhere;/);
+	assert.equal(body('.vt-app .vt-path-mesh .vt-node-gw .vt-node-title'), '', 'not the other internet lines, whose address keeps its ellipsis');
+});

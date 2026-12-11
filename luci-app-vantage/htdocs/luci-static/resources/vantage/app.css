@@ -881,6 +881,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-title { font-size: var(--vt-fs-md); }
 /* its address and counts are one line of data: wrapped on a narrow card, never cut */
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-sub { white-space: normal; overflow-wrap: anywhere; }
+/* the gateway's state can be its title ("No default route"): wrapped, never cut */
+.vt-app .vt-path-mesh .vt-node-gw:not(.vt-node-line) .vt-node-title { white-space: normal; overflow-wrap: anywhere; }
 /* the paired access points, after this device's own branches */
 /* an access point plugged into another: its branch further in, a step a
    level (--vt-nest: wider where the path is wide, below) */

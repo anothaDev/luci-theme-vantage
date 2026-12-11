@@ -1022,6 +1022,8 @@ percent smaller than the text around it so it looks the same size.
   its data line (`lan1 · 2 devices`), so the device is not only in its
   tooltip (the compact line keeps its count alone); with one host there
   it keeps that host's link speed.
+  With access points paired, the gateway's state where it is its title
+  ("No default route") wraps on a narrow card, never cut.
 - **Path rates, both ways**: every card of the full path that has a
   rate shows it ↓ and ↑ (a radio and the Wired node too, as a port and
   an access point do), "idle" when nothing moves and a dash before the
