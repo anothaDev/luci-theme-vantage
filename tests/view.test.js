@@ -3047,6 +3047,22 @@ test('paired access points: a branch each with the pairing name and the address 
 	assert.match(self.heroKey(), new RegExp('\\naps=' + AP_ID + '=s:phy1-ap0,w$'));
 }));
 
+test('the full path: a network with a weak client says it in words beside its count; an access point\'s networks have their signal dots too', () => withFakeDom(() => {
+	const self = hero(apModel({ aps: [ hall() ] }));
+	const [ home, hallNet ] = self.el.path.find('vt-node-ssid').filter(n => n.find('vt-ssid-name')[0] && /Home|Hall/.test(n.find('vt-ssid-name')[0].textContent));
+	const sub = n => n.find('vt-node-sub')[0];
+	/* the router's own: -50 and -80, one weak */
+	assert.equal(sub(home).textContent, '2 clients · 1 weak');
+	assert.deepEqual(sub(home).find('vt-dot').map(d => d.getAttribute('class')), [ 'vt-dot vt-lvl-ok', 'vt-dot vt-lvl-crit' ]);
+	/* ap-hall's: its one station at -88, a dot with its name and signal, and the word */
+	assert.equal(sub(hallNet).textContent, '1 client · 1 weak');
+	assert.deepEqual(sub(hallNet).find('vt-dot').map(d => [ d.getAttribute('class'), d.getAttribute('title') ]), [ [ 'vt-dot vt-lvl-crit', 'phone · −88 dBm' ] ]);
+	/* set quiet: not weak in words either, as the Signal check */
+	self.quiet = { '00:00:5e:00:53:21': true };
+	self.updateHero();
+	assert.equal(sub(hallNet).textContent, '1 client');
+}));
+
 test('paired access points: one not reporting is dimmed with its state, without SSIDs or rows', () => withFakeDom(() => {
 	for (const [ extra, text, more ] of [ [ { state: 'waiting', age: null, report: null }, 'Waiting for its first report' ],
 		/* offline: why, where the collector says; when it last reported in the tooltip */

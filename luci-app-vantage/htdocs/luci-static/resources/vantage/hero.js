@@ -342,9 +342,9 @@ var METHODS = {
 			]);
 			var acol = E('div', { 'class': 'vt-branch-ssids' });
 			a.nodes.forEach(function(n) {
-				var sn = { id: 's:' + n.id, node: n.id, badge: span('vt-band'), name: E('span'), count: span('vt-tn'), rows: span('vt-leaf-rows') };
+				var sn = { id: 's:' + n.id, node: n.id, badge: span('vt-band'), name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: span('vt-leaf-rows') };
 				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showAp(a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rows ])
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]), sn.rows ])
 				]);
 				ab.ssids.push(sn);
 				acol.appendChild(sn.el);
@@ -516,7 +516,10 @@ var METHODS = {
 				setClass(sn.el, 'vt-node vt-node-ssid' + (s.clients ? '' : ' vt-node-idle'));
 				setTitle(sn.el, (s.mode === 'mesh' ? _('Show the peers of %s') : _('Show the clients of %s')).format(s.ssid) + (tone ? '\n' + s.security.long : ''));
 				txt(sn.name, s.ssid || _('(hidden)'));
-				txt(sn.count, self.ssidCount(s));
+				/* a weak client in words beside the dots, so colour is not all there is
+				   (the compact line has its own dot and its label says it) */
+				var weakN = h.compact ? 0 : self.weakOf(m.clients.filter(function(c) { return c.ssidId === s.id; })).length;
+				txt(sn.count, self.ssidCount(s) + (weakN ? ' · ' + _('%d weak').format(weakN) : ''));
 				var dots = m.clients.filter(function(c) { return c.ssidId === s.id; }).slice(0, 8);
 				var sig = dots.map(function(c) { return c.level.level + ' ' + c.name + ' · ' + fmt.dbm(c.signal); }).join('\n');
 				if (sn.sig !== sig) {
@@ -620,13 +623,21 @@ var METHODS = {
 			}
 			var n = nodes[sn.node];
 			if (!n) return;
-			self.paintLeaf(sn.rows, (given.sta[a.id + ' ' + n.id] || []).map(function(c) {
+			var heard = given.sta[a.id + ' ' + n.id] || [];
+			self.paintLeaf(sn.rows, heard.map(function(c) {
 				return { mac: c.mac, name: c.name, ips: c.ips, signal: c.signal, level: c.level.level, rate: c.ap.rate };
 			}), false);
 			setClass(sn.badge, 'vt-band vt-band-' + (n.band || 'x'));
 			txt(sn.badge, wifi.bandLabel(n.band));
 			txt(sn.name, n.ssid || _('(hidden)'));
-			txt(sn.count, n.clients === 1 ? _('1 client') : _('%d clients').format(n.clients));
+			/* its signal dots, as the router's own networks have, up to eight */
+			var sig = heard.slice(0, 8).map(function(c) { return c.level.level + ' ' + c.name + ' · ' + fmt.dbm(c.signal); }).join('\n');
+			if (sn.sig !== sig) {
+				sn.sig = sig;
+				dom.content(sn.dots, heard.slice(0, 8).map(function(c) { return E('span', { 'class': 'vt-dot vt-lvl-' + c.level.level, 'title': c.name + ' · ' + fmt.dbm(c.signal) }); }));
+			}
+			var weakN = b.dn ? 0 : self.weakOf(heard).length;
+			txt(sn.count, (n.clients === 1 ? _('1 client') : _('%d clients').format(n.clients)) + (weakN ? ' · ' + _('%d weak').format(weakN) : ''));
 			setClass(sn.el, 'vt-node vt-node-ssid' + (n.clients ? '' : ' vt-node-idle'));
 			setTitle(sn.el, [ n.ifname, n.bssid ? fmt.mac(n.bssid) : null, n.channel ? _('channel %d').format(n.channel) : null, n.freq ? fmt.mhz(n.freq) : null ].filter(Boolean).join(' · '));
 			sn.active = false;

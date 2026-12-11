@@ -218,6 +218,7 @@ test('compact path: a weak signal shows as one red dot before the count, set-qui
 	assert.deepEqual(dot(home), [ [ 'vt-dot vt-lvl-crit', 'Unknown device 53:02 · −80 dBm' ] ], 'one dot for the −80 dBm station, none for −70 or −50');
 	assert.deepEqual(dot(hallNode), [ [ 'vt-dot vt-lvl-crit', 'phone · −88 dBm' ] ], 'an access point\'s station, as its row showed it red');
 	assert.equal(self.el.path.find('vt-dot').length, 2, 'the Wired nodes and ports have none');
+	assert.deepEqual([ home, hallNode ].map(n => n.find('vt-cl-num')[0].textContent), [ '3 clients', '2 clients' ], 'its count in numbers only: the dot and the label say weak');
 	/* #110: set not to warn about its signal */
 	self.quiet = { '00:00:5e:00:53:02': true };
 	self.updateHero();
@@ -226,6 +227,7 @@ test('compact path: a weak signal shows as one red dot before the count, set-qui
 	/* the full path keeps its dot per client */
 	const full = hero(m, 'full', RATES);
 	assert.equal(full.el.path.find('vt-node-ssid')[0].find('vt-dot').length, 3);
+	assert.equal(full.el.path.find('vt-node-ssid')[0].find('vt-node-sub')[0].textContent, '3 clients · 1 weak', 'and says it in words');
 }));
 
 test('compact path off (the default): the full path, as before; back from compact it is the same again', () => withPage({}, () => {

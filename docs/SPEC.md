@@ -1026,7 +1026,10 @@ percent smaller than the text around it so it looks the same size.
   Wired node: what its rows would have added up to, idle with none
   there). A red dot before the count marks a client of that network
   whose signal is weak, as the Signal check counts it (below −75 dBm,
-  not one set quiet), its name and signal in the dot's tooltip; an off
+  not one set quiet), its name and signal in the dot's tooltip (the
+  full path says it in words instead, "1 weak" beside a network's
+  count, this device's networks and an access point's alike, so colour
+  is not all there is); an off
   radio or an access point not reporting is dimmed and dashed, an idle
   network flat, as their cards are; the wires carry traffic as before. A
   line is the card's control, with its click and tooltip, named for a
@@ -1737,7 +1740,8 @@ point's card has its pairing name, then its address and counts (or why
 it is not reporting) in one line, wrapped on a narrow card, never cut,
 then the port it is reached through, where that is known (below), and
 its rate; no label above the name (its icon says what it is), its
-uptime in its tooltip. One
+uptime in its tooltip. Its networks have their signal dots, a dot a
+station up to eight, as this device's own have. One
 device has one accent: a port the user named as an access point's keeps
 its icon but not the access point's colours where a paired access point
 is heard on it. Both
