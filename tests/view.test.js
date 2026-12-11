@@ -1443,6 +1443,8 @@ test('a named port (config port) shows its name in the path, its device in the t
 		self.updateHero();
 		const [ ap, sw ] = self.hero.radios.filter(b => b.id === ':wired')[0].ssids;
 		assert.deepEqual([ ap.name.textContent, sw.name.textContent ], [ 'Upstairs access point', 'Desk switch · 03' ], 'the name in place of the device');
+		assert.deepEqual([ ap.count.textContent, sw.count.textContent ], [ 'lan5 · 2 devices', '—' ],
+			'the port leads the data line of a named one its hosts share; one host keeps its link speed there (its port in the tooltip)');
 		assert.match(ap.el.getAttribute('title'), /^Show the devices on lan5/, 'the device stays in the tooltip');
 		assert.equal(ap.el.getAttribute('class'), 'vt-node vt-node-ssid vt-node-port-ap');
 		assert.equal(sw.el.getAttribute('class'), 'vt-node vt-node-ssid');

@@ -1017,7 +1017,11 @@ percent smaller than the text around it so it looks the same size.
   node is titled "Wired", its count and rate under it, as the compact
   line names it too; the compact lines carry no corner icon. A radio, a
   port, an access point's own card, this device and the Internet keep
-  what names them (their icon, title or label).
+  what names them (their icon, title or label). A port the user named
+  goes by that name, and where its hosts share it the port itself leads
+  its data line (`lan1 · 2 devices`), so the device is not only in its
+  tooltip (the compact line keeps its count alone); with one host there
+  it keeps that host's link speed.
 - **Network path, compact** (#157): under "Customize", beside the chart
   style, "Network path" picks Full (the default: the path's cards as
   they are) or "Compact, one line each", saved as the chart style

@@ -400,3 +400,20 @@ test('the full path: a Wi-Fi or wired card says what it is by a muted icon in it
 	const line = compact.hero.radios.filter(b => b.wired)[0];
 	assert.deepEqual([ line.cname.find('vt-node-title')[0].textContent, line.cnum.textContent ], [ 'Wired', '3 devices' ]);
 }));
+
+test('the full path: a named port its hosts share leads its data line with the port; its compact line keeps the count alone', () => withPage({}, () => {
+	for (const [ form, want ] of [ [ 'full', 'lan2 · 2 devices' ], [ 'compact', '2 devices' ] ]) {
+		const self = Object.create(view);
+		self.portNames = load('vantage.names').portMap([ { '.type': 'port', device: 'lan2', name: 'Desk switch' } ]);
+		self.m = routerModel(null);
+		self.pathForm = form;
+		self.st = RATES;
+		self.el = { path: new FNode('div'), wires: new FNode('svg'), flows: new FNode('div') };
+		self.el.path.appendChild(self.el.wires);
+		self.el.path.appendChild(self.el.flows);
+		self.paintWireState = () => {};
+		self.paintHero();
+		const port = self.hero.radios.filter(b => b.wired)[0].ssids.filter(s => s.port === 'lan2')[0];
+		assert.deepEqual([ port.name.textContent, port.count.textContent ], [ 'Desk switch', want ], form);
+	}
+}));
