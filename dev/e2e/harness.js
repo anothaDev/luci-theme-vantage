@@ -310,7 +310,7 @@ function pageHtml(query) {
 	const theme = query.get('theme') === 'bootstrap' ? 'bootstrap' : 'vantage';
 	const text = query.get('text') || '100';
 	const scenario = query.get('scenario') || 'router';
-	const upnpDelay = Math.max(0, Math.min(5000, parseInt(query.get('upnp_delay') || '0', 10) || 0));
+	const upnpHold = query.get('upnp_hold') || '';
 	const themeHead = theme === 'vantage'
 		? `<link rel="stylesheet" href="/luci-static/vantage/vantage.css">\n<script src="/luci-static/vantage/text.js"></script>`
 		: `<style>body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: #fff; color: #222; }</style>`;
@@ -328,7 +328,7 @@ ${themeHead}
 <script>
 (function() {
 	'use strict';
-	var UBUS_URL = '/ubus?scenario=' + encodeURIComponent(${JSON.stringify(scenario)}) + '&upnp_delay=' + ${upnpDelay};
+	var UBUS_URL = '/ubus?scenario=' + encodeURIComponent(${JSON.stringify(scenario)}) + '&upnp_hold=' + encodeURIComponent(${JSON.stringify(upnpHold)});
 	window._ = function(s) { return s; };
 	window.N_ = function(n, a, b) { return n === 1 ? a : b; };
 	if (!String.prototype.format) {
@@ -510,6 +510,9 @@ ${themeHead}
 
 function createServer() {
 	const states = new Map();
+	/* UPnP answers kept back (?upnp_hold=<id>) until POST /upnp-release?id=<id>:
+	   the test says when a late answer comes, not a clock a slow browser can miss */
+	const held = new Map(), released = new Set();
 	const server = http.createServer((req, res) => {
 		const url = new URL(req.url, 'http://127.0.0.1');
 		if (url.pathname === '/favicon.ico') {
@@ -522,6 +525,15 @@ function createServer() {
 			res.end(pageHtml(url.searchParams));
 			return;
 		}
+		if (url.pathname === '/upnp-release' && req.method === 'POST') {
+			const id = url.searchParams.get('id') || '';
+			released.add(id);
+			(held.get(id) || []).forEach(answer => answer());
+			held.delete(id);
+			res.writeHead(204);
+			res.end();
+			return;
+		}
 		if (url.pathname === '/ubus' && req.method === 'POST') {
 			let body = '';
 			req.on('data', c => { body += c; });
@@ -529,8 +541,8 @@ function createServer() {
 				try {
 					const parsed = JSON.parse(body || '{}');
 					const scenario = url.searchParams.get('scenario') || 'router';
-					const delay = Math.max(0, Math.min(5000, parseInt(url.searchParams.get('upnp_delay') || '0', 10) || 0));
-					const key = scenario + ':' + delay;
+					const hold = url.searchParams.get('upnp_hold') || '';
+					const key = scenario + ':' + hold;
 					if (!states.has(key)) states.set(key, { tick: 0 });
 					const isUpnp = !Array.isArray(parsed) && parsed.params && parsed.params[1] === 'luci.upnp';
 					const respond = () => {
@@ -538,7 +550,7 @@ function createServer() {
 						res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
 						res.end(JSON.stringify(out));
 					};
-					if (isUpnp && delay > 0) setTimeout(respond, delay);
+					if (isUpnp && hold && !released.has(hold)) held.set(hold, (held.get(hold) || []).concat(respond));
 					else respond();
 				} catch (e) {
 					res.writeHead(400, { 'Content-Type': 'application/json' });

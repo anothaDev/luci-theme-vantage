@@ -432,24 +432,26 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
-	await run('UPnP late answer (?upnp_delay=2800): Reading placeholder paints live maps on arrival', async () => {
+	await run('UPnP late answer (?upnp_hold): Reading placeholder paints live maps on arrival', async () => {
 		const page = await driver.newPage({ viewport: { width: 1280, height: 900 } });
 		try {
-			await page.goto(baseUrl + '/?scenario=router&upnp_delay=2800');
+			const hold = 'late-' + driver.name;
+			await page.goto(baseUrl + '/?scenario=router&upnp_hold=' + hold);
 			await waitReady(page);
 			const before = await page.evaluate(() => {
 				const el = document.querySelector('.vt-upnp-tile');
 				return el ? el.textContent : '';
 			});
 			assert.match(before, /Reading the port maps…/, 'shows Reading placeholder before late UPnP reply (got: ' + JSON.stringify(before) + ')');
-			const after = await page.evaluate(async () => {
+			const after = await page.evaluate(async id => {
+				await fetch('/upnp-release?id=' + id, { method: 'POST' });
 				for (let i = 0; i < 40; i++) {
 					const t = (document.querySelector('.vt-upnp-tile') || {}).textContent || '';
 					if (t.includes('8443')) return t;
 					await new Promise(r => setTimeout(r, 100));
 				}
 				return (document.querySelector('.vt-upnp-tile') || {}).textContent || '';
-			});
+			}, hold);
 			assert.match(after, /8443/, 'late UPnP answer live-painted port 8443');
 			assert.match(after, /51413/, 'late UPnP answer live-painted port 51413');
 			assert.deepEqual(page.consoleErrors, []);
