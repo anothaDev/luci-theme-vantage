@@ -50,11 +50,12 @@ packages are listed at
   `ethtool -S`, skipping empty ports so the router starts fewer
   processes and holds the kernel's rtnl lock less often.
 - **Dashboard: less work on every poll and chart paint** (#235, #236,
-  [@Avinava](https://github.com/Avinava)). The Clients list patches
-  changed rows in place instead of rebuilding every cell, and the
-  throughput chart builds and measures its time axis once per span
-  (refitting only on layout changes and unfold) instead of forcing a
-  layout at every paint.
+  [@Avinava](https://github.com/Avinava); #238). The Clients list
+  updates changed rows in place through persistent keyed row handles
+  instead of rebuilding cells on each poll, keeping text selection and
+  focus intact; the throughput chart builds its time axis once per span
+  and defers measurement out of paint (refitting on layout changes,
+  unfold and webfont load).
 
 ## 1.3.3 - 2026-12-08
 
