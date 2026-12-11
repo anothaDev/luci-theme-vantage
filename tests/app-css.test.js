@@ -313,3 +313,13 @@ test('container queries use Level 4 range syntax with no min-width/max-width sub
 	for (const q of queries)
 		assert.doesNotMatch(q, /\b(?:min|max)-width\s*:/, `${q}: use Level 4 range syntax (width < / <= / > / >=) to avoid subpixel gaps`);
 });
+
+test('the path: a card\'s kind icon is muted and in its corner, never in the accent colour, and its title stops short of it', () => {
+	const body = sel => rules.find(r => r.sel === sel).body;
+	const kind = body('.vt-app .vt-node-kind');
+	assert.match(kind, /position: absolute; top: \.5rem; right: \.625rem;/);
+	assert.match(kind, /color: var\(--vt-text-3\);/);
+	assert.doesNotMatch(kind, /accent/);
+	assert.match(kind, /pointer-events: none/, 'a click is the card\'s');
+	assert.match(body('.vt-app .vt-node:has(> .vt-node-kind) .vt-node-title'), /padding-inline-end: 1\.5rem/);
+});

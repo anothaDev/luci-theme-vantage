@@ -372,3 +372,31 @@ test('compact path: its styles apply under .vt-path-compact only; a narrower tre
 	/* subgrid: every line shares the tree's columns */
 	assert.match(css, /@supports \(grid-template-columns: subgrid\) \{\s*\.vt-app \.vt-path\.vt-path-compact \.vt-branches \{ display: grid; grid-template-columns: minmax\(6em, 1fr\) repeat\(3, auto\);/);
 });
+
+test('the full path: a Wi-Fi or wired card says what it is by a muted icon in its corner, not a label; the compact line has none', () => withPage({}, () => {
+	const self = hero(routerModel([ hall() ]), 'full', RATES);
+	/* the icon's first stroke says which: the Wi-Fi arcs or the port */
+	const kind = n => n.children.filter(c => c.getAttribute('class') === 'vt-node-kind').map(k => { const d = k.find('vt-ico')[0].children[0].getAttribute('d'); return d.startsWith('M3.3 9.4') ? 'wifi' : d.startsWith('M5 5.5h14') ? 'port' : d; });
+	const name = n => n.find('vt-node-title')[0].textContent;
+	const cards = self.el.path.find('vt-node').filter(n => kind(n).length);
+	assert.deepEqual(cards.map(n => [ name(n), kind(n) ]), [
+		[ 'Home', [ 'wifi' ] ],
+		[ 'Wired', [ 'port' ] ],
+		[ '5 GHz Hall', [ 'wifi' ] ],
+		[ '2.4 GHz Hall-IoT', [ 'wifi' ] ],
+		[ 'Wired', [ 'port' ] ]
+	], 'this device\'s network and Wired node, the access point\'s networks and its wired hosts\' node');
+	assert.deepEqual(self.el.path.find('vt-node-kind').map(k => k.find('vt-ico')[0].getAttribute('class')), Array(5).fill('vt-ico vt-ico-sm'));
+	/* not a radio, a port, the access point's own card or the line's nodes: their icon or title says it */
+	for (const cls of [ 'vt-node-peer', 'vt-node-gw', 'vt-node-ap' ]) assert.deepEqual(self.el.path.find(cls).map(kind), self.el.path.find(cls).map(() => []), cls);
+	/* the Wired node: titled, its count and rate under it, no label above */
+	const wired = self.hero.radios.filter(b => b.wired)[0];
+	assert.deepEqual(wired.el.find('vt-node-body')[0].children.map(c => [ c.getAttribute('class'), c.textContent ]),
+		[ [ 'vt-node-title', 'Wired' ], [ 'vt-node-sub vt-tn', '3 devices' ], [ 'vt-node-sub vt-tn', '↓ 12.3 Mbit/s' ] ]);
+	assert.equal(wired.el.find('vt-node-kicker').length, 0);
+	/* compact: no corner icons; the Wired line titled as the full card */
+	const compact = hero(routerModel([ hall() ]), 'compact', RATES);
+	assert.equal(compact.el.path.find('vt-node-kind').length, 0);
+	const line = compact.hero.radios.filter(b => b.wired)[0];
+	assert.deepEqual([ line.cname.find('vt-node-title')[0].textContent, line.cnum.textContent ], [ 'Wired', '3 devices' ]);
+}));

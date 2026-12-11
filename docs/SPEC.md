@@ -1009,6 +1009,15 @@ percent smaller than the text around it so it looks the same size.
   without samples (page hidden, failed polls) is hatched as "no data".
   The pick is saved with the layout and validated on read; the tile's
   size and place don't change with it.
+- **Path cards say what they are**: a Wi-Fi network's card (this
+  device's or a paired access point's) carries a muted Wi-Fi icon in its
+  top right corner, and the Wired node and an access point's wired hosts'
+  node a muted port icon, never in the accent colour, so what a card is
+  can be told without a label; the title stops short of it. The Wired
+  node is titled "Wired", its count and rate under it, as the compact
+  line names it too; the compact lines carry no corner icon. A radio, a
+  port, an access point's own card, this device and the Internet keep
+  what names them (their icon, title or label).
 - **Network path, compact** (#157): under "Customize", beside the chart
   style, "Network path" picks Full (the default: the path's cards as
   they are) or "Compact, one line each", saved as the chart style

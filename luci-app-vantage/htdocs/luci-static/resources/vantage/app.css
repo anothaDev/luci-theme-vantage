@@ -832,6 +832,9 @@ html[data-darkmode="true"] .vt-app {
 	background: var(--vt-surface-3); color: var(--vt-text-2);
 }
 .vt-app .vt-node-ico .vt-ico { width: 1.25rem; height: 1.25rem; }
+/* what a Wi-Fi or wired card is: muted, in its corner, over no text (the title stops short of it) */
+.vt-app .vt-node-kind { position: absolute; top: .5rem; right: .625rem; display: inline-flex; color: var(--vt-text-3); pointer-events: none; }
+.vt-app .vt-node:has(> .vt-node-kind) .vt-node-title { padding-inline-end: 1.5rem; }
 .vt-app .vt-node-gw { justify-self: stretch; align-self: center; }
 .vt-app .vt-node-ap { justify-self: stretch; align-self: center; padding: .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
 .vt-app .vt-node-ap .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
@@ -1108,7 +1111,6 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path.vt-path-compact .vt-cl-name > * { flex: 0 1 auto; min-width: 0; }
 .vt-app .vt-path.vt-path-compact .vt-cl-name > .vt-ico, .vt-app .vt-path.vt-path-compact .vt-branches .vt-band { flex: none; }
 .vt-app .vt-path.vt-path-compact .vt-branches .vt-node-title { overflow: hidden; text-overflow: ellipsis; font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); }
-.vt-app .vt-path.vt-path-compact .vt-cl-name .vt-node-kicker { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--vt-fs-micro); }
 .vt-app .vt-path.vt-path-compact .vt-cl-name .vt-node-sub { display: block; font-size: var(--vt-fs-sm); color: var(--vt-text-3); }
 /* an access point that is not reporting: why, after its name, given up first */
 .vt-app .vt-path.vt-path-compact .vt-cl-state { flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-2); }
@@ -1117,7 +1119,6 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path.vt-path-compact .vt-cl-num > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* text alone (an access point's count): a block, so a cut count ends in an ellipsis too */
 .vt-app .vt-path.vt-path-compact .vt-cl-num:not(:has(> *)) { display: block; text-overflow: ellipsis; }
-.vt-app .vt-path.vt-path-compact .vt-cl-num .vt-node-title { font-size: inherit; font-weight: inherit; }
 /* no count (a radio, a network, an access point not reporting): the name has its cell too */
 .vt-app .vt-path.vt-path-compact .vt-cl-wide + .vt-cl-num { display: none; }
 /* a rate's digits change every poll: a column wide enough for most, so the others don't move */

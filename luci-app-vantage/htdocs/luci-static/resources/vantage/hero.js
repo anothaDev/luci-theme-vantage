@@ -32,6 +32,11 @@ var reducedMotion = kit.reducedMotion;
 var lowPower = kit.lowPower;
 var movesUnfocused = kit.movesUnfocused;
 
+/* what a Wi-Fi or wired card is, without a label: a muted icon in its corner */
+function kindIcon(name) {
+	return E('span', { 'class': 'vt-node-kind' }, [ icon(name, 'vt-ico-sm') ]);
+}
+
 var METHODS = {
 	/* ------------------------------------------------------------- hero */
 
@@ -300,7 +305,8 @@ var METHODS = {
 					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
 					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid',
 						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band); } }, [
-						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : []))
+						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : [])),
+						kindIcon('wifi')
 					]);
 					b.ssids.push(sn);
 					col.appendChild(sn.el);
@@ -316,9 +322,10 @@ var METHODS = {
 		   is no interface's name */
 		var ports = this.wiredPorts().filter(function(p) { return owned.indexOf(p) < 0; });
 		if (ports.length) {
-			var wb = { id: ':wired', wired: true, ssids: [], title: span('vt-node-title vt-tn'), sub: span('vt-node-sub vt-tn') };
+			var wb = { id: ':wired', wired: true, ssids: [], title: span('vt-node-sub vt-tn'), sub: span('vt-node-sub vt-tn') };
 			wb.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-radio', 'click': function() { self.showWired(null); } }, [
-				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-kicker' }, [ _('Wired') ]), wb.title, wb.sub ])
+				E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title' }, [ _('Wired') ]), wb.title, wb.sub ]),
+				kindIcon('port')
 			]);
 			var wcol = E('div', { 'class': 'vt-branch-ssids' });
 			ports.forEach(function(p) {
@@ -344,7 +351,8 @@ var METHODS = {
 			a.nodes.forEach(function(n) {
 				var sn = { id: 's:' + n.id, node: n.id, badge: span('vt-band'), name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: span('vt-leaf-rows') };
 				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showAp(a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]), sn.rows ])
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.badge, ' ', sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]), sn.rows ]),
+					kindIcon('wifi')
 				]);
 				ab.ssids.push(sn);
 				acol.appendChild(sn.el);
@@ -353,7 +361,8 @@ var METHODS = {
 			if (a.wired) {
 				var wn = { id: 'w', wiredNode: true, name: E('span'), count: span('vt-tn'), rows: span('vt-leaf-rows') };
 				wn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(null, a.id); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ wn.name ]), E('span', { 'class': 'vt-node-sub' }, [ wn.count ]), wn.rows ])
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ wn.name ]), E('span', { 'class': 'vt-node-sub' }, [ wn.count ]), wn.rows ]),
+					kindIcon('port')
 				]);
 				ab.ssids.push(wn);
 				acol.appendChild(wn.el);
@@ -690,7 +699,11 @@ var METHODS = {
 				/* its name in the tooltip, not why it is not reporting: that follows there */
 				b.tip = b.title;
 			}
-			else if (b.wired) oneLine(b, [ E('span', { 'class': 'vt-node-kicker' }, [ _('Wired') ]) ], [ b.title ]);
+			else if (b.wired) {
+				/* its count in the count's cell, as the other lines' */
+				setClass(b.title, 'vt-tn');
+				oneLine(b, [ E('span', { 'class': 'vt-node-title' }, [ _('Wired') ]) ], [ b.title ]);
+			}
 			else if (b.badge) oneLine(b, [ b.badge, ' ', b.title ], []);
 			else oneLine(b, [ b.title, ' ', b.addr ], []);
 			b.ssids.forEach(function(sn) {
