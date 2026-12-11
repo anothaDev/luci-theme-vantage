@@ -23,6 +23,14 @@ packages are listed at
   tooltip. It also says which port of the router it is reached through
   ("via lan1"). A port named as an access point's no longer looks like
   a second one while a paired access point is on it.
+- **Network path: cards that say more** (#239, #240, #241, #242, #243,
+  [@Avinava](https://github.com/Avinava)). A network with a weak client
+  says so beside its count ("2 clients · 1 weak"), and a paired access
+  point's networks have their signal dots. Wi-Fi and wired cards carry a
+  small icon in their corner, and the Wired card is titled. A named port
+  that several devices share shows which port it is ("lan1 · 2
+  devices"). Radios and the Wired card show their rate both ways. The
+  gateway's "No default route" wraps instead of being cut.
 - **Dashboard: Top talkers fills its tile** (#230,
   [@hrw](https://github.com/hrw)). Where the layout makes the tile
   taller than its three rows, beside a tall one for instance, the rest
@@ -45,17 +53,13 @@ packages are listed at
   the router's service kept a used timer every two seconds, until it
   was restarted.
 - **Switch counters: skip ports without a link** (#237,
-  [@Avinava](https://github.com/Avinava)). On DSA switches,
-  `luci.vantage.ports` checks each port's `carrier` before starting
-  `ethtool -S`, skipping empty ports so the router starts fewer
-  processes and holds the kernel's rtnl lock less often.
+  [@Avinava](https://github.com/Avinava)). With `ethtool` installed, the
+  router no longer runs it for a port without a link: less work at each
+  refresh.
 - **Dashboard: less work on every poll and chart paint** (#235, #236,
   [@Avinava](https://github.com/Avinava); #238). The Clients list
-  updates changed rows in place through persistent keyed row handles
-  instead of rebuilding cells on each poll, keeping text selection and
-  focus intact; the throughput chart builds its time axis once per span
-  and defers measurement out of paint (refitting on layout changes,
-  unfold and webfont load).
+  changes only what is new in a row, so text selected there stays
+  selected, and the throughput chart builds its time axis once.
 
 ## 1.3.3 - 2026-12-08
 
