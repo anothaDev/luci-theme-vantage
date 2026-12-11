@@ -392,7 +392,7 @@ behaviour, tracked in [`docs/luci-contract.md`](docs/luci-contract.md).
 | 24.10 | Signed `.ipk` packages, built with the 24.10 SDK and tested on a 24.10.8 router without Wi-Fi ([install](docs/INSTALL.md#openwrt-2410)) |
 
 Browsers: Chrome or Edge 117+, Firefox 121+, Safari 16.2+ (modern CSS:
-`:has()`, `color-mix()`, container queries, subgrid).
+`:has()`, `color-mix()`, container range queries, subgrid).
 
 ## Languages
 
@@ -441,6 +441,15 @@ node dev/replay/server.js --mirror ../vantage-mirror --port 8106 --demo \
 Add `--app-dir luci-app-vantage-aps` and synthetic flags (`--aps`,
 `--traffic`, `--wg`, `--upnp`, `--tiles`) to exercise the add-ons and
 optional tiles; see [`dev/replay/README.md`](dev/replay/README.md).
+
+Run the local test, i18n and security suite in one command, or run the
+self-contained real-browser E2E & geometry checks (no router recording or
+rootfs required):
+
+```sh
+./dev/verify.sh
+node dev/e2e/run.js
+```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) has the setup and the checks to run,
 [`docs/SPEC.md`](docs/SPEC.md) describes the product, and
