@@ -73,7 +73,7 @@ test('found on a real router: links to absent pages, a wrapping handle bar, clip
 	}
 	for (const r of rules.filter((x) => /container:/.test(x.body) && /\.vt-(hero|sys|clients|cell)$/.test(x.sel)))
 		assert.match(r.body, /\bvtcell\b/, r.sel);
-	assert.match(css, /@container vtcell \(max-width: 21\.25rem\) \{ \.vt-app \.vt-ov-lr \{ display: none; \} \}/);
+	assert.match(css, /@container vtcell \(width <= 21\.25rem\) \{ \.vt-app \.vt-ov-lr \{ display: none; \} \}/);
 	/* text-only node sub-lines are blocks, so their ellipsis shows */
 	assert.ok(rules.some((r) => r.sel === '.vt-app .vt-node-sub:not(:has(> *))' && /display:\s*block/.test(r.body)));
 });
@@ -89,7 +89,7 @@ test('other lines to the internet (#88): the main row as with one line, the othe
 	assert.match(rule('.vt-app .vt-node-kicker-tag').body, /flex-wrap:\s*wrap/);
 	assert.match(rule('.vt-app .vt-node-name').body, /text-overflow:\s*ellipsis/);
 	/* the phone layout puts every part back in the one column */
-	const phone = /@container vthero \(max-width: 43\.75rem\) \{([\s\S]*?)\n\}/.exec(css)[1];
+	const phone = /@container vthero \(width <= 43\.75rem\) \{([\s\S]*?)\n\}/.exec(css)[1];
 	assert.match(phone, /\.vt-path-lines \{ grid-template-rows: none; \}/);
 	assert.match(phone, /\.vt-path-lines > \.vt-node-gw, [^{]*\.vt-path-lines > \.vt-branches, \.vt-app \.vt-lines \{ grid-area: auto; \}/);
 	/* "default route" keeps its case in the upper-case kicker */
@@ -98,7 +98,7 @@ test('other lines to the internet (#88): the main row as with one line, the othe
 });
 
 test('Customize\'s notes are not the hint, which phones hide', () => {
-	const view = fs.readFileSync(path.join(__dirname, '..', 'luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js'), 'utf8');
+	const view = require('./dom-stub').dashboardSources();
 	assert.match(view, /el\.editNote = E\('span', \{ 'class': 'vt-edit-note'/);
 	assert.ok(!/vt-edit-note[^{]*\{[^}]*display: none[^}]*\}/.test(css.replace(/\.vt-edit-note\[hidden\][^}]*\}/, '')));
 });
@@ -114,7 +114,7 @@ test('network path: the radio column is 172px, wider when a radio\'s text needs 
 	/* a network alone spans both columns; one leading to its own port (#178) is in the radio column */
 	assert.match(rules.find(r => r.sel === '.vt-app .vt-branch > .vt-node-net:only-child').body, /grid-column: 1 \/ -1/);
 	assert.ok(!rules.some(r => r.sel === '.vt-app .vt-branch > .vt-node-net'), 'never for one with a port beside it');
-	const mid = /@container vthero \(max-width: 63\.75rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
+	const mid = /@container vthero \(width <= 63\.75rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
 	assert.ok(mid.index > sup.index, 'medium widths come after and win');
 	assert.match(mid[1], /\.vt-app \.vt-branches \{ display: flex; \}/, 'medium widths keep the stacked branches');
 });
@@ -145,7 +145,7 @@ test('paired access points: their rows, branches and wider nodes only under .vt-
 	assert.deepEqual(bare.map(r => r.body.trim()), [ 'max-width: 16.25rem;', 'max-width: none; align-self: stretch;' ]);
 	assert.ok(!rules.some(r => /340px/.test(r.body) && !/\.vt-path-mesh/.test(r.sel)), 'no 21.25rem node outside');
 	/* a narrow node (a phone): the address column goes, the name keeps its room */
-	assert.match(css, /@container vtleaf \(max-width: 27em\)\s*\{[^@}]*\}\s*\.vt-app \.vt-path-mesh \.vt-leaf-ip \{ display: none; \}/);
+	assert.match(css, /@container vtleaf \(width <= 27em\)\s*\{[^@}]*\}\s*\.vt-app \.vt-path-mesh \.vt-leaf-ip \{ display: none; \}/);
 });
 
 /* The access points' row under the full path: columns where the path's
@@ -166,8 +166,8 @@ test('paired access points: their row is columns of 22rem or more above the phon
 	assert.equal(row.length, 2, 'stacked, and as columns');
 	assert.match(row[0].body, /grid-column: 1 \/ -1; display: flex; flex-direction: column; gap: \.75rem; padding: 0 0 0 2\.125rem/, 'under the whole path; set in as .vt-branches on a phone');
 	const cols = /@container vthero \(width > 43\.75rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
-	assert.ok(cols, 'from right where the phone layout (max-width: 43.75rem) ends, with no subpixel gap');
-	assert.match(css, /@container vthero \(max-width: 43\.75rem\)/);
+	assert.ok(cols, 'from right where the phone layout (width <= 43.75rem) ends, with no subpixel gap');
+	assert.match(css, /@container vthero \(width <= 43\.75rem\)/);
 	assert.ok(cols[1].includes(row[1].sel + ' {' + row[1].body + '}'), 'the columns only there');
 	assert.match(row[1].body, /display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(22rem, 100%\), 1fr\)\)/, 'as many as fit; fewer take the width, so that their devices\' addresses fit');
 	assert.match(row[1].body, /align-items: start/, 'a short column is not stretched to its neighbour');
@@ -215,7 +215,7 @@ test('Ports tile: a note wraps between its label and its counts', () => {
 test('clients: a network\'s heading (#178) is no sticky column header, and spans the cards of the narrow layout', () => {
 	const head = rules.find(r => r.sel === '.vt-app .vt-ctable tr.vt-group th');
 	assert.match(head.body, /position:\s*static/, 'the column headers\' sticky top is theirs');
-	const cards = /@container vtcl \(max-width: 57\.4375rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
+	const cards = /@container vtcl \(width < 57\.5rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
 	assert.ok(cards);
 	assert.match(cards[1], /\.vt-app \.vt-ctable tr\.vt-group \{[^}]*grid-column: 1 \/ -1/, 'a line of its own across the cards');
 	assert.match(cards[1], /\.vt-app \.vt-ctable tr\.vt-group th \{[^}]*display: block/);
@@ -223,7 +223,7 @@ test('clients: a network\'s heading (#178) is no sticky column header, and spans
 
 test('a narrow phone or a larger Text size: no card, radio row or tile title is wider than its tile', () => {
 	/* a table narrower than one card gets one as wide as it is */
-	const cards = /@container vtcl \(max-width: 57\.4375rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
+	const cards = /@container vtcl \(width < 57\.5rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
 	assert.match(cards[1], /\.vt-app \.vt-ctable tbody \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, 18\.75rem\), 1fr\)\)/);
 	/* a radio's summary: the client count gives way first, then the channel; the band and the rate stay whole */
 	const part = cls => rules.find(r => r.sel === '.vt-app .' + cls).body;
@@ -236,7 +236,7 @@ test('a narrow phone or a larger Text size: no card, radio row or tile title is 
 });
 
 test('a chart band\'s "no data" label goes by the text\'s size: the band\'s own em, 60 px at the default (#208)', () => {
-	assert.match(css, /\.vt-app \.vt-mult-gap \{ container-type: inline-size; \}\s*@container \(max-width: 5\.72em\) \{ \.vt-app \.vt-mult-gap span \{ display: none; \} \}/);
+	assert.match(css, /\.vt-app \.vt-mult-gap \{ container-type: inline-size; \}\s*@container \(width <= 5\.72em\) \{ \.vt-app \.vt-mult-gap span \{ display: none; \} \}/);
 	/* the band's text is the smallest of the scale: 5.72 of it is the 60 px the label of the default size needs */
 	assert.match(rules.find(r => r.sel === '.vt-app .vt-mult-gap' && /font-size/.test(r.body)).body, /font-size:\s*var\(--vt-fs-micro\)/);
 	assert.ok(Math.abs(5.72 * 10.5 - 60) < 0.1);
@@ -245,7 +245,7 @@ test('a chart band\'s "no data" label goes by the text\'s size: the band\'s own 
 
 test('a larger Text size on a phone: no node of the stacked path is wider than its box, a paired access point\'s client rows stay in their node, and a stat tile\'s wrapped part is not cut at its start (#208)', () => {
 	/* the stacked layouts: one column on a phone, the branches at medium widths, the compact path below the wide layout */
-	const stacked = [ ...css.matchAll(/@container vthero \(max-width: (?:63\.75|43\.75)rem\)\s*\{([\s\S]*?)\n\}/g) ].map(m => m[1]).join('\n');
+	const stacked = [ ...css.matchAll(/@container vthero \(width <= (?:63\.75|43\.75)rem\)\s*\{([\s\S]*?)\n\}/g) ].map(m => m[1]).join('\n');
 	const inner = [ ...stacked.matchAll(/([^{}]+)\{([^{}]*)\}/g) ].map(m => ({ sel: m[1].trim(), body: m[2] }));
 	const floors = inner.filter(r => /(?:^|[;\s])min-width:\s*[^;]*rem/.test(r.body));
 	assert.deepEqual(floors.map(r => r.sel.replace(/\s+/g, ' ')).sort(), [
@@ -263,7 +263,7 @@ test('a larger Text size on a phone: no node of the stacked path is wider than i
 	/* a radio or an access point at a branch's head keeps its 15rem limit, and its branch's width where that is less */
 	assert.match(stacked, /@supports \(grid-template-columns: subgrid\) \{\s*\.vt-app \.vt-branch > \.vt-node:first-child:not\(\.vt-node-net:only-child\) \{ max-width: min\(15rem, 100%\); \}\s*\}/);
 	/* client rows in a node too narrow for a name beside its numbers: the name on its own line, the numbers wrap, none wider than the node */
-	const narrow = /@container vtleaf \(max-width: 16em\)\s*\{([\s\S]*?)\n\}/.exec(css);
+	const narrow = /@container vtleaf \(width <= 16em\)\s*\{([\s\S]*?)\n\}/.exec(css);
 	assert.ok(narrow, 'a step below the one that drops the address');
 	const leaf = sel => (new RegExp(sel.replace(/[.>:,]/g, '\\$&') + ' \\{([^}]*)\\}').exec(narrow[1]) || [])[1] || '';
 	assert.match(leaf('.vt-app .vt-path-mesh .vt-leaf-rows'), /grid-template-columns:\s*minmax\(0, 1fr\);/);
@@ -273,14 +273,14 @@ test('a larger Text size on a phone: no node of the stacked path is wider than i
 	/* the compact path: under 16.5rem the name's cell of a line two levels in is narrower than a band (a 2.4 GHz
 	   one was cut by 5 px on a 320 px phone, a 5 GHz one by 31 px at Text size 1.5× on a 390 px one): the name
 	   on a row of its own, the count under it, the rate at that row's end */
-	const tight = /@container vthero \(max-width: 16\.5rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
+	const tight = /@container vthero \(width <= 16\.5rem\)\s*\{([\s\S]*?)\n\}/.exec(css);
 	assert.ok(tight, 'a step below the one with the short rates');
 	const line = sel => (new RegExp(sel.replace(/[.>:,]/g, '\\$&') + ' \\{([^}]*)\\}').exec(tight[1]) || [])[1] || '';
 	assert.match(line('.vt-app .vt-path.vt-path-compact .vt-branches .vt-node'), /display:\s*flex;\s*flex-wrap:\s*wrap/);
 	assert.match(line('.vt-app .vt-path.vt-path-compact .vt-cl-name'), /flex:\s*0 0 100%/);
 	assert.match(line('.vt-app .vt-path.vt-path-compact .vt-cl-num'), /flex:\s*0 1 auto/, 'the count gives way, not the name or the rate');
 	assert.match(line('.vt-app .vt-path.vt-path-compact .vt-cl-dn'), /min-width:\s*0;\s*margin-left:\s*auto/);
-	assert.ok(css.indexOf('@container vthero (max-width: 16.5rem)') > css.indexOf('grid-template-columns: subgrid; column-gap: 0;'), 'after the rules that make a line a subgrid');
+	assert.ok(css.indexOf('@container vthero (width <= 16.5rem)') > css.indexOf('grid-template-columns: subgrid; column-gap: 0;'), 'after the rules that make a line a subgrid');
 	/* the band of a paired access point's network is not squeezed with the name */
 	assert.match(rules.find(r => r.sel === '.vt-app .vt-node-title.vt-ssid-name > .vt-band').body, /flex:\s*none/);
 	/* a stat tile's part that is wider than the card breaks inside: its further lines start under its text, not .9em under the clip */
@@ -305,4 +305,11 @@ test('touch: what was 44 px for a finger in 1.3.2 keeps that floor in a browser 
 	assert.match(touch, /\.vt-app \.vt-kind \{ min-width: max\(44px, 2\.75rem\); \}/);
 	/* never a line of the compact path, which is lower by design: it keeps the height it had */
 	assert.match(touch, /\.vt-app \.vt-path\.vt-path-compact \.vt-branches \.vt-node \{ min-height: auto; \}/);
+});
+
+test('container queries use Level 4 range syntax with no min-width/max-width subpixel dead zones', () => {
+	const queries = [ ...css.matchAll(/@container\s+[^{]+/g) ].map(m => m[0].trim());
+	assert.ok(queries.length >= 15);
+	for (const q of queries)
+		assert.doesNotMatch(q, /\b(?:min|max)-width\s*:/, `${q}: use Level 4 range syntax (width < / <= / > / >=) to avoid subpixel gaps`);
 });
