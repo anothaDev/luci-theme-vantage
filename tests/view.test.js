@@ -28,7 +28,7 @@ function loadView(dom, rpc) {
 	const params = [], values = [];
 	for (const m of src.matchAll(/^'require ([\w.-]+)(?: as (\w+))?';$/gm)) {
 		params.push(m[2] || m[1]);
-		values.push(Object.prototype.hasOwnProperty.call(stubs, m[1]) ? stubs[m[1]] : load(m[1]));
+		values.push(Object.prototype.hasOwnProperty.call(stubs, m[1]) ? stubs[m[1]] : load(m[1], dom ? { dom } : null));
 	}
 	return new Function(...params, src)(...values);
 }
@@ -1175,7 +1175,7 @@ test('clients: a pick (filter, quick filter, Wi-Fi or wired) shows the new heigh
 	self.pickClients();
 	assert.equal(self.held.clients, undefined);
 	/* the Wi-Fi/Wired switch and the quick filters go through pickClients */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.match(src, /ui\.kind = k\[0\]; ui\.chip = 'all'; self\.pickClients\(\);/);
 	assert.match(src, /ui\.chip = d\[0\]; self\.filterMenu\(false\); self\.pickClients\(\);/);
 	assert.match(src, /'input': function\(ev\) \{ self\.ui\.filter = ev\.target\.value; self\.pickClients\(\); \}/);
@@ -1211,21 +1211,23 @@ const texts = n => n == null || n === '' ? [] : typeof n === 'string' ? [ n ] : 
 const classes = n => n && typeof n === 'object' && n.children ? [ n.attrs && n.attrs['class'] ].concat(n.children.flatMap(classes)).filter(Boolean) : [];
 
 test('names made up from the MAC: the plain name beside the MAC, no source badge; one line keeps the octets', () => {
-	const self = Object.create(view);
+	const self = Object.create(dview);
 	const priv = { mac: '02:00:5e:00:53:11', macLabel: '02:00:5E:00:53:11', name: 'Private device 53:11', plainName: 'Private device',
 		nameSource: 'private', nameSourceLabel: 'Private', secondary: '02:00:5E:00:53:11', icon: 'phone' };
 	const named = Object.assign({}, priv, { name: 'phone', plainName: 'phone', nameSource: 'dhcp', nameSourceLabel: 'DHCP', secondary: '192.0.2.44' });
-	withDom(() => {
+	const fTexts = n => n.text != null ? (n.text ? [ n.text ] : []) : n.childNodes.flatMap(c => typeof c === 'string' ? (c ? [ c ] : []) : fTexts(c));
+	const fClasses = n => n.all().map(x => x.attrs.class).filter(Boolean);
+	withFakeDom(() => {
 		const row = self.whoCell(priv, []);
-		assert.deepEqual(texts(row), [ 'Private device', '02:00:5E:00:53:11' ]);
-		assert.ok(!classes(row).some(c => /vt-src/.test(c)), 'no PRIVATE badge');
+		assert.deepEqual(fTexts(row), [ 'Private device', '02:00:5E:00:53:11' ]);
+		assert.ok(!fClasses(row).some(c => /vt-src/.test(c)), 'no PRIVATE badge');
 		/* an address as the second line: the octets stay to tell it apart */
-		assert.deepEqual(texts(self.whoCell(Object.assign({}, priv, { secondary: '192.0.2.50' }), [])), [ 'Private device 53:11', '192.0.2.50' ]);
+		assert.deepEqual(fTexts(self.whoCell(Object.assign({}, priv, { secondary: '192.0.2.50' }), [])), [ 'Private device 53:11', '192.0.2.50' ]);
 		const who = self.drawerWho(priv);
-		assert.deepEqual(texts(who[1]), [ 'Private device', '02:00:5E:00:53:11' ]);
+		assert.deepEqual(fTexts(who[1]), [ 'Private device', '02:00:5E:00:53:11' ]);
 		/* a real name keeps its source */
-		assert.deepEqual(texts(self.whoCell(named, [])), [ 'phone', 'DHCP', '192.0.2.44' ]);
-		assert.deepEqual(texts(self.drawerWho(named)[1]), [ 'phone', 'DHCP', '192.0.2.44' ]);
+		assert.deepEqual(fTexts(self.whoCell(named, [])), [ 'phone', 'DHCP', '192.0.2.44' ]);
+		assert.deepEqual(fTexts(self.drawerWho(named)[1]), [ 'phone', 'DHCP', '192.0.2.44' ]);
 	});
 });
 
@@ -1567,7 +1569,7 @@ test('device drawer: every temperature sensor has a row, the hottest first; no s
 	/* a device without sensors, or before the first answer: nothing */
 	for (const st of [ { temps: [] }, {} ]) assert.ok(!deviceDrawer(t, st).includes('Temperature'));
 	/* a long name without a hyphen breaks inside its column (app.css) */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8'), css = fs.readFileSync(path.join(RES, 'vantage/app.css'), 'utf8');
+	const src = dashboardSources(), css = fs.readFileSync(path.join(RES, 'vantage/app.css'), 'utf8');
 	assert.match(src, /section\(_\('Temperature'\), [^\n]*\n[^\n]*\n[^\n]*\], 'vt-dsec-temps'\)/);
 	assert.match(css, /\.vt-app \.vt-dsec-temps dt \{ overflow-wrap: anywhere; \}/);
 });
@@ -1878,7 +1880,7 @@ test('a line with VLANs to take off: the poll\'s rate, each line\'s history and 
 			assert.ok(all.includes('| 24.0 kbit/s |') && all.includes('| 8 kbit/s |') && !all.includes('32.0 kbit/s'), 'the other line\'s details: ' + all.slice(0, 200));
 		});
 		/* and no place reads a line's device for its rate: all of them go through model.lineRate */
-		const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+		const src = dashboardSources();
 		assert.doesNotMatch(src, /devRates\[[^\]]*statsDev\]/);
 		assert.equal([ ...src.matchAll(/model\.lineRate\(/g) ].length, 5, 'the poll, the other lines, the path, the details and the fast lane');
 	} finally {
@@ -2121,7 +2123,7 @@ test('Speed units: fmt reads the pick and a built page is painted again at once'
 	}
 	/* every rate axis rounds in the unit its labels show, and the short
 	   rates under a paired access point follow it */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	const rehealth = src.slice(src.indexOf('\trehealth: function() {'), src.indexOf('\n\t},', src.indexOf('\trehealth: function() {')));
 	assert.ok(rehealth.includes('st.health = insight.health(') && rehealth.includes('this.paint();'), 'rehealth makes the cards\' texts again and paints');
 	assert.equal(src.split('scale: bitsLabel').length, src.split('scale: bitsLabel, ceil: rateCeil').length, 'no rate sparkline without it');
@@ -2311,7 +2313,7 @@ test('#110: the quiet row, once shown for a station, stays while its signal cros
 		return !c.gone && (quietOn || self.quietShown === c.mac) ? self.quietRow(c, quietOn) : '';
 	};
 	/* the same rule as drawerClient, read from the source */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.ok(src.includes("if (quietOn || (c.signal != null && c.signal < insight.WEAK_DBM)) this.quietShown = c.mac;"));
 	assert.ok(src.includes("var quietRow = !c.gone && (quietOn || this.quietShown === c.mac) ? this.quietRow(c, quietOn) : '';"));
 	const insight = load('vantage.insight');
@@ -2495,7 +2497,7 @@ test('client table: by name until a header is clicked, and the pick is kept for 
 		assert.deepEqual(load().ui.sorts, { wifi: { key: 'signal', dir: -1 }, wired: { key: 'link', dir: -1 } });
 		/* the header's click goes through setSort, the table is in the pick's order, and the
 		   backdrop and a pick made while the page is open follow Motion when not in focus (#131) */
-		const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+		const src = dashboardSources();
 		assert.ok(src.includes("'click': function() { self.setSort(c[0]); }"));
 		assert.ok(src.includes("var so = ui.sorts[ui.kind];") && src.includes("var va = self.sortValue(a, so.key), vb = self.sortValue(b, so.key);"));
 		assert.ok(src.includes("{ external: true, unfocused: movesUnfocused, unit: unitPx }"));
@@ -2513,63 +2515,9 @@ test('client table: by name until a header is clicked, and the pick is kept for 
 
 /* ------------------------------------------- paired access points (#127) */
 
-/* a small DOM: elements as LuCI's E() and dom.content() build them, text
-   nodes as strings; enough for the path, the list cells and the drawers */
-class FNode {
-	constructor(tag) {
-		this.tag = tag; this.attrs = {}; this.childNodes = []; this.on = {}; this.text = null;
-		this.style = { setProperty(k, v) { this[k] = v; } };
-		const self = this;
-		this.classList = {
-			add(c) { const l = (self.attrs.class || '').split(' ').filter(Boolean); if (!l.includes(c)) l.push(c); self.attrs.class = l.join(' '); },
-			remove(c) { self.classList.toggle(c, false); },
-			toggle(c, on) { const l = (self.attrs.class || '').split(' ').filter(x => x && x !== c); if (on) l.push(c); self.attrs.class = l.join(' '); },
-			contains(c) { return (self.attrs.class || '').split(' ').includes(c); }
-		};
-	}
-	get children() { return this.childNodes.filter(n => n instanceof FNode); }
-	getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
-	setAttribute(k, v) { this.attrs[k] = String(v); }
-	appendChild(n) { this.childNodes.push(n); return n; }
-	insertBefore(n, ref) { const i = this.childNodes.indexOf(ref); this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); return n; }
-	removeChild(n) { this.childNodes.splice(this.childNodes.indexOf(n), 1); return n; }
-	addEventListener(t, f) { this.on[t] = f; }
-	get textContent() { return this.text != null ? this.text : this.childNodes.map(n => typeof n === 'string' ? n : n.textContent).join(''); }
-	set textContent(v) { this.text = String(v); this.childNodes = []; }
-	/* every element below, this one first */
-	all() { return [ this ].concat(...this.children.map(c => c.all())); }
-	find(cls) { return this.all().filter(n => (n.attrs.class || '').split(' ').includes(cls)); }
-	/* a list of tag, tag[attr] and [attr] */
-	querySelectorAll(sel) {
-		const any = sel.split(',').map(x => /^\s*(\w+)?(?:\[([\w-]+)\])?\s*$/.exec(x));
-		return this.all().slice(1).filter(n => any.some(m => m && (!m[1] || m[1] === n.tag) && (!m[2] || m[2] in n.attrs)));
-	}
-	contains(n) { return this.all().includes(n); }
-	focus() { global.document.activeElement = this; }
-	get disabled() { return this.off === true || 'disabled' in this.attrs; }
-	set disabled(v) { this.off = !!v; if (!v) delete this.attrs.disabled; }
-	html() {
-		const a = Object.keys(this.attrs).sort().map(k => ' ' + k + '=' + JSON.stringify(this.attrs[k])).join('');
-		return '<' + this.tag + a + '>' + (this.text != null ? JSON.stringify(this.text) : '') + this.childNodes.map(n => typeof n === 'string' ? JSON.stringify(n) : n.html()).join('') + '</' + this.tag + '>';
-	}
-}
-function append(n, ch) { [].concat(ch).forEach(c => { if (c instanceof FNode) n.appendChild(c); else if (c != null) n.childNodes.push(String(c)); }); }
-const fdom = { content(el, ch) { el.childNodes = []; el.text = null; append(el, ch); } };
+/* shared DOM stub from tests/dom-stub.js */
+const { FNode, PNode, append, fdom, withFakeDom, withPatchDom, dashboardSources } = require('./dom-stub');
 const dview = loadView(fdom);
-function withFakeDom(fn) {
-	const saved = { E: global.E, document: global.document, window: global.window };
-	global.E = (tag, attrs, children) => {
-		const n = new FNode(tag);
-		for (const [ k, v ] of Object.entries(attrs || {})) if (typeof v === 'function') n.on[k] = v; else if (v != null) n.setAttribute(k, v);
-		if (Array.isArray(children)) append(n, children);
-		else if (children != null) n.innerHTML = String(children);
-		return n;
-	};
-	global.document = { createElementNS: (ns, tag) => new FNode(tag) };
-	global.window = { matchMedia: () => ({ matches: true }) };
-	try { return fn(); }
-	finally { Object.assign(global, saved); }
-}
 
 test('Wireless networks: WPA2 that lets TKIP in has the lock and says why; the same network without it is a row of its own', () => withFakeDom(() => {
 	const model = load('vantage.model');
@@ -2663,6 +2611,7 @@ test('details drawer: Tab and Shift+Tab go round its controls, come back from th
 		const C = '00:00:5e:00:53:a3', D = '00:00:5e:00:53:a4';
 		self.tiles.talk.getBoundingClientRect = () => ({ bottom: 236 });
 		global.window.getComputedStyle = () => ({ paddingBottom: '16px', borderBottomWidth: '1px' });
+		const savedRect = FNode.prototype.getBoundingClientRect;
 		FNode.prototype.getBoundingClientRect = function() {
 			const i = (self.moreTalkers || []).indexOf(this);
 			return { bottom: this.hidden || i < 0 ? 0 : 220 + 62 * (i + 1), height: this.hidden || i < 0 ? 0 : 60 };
@@ -2675,7 +2624,7 @@ test('details drawer: Tab and Shift+Tab go round its controls, come back from th
 			const hiddenA = self.moreTalkers[0];
 			assert.equal(hiddenA.hidden, true);
 			assert.notEqual(global.document.activeElement, hiddenA, 'hidden overflow row is never focused');
-		} finally { delete FNode.prototype.getBoundingClientRect; }
+		} finally { FNode.prototype.getBoundingClientRect = savedRect; }
 	}
 
 	/* Top talkers builds its rows anew at every poll: the row that opened the drawer is
@@ -3136,7 +3085,7 @@ test('paired access points: on an access point their wires come from the gateway
 	assert.equal(pick({ l: 600, r: 800, t: 50, b: 110, cy: 80 }), 'curve', 'beside the device: it would cross it');
 	assert.equal(pick({ l: 34, r: 300, t: 400, b: 460, cy: 430 }), 'curve', 'stacked (a phone)');
 	assert.match(wires.elbow(at.gw, { l: 600, t: 200, b: 260, cy: 230 }).d, /^M24\.0 100\.0V220\.0Q/);
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.ok(src.includes('var elbow = !!w.elbow && rect(w.to).l > rect(w.from).r && rect(w.to).cy > rect(w.alt).b;'), 'the same rule as drawWires');
 }));
 
@@ -3458,7 +3407,7 @@ test('paired access points: a host behind one, alone on its port there, has the 
 	const details = tree(self.drawerWired(host).body).textContent;
 	assert.ok(details.includes('Traffic↓ ' + fmt.bits(50000) + ' · ↑ ' + fmt.bits(2000) + 'Counted by ap-hall on its port lan2the port in total: ↓ ' + fmt.bits(7e6)), details);
 	assert.ok(details.includes('Access pointap-hallits port lan2'), 'the note stays');
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.match(src, /all\.forEach\(function\(c\) \{ var r = wired \? self\.listRate\(c\) : st\.staRates\[c\.mac\];/, 'the bars are scaled by what the list shows');
 
 	/* Top talkers ranks a wired host by ownRate: no port of its own here (portRate), one at ap-hall */
@@ -4241,33 +4190,7 @@ test('WireGuard: a peer\'s rates between two answers; the same answer again is n
 	assert.deepEqual(Object.keys(self.st.wgRates), [], 'the first answer after it is a first sample again');
 });
 
-/* the small DOM above with what patch() reads of a node (its type, tag and attribute names) and text as nodes:
-   the tile is painted as a poll paints it, into what the last poll left */
-class PNode extends FNode {
-	get nodeType() { return 1; }
-	get tagName() { return this.tag.toUpperCase(); }
-	getAttributeNames() { return Object.keys(this.attrs); }
-	get firstChild() { return this.childNodes[0] || null; }
-	replaceChild(n, o) { this.childNodes[this.childNodes.indexOf(o)] = n; return o; }
-	/* by one class, below this node */
-	querySelectorAll(sel) { return this.all().slice(1).filter(n => n.classList.contains(sel.replace(/^\./, ''))); }
-	focus() { PNode.focused = this; }
-}
-function withPatchDom(fn) {
-	const text = s => ({ nodeType: 3, data: String(s), textContent: String(s), html() { return JSON.stringify(this.data); } });
-	const saved = { E: global.E, document: global.document, L: global.L };
-	global.E = (tag, attrs, children) => {
-		const n = new PNode(tag);
-		for (const [ k, v ] of Object.entries(attrs || {})) if (typeof v === 'function') n.on[k] = v; else if (v != null) n.setAttribute(k, v);
-		if (!Array.isArray(children)) { if (children != null) n.innerHTML = String(children); return n; }
-		for (const c of children) if (c instanceof FNode) n.appendChild(c); else if (c != null) n.childNodes.push(text(c));
-		return n;
-	};
-	global.document = { createElementNS: (ns, tag) => new PNode(tag), createTextNode: text };
-	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/') };
-	try { return fn(); }
-	finally { for (const k of Object.keys(saved)) if (saved[k] === undefined) delete global[k]; else global[k] = saved[k]; }
-}
+/* PNode and withPatchDom come from ./dom-stub (above) */
 
 const WG_T = 1700000000;
 /* a tile over what one poll's answer holds (reply), as of WG_T + after seconds */
@@ -4388,7 +4311,7 @@ test('WireGuard tile: built once like any tile, named for Customize, its link Lu
 	assert.equal(tile.find('vt-tile-title')[0].textContent, 'WireGuard');
 	assert.deepEqual(tile.find('vt-link').map(a => [ a.getAttribute('href'), a.textContent ]), [ [ '/cgi-bin/luci/admin/status/wireguard', 'Status' ] ]);
 	assert.equal(tile.children[1], self.el.wg);
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.match(src, /ssids: this\.buildSsids\(\), wg: this\.buildWireguard\(\)\n/);
 	assert.match(src, /ssids: _\('Wireless networks', 'vantage'\), wg: _\('WireGuard'\)\n/);
 	/* painted with the other tiles, after the device's own */
@@ -4858,7 +4781,7 @@ test('a port\'s name (#196): the form a device\'s name has, with an access point
 		assert.deepEqual([ bare.find('vt-rename-input')[0].value, bare.find('vt-btn-ghost').length, bare.find('vt-icon-pick').filter(b => b.getAttribute('aria-pressed') === 'true').length ], [ '', 0, 0 ]);
 	} finally { Object.assign(global, { E: saved.E, document: saved.document, window: saved.window }); }
 	/* one way to save a port's name */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.equal([ ...src.matchAll(/callSetPort\(/g) ].length, 1);
 	assert.equal([ ...src.matchAll(/\.savePort\(/g) ].length, 2, 'the form saves, and the removal of a name whose port is not here');
 	assert.match(src, /\n\tdropPortName: function\(dev\) \{[\s\S]*?\n\t\tthis\.savePort\(dev, '', null\)\.then\(/, 'an empty name, nothing else');
@@ -5045,7 +4968,7 @@ test('a saved name is offered for removal only for a device the poll does not re
 	});
 	try { await done; } finally { delete REPLIES['luci.vantage set_port']; }
 	/* one check, in the three places */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	for (const fn of [ 'portsGone: function() {', 'dropPortName: function(dev) {', 'drawerPort: function(id) {' ])
 		assert.match(src.slice(src.indexOf('\n\t' + fn)).split('\n\t},\n')[0], /\.portAway\(/, fn);
 });
@@ -5071,7 +4994,7 @@ test('a port\'s drawer: a deep link opens a port the device has or a wired host 
 	assert.deepEqual(self.opened, [ [ 'port', 'lan3' ] ]);
 	self.portNames = load('vantage.names').portMap([ { '.type': 'port', device: 'lan3', name: 'Upstairs access point' } ]);
 	assert.equal(self.portRef('lan3').textContent, 'Upstairs access point · lan3');
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.match(src, /kv\(_\('Port'\), typeof c\.port === 'string' && c\.port \? this\.portRef\(c\.port\) : c\.port, true\),/);
 	assert.match(src, /else if \(d\.kind === 'port'\) content = this\.drawerPort\(d\.id\);/);
 }));
@@ -5090,7 +5013,7 @@ test('Ports tile: built once like any tile, named for Customize, laid out by the
 	assert.equal(ov.getAttribute('aria-label'), 'Ports');
 	assert.equal(ov.find('vt-ov-name')[0].textContent, 'Ports');
 	assert.deepEqual(ov.find('vt-ov-btn').map(b => b.getAttribute('aria-label')), [ 'Move Ports up', 'Move Ports down', 'Move Ports left', 'Move Ports right', 'Make Ports narrower', 'Make Ports wider', 'Hide Ports' ]);
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.match(src, /clients: this\.buildClients\(\),\n\t\t\tports: this\.buildPorts\(\),\n/);
 	assert.match(src, /clients: _\('Clients'\),\n\t\t\tports: _\('Ports'\),\n/, 'through _(): the catalogues translate it');
 	/* every tile the layout knows is built and named: one more tile in layout.TILES needs both */
@@ -5752,7 +5675,7 @@ test('offline: its details show what is known, in the drawer\'s style, and renam
 		/* a MAC with no name and in no list: as before */
 		assert.match(tree(self.drawerClient('00:00:5e:00:53:ee').body).textContent, /Not connected/);
 		/* one way to save a name */
-		const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+		const src = dashboardSources();
 		assert.equal([ ...src.matchAll(/callSetAlias\(/g) ].length, 1);
 		assert.equal([ ...src.matchAll(/self\.saveAlias\(/g) ].length, 1, 'only the rename control saves');
 		assert.equal([ ...src.matchAll(/self\.startRename\(c\)/g) ].length, 3, 'a station\'s, a wired host\'s and an offline device\'s button');
@@ -5870,9 +5793,9 @@ test('what\'s new: the link is a constant, the changelog as tagged for this vers
 });
 
 test('what\'s new: above the head and outside the grid, which is all the layout measures', () => {
-	const src = NEWS_SRC;
+	const src = dashboardSources();
 	/* the first thing in the page's body, before the head, the health cards, Customize's bar and the grid */
-	assert.match(src, /E\('div', \{ 'class': 'vt-body' \}, \[\n\t\t\t\tthis\.buildNews\(\),\n\t\t\t\tthis\.buildHead\(\),\n\t\t\t\tthis\.el\.health = [^\n]+\n\t\t\t\tthis\.buildEditBar\(\),\n\t\t\t\tthis\.el\.grid = E\('div', \{ 'class': 'vt-grid vt-grid-wait' \}, this\.buildTiles\(\)\)\n/);
+	assert.match(src, /E\('div', \{ 'class': 'vt-body' \}, \[\n\t\t\t\tthis\.buildNews\(\),\n\t\t\t\tthis\.buildHead\(\),\n\t\t\t\tthis\.el\.health = [^\n]+\n\t\t\t\tthis\.buildEditBar\(\),\n\t\t\t\tthis\.el\.grid = E\('div', \{ 'class': 'vt-grid vt-grid-wait' \}, \[\]\.concat\(this\.buildTiles\(\)\)\)\n/);
 	assert.equal(src.split('this.buildNews()').length - 1, 1);
 	/* the layout, the drag and the resize watch read the grid and its tiles, never the line */
 	const part = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from.trim()); return src.slice(a, b); };
@@ -6169,7 +6092,9 @@ test('the chart\'s time axis: built and measured once for its span; fitted again
 		const shown = () => self.el.chartX.children.map(n => n.style.visibility !== 'hidden');
 		self.paintAxis(WINDOW);
 		const labels = self.el.chartX.children.slice();
-		assert.deepEqual([ labels.length, measured ], [ 5, 5 ], 'the ends and three minutes, each measured');
+		assert.deepEqual([ labels.length, measured ], [ 5, 0 ], 'the ends and three minutes built without a synchronous layout read');
+		self.fitAxis();
+		assert.equal(measured, 5, 'fitAxis measures all five labels');
 		assert.deepEqual(shown(), [ true, false, false, true, true ], 'a narrow axis: the minutes that touch are hidden');
 		self.paintAxis(WINDOW);
 		assert.ok(self.el.chartX.children.every((n, i) => n === labels[i]), 'the same span: the labels it has');
@@ -6177,8 +6102,10 @@ test('the chart\'s time axis: built and measured once for its span; fitted again
 		px = 10;
 		self.fitAxis();
 		assert.deepEqual([ shown(), measured ], [ [ true, true, true, true, true ], 10 ], 'wider: fitted again, every label shown');
-		const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
-		assert.match(src.slice(src.indexOf('\tdoLayout: function'), src.indexOf('\tsetLayout: function')), /\n\t\tthis\.fitAxis\(\);\n/, 'doLayout fits it');
+		const src = fs.readFileSync(path.join(RES, 'vantage/grid.js'), 'utf8');
+		const doLay = src.slice(src.indexOf('\tdoLayout: function'), src.indexOf('\tsetLayout: function'));
+		assert.match(doLay, /\n\t\tthis\.fitAxis\(\);\n/, 'doLayout fits it');
+		assert.ok(doLay.indexOf('this.fitAxis()') < doLay.indexOf('this.fitTalkers()'), 'fitAxis measures before fitTalkers writes');
 	} finally {
 		delete FNode.prototype.getBoundingClientRect;
 	}
@@ -6232,7 +6159,7 @@ test('layout: a tile that does not exist right now keeps its stored entry when t
 	assert.deepEqual(self.keepAbsent(now, stored), now);
 	for (const junk of [ null, undefined, 'x', {}, [ null, 7, { id: 'nope', c: 0, w: 1 }, { c: 0, w: 1 } ] ]) assert.deepEqual(self.keepAbsent(now, junk), now, JSON.stringify(junk));
 	/* and setLayout stores it so */
-	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
+	const src = dashboardSources();
 	assert.match(src, /else this\.layouts\[k\] = layout\.compact\(this\.keepAbsent\(list, this\.layouts\[k\]\)\);/);
 });
 
@@ -6624,4 +6551,134 @@ test('clients: the network an access point\'s host is guessed to be on only plac
 	/* the address this device shows on the path counts the hosts of its own networks only: iot has more of them, as in 1.2.3 */
 	const h = hero(m);
 	assert.equal(h.hero.apAddr.textContent, '198.51.100.1');
+}));
+
+test('clients: live polls mutate keyed Wi-Fi, wired and group rows in place without replacing cells or inner elements', () => withClientsDom(() => {
+	const m = apModel({ aps: [ hall() ] });
+	const self = clientsPage(m);
+	const c0 = m.clients[0], c1 = m.clients[1];
+	self.st.staRates[c0.mac] = { rx: 10000, tx: 20000 };
+	self.st.staRates[c1.mac] = { rx: 5000, tx: 5000 };
+	self.paintClients();
+
+	const tr0 = self.rowMap.get(c0.mac);
+	const tds0 = tr0.children.slice();
+	const av0 = tr0.find('vt-av')[0], svg0 = av0.children[0], sigSvg0 = tr0.find('vt-sig')[0], sigBar0 = sigSvg0.children[0];
+	const liveTotal0 = tr0.find('vt-live-total')[0], liveBar0 = tr0.find('vt-mini-fill')[0], whoId0 = tr0.find('vt-who-id')[0];
+
+	/* poll changes live rates (and maxRate), signal level + bars, experience score, connected duration, and secondary IP */
+	self.st.staRates[c0.mac] = { rx: 80000, tx: 120000 };
+	c0.signal = -82;
+	c0.level = { level: 'warn', bars: 1, word: 'Weak' };
+	c0.exp = { score: 42, level: 'warn', grade: 'Fair', reason: 'Weak signal', short: 'Weak signal' };
+	c0.connected = 3700;
+	c0.secondary = '192.0.2.222';
+	self.paintClients();
+
+	assert.equal(self.rowMap.get(c0.mac), tr0, 'same <tr>');
+	assert.deepEqual(tr0.children, tds0, 'every <td> keeps identity');
+	assert.equal(tr0.find('vt-av')[0], av0, 'same avatar wrapper');
+	assert.equal(tr0.find('vt-av')[0].children[0], svg0, 'same avatar icon SVG when icon unchanged');
+	assert.equal(tr0.find('vt-sig')[0], sigSvg0, 'same signal SVG across bar count change');
+	assert.equal(tr0.find('vt-sig')[0].children[0], sigBar0, 'same signal bar <rect>');
+	assert.equal(sigSvg0.getAttribute('class'), 'vt-sig vt-lvl-warn');
+	assert.deepEqual(sigSvg0.children.map(r => r.getAttribute('class')), [ 'vt-sig-on', 'vt-sig-off', 'vt-sig-off', 'vt-sig-off' ]);
+	assert.equal(tr0.find('vt-live-total')[0], liveTotal0, 'same live total element');
+	assert.equal(tr0.find('vt-mini-fill')[0], liveBar0, 'same mini bar element');
+	assert.equal(liveBar0.style.width, '100.00%');
+	assert.equal(tr0.find('vt-who-id')[0], whoId0, 'same secondary address span');
+	assert.equal(whoId0.textContent, '192.0.2.222');
+	assert.equal(tr0.find('vt-td-time')[0].textContent, '1h 1m');
+
+	/* wired: shared -> dedicated flips live cell content in place and keeps every <td> and title removal clean */
+	self.ui.kind = 'wired';
+	self.paintClients();
+	const host = m.wiredHosts.filter(h => !h.ap && h.shared)[0];
+	const wtr = self.rowMap.get('wired:' + host.mac);
+	const wtds = wtr.children.slice();
+	assert.ok(wtr.find('vt-td-live')[0].find('vt-muted').length === 1, 'starts muted on shared port');
+	host.shared = false;
+	host.peers = 1;
+	self.st.devRates[host.port] = { rx: 4000, tx: 6000 };
+	self.paintClients();
+	assert.deepEqual(wtr.children, wtds, 'wired row keeps all <td> nodes across shared -> dedicated');
+	const wTotal = wtr.find('vt-live-total')[0];
+	assert.ok(wTotal && !('title' in wTotal.attrs), 'dedicated port has no title attribute');
+
+	/* group heading row mutates count in place without replacing <th> or inner spans */
+	const gm = homeModel();
+	const gself = clientsPage(gm, { kind: 'wired', sorts: { wifi: { key: 'name', dir: 1 }, wired: { key: 'net', dir: 1 } } });
+	gself.paintClients();
+	const gtr = gself.el.tbody.children[0];
+	const gth = gtr.children[0], gname = gtr.find('vt-group-name')[0], gn = gtr.find('vt-group-n')[0];
+	assert.equal(gn.textContent, '4 devices');
+	gm.wiredHosts = gm.wiredHosts.filter(h => h.name !== 'cam-c');
+	gself.paintClients();
+	assert.equal(gself.el.tbody.children[0], gtr, 'same group <tr>');
+	assert.equal(gtr.children[0], gth, 'same group <th>');
+	assert.equal(gtr.find('vt-group-name')[0], gname, 'same group name span');
+	assert.equal(gtr.find('vt-group-n')[0], gn, 'same group count span');
+	assert.equal(gn.textContent, '3 devices');
+}));
+
+test('chart time axis: built once per span, fitted on layout/unfold/font load, and widens back cleanly', () => withFakeDom(() => {
+	const at = (left, width) => ({ style: {}, getBoundingClientRect: () => ({ left, right: left + width, width }) });
+	/* narrowing hides colliding ticks; widening clears visibility back to shown */
+	let width = 100;
+	const first = { style: {}, getBoundingClientRect: () => ({ left: 0, right: 50, width: 50 }) };
+	const last = { style: {}, getBoundingClientRect: () => ({ left: width - 20, right: width, width: 20 }) };
+	const tick = { style: {}, getBoundingClientRect: () => ({ left: width / 2 - 15, right: width / 2 + 15, width: 30 }) };
+	dview.fitTicks(first, [ tick ], last);
+	assert.equal(tick.style.visibility, 'hidden', 'hidden when narrow');
+	width = 300;
+	dview.fitTicks(first, [ tick ], last);
+	assert.equal(tick.style.visibility, '', 'restored when widened');
+	/* detached/folded (zero-width ends): skipped without hiding ticks */
+	const zero = { style: {}, getBoundingClientRect: () => ({ left: 0, right: 0, width: 0 }) };
+	const t2 = at(0, 0);
+	dview.fitTicks(zero, [ t2 ], zero);
+	assert.notEqual(t2.style.visibility, 'hidden');
+
+	/* paintAxis builds the axis nodes once per span; subsequent calls keep exact DOM nodes */
+	const self = Object.assign(Object.create(dview), { el: { chartX: new FNode('div') }, folds: {}, foldEls: {}, foldBtns: {}, lay: null });
+	self.paintAxis(300000);
+	const nodes = self.el.chartX.children.slice();
+	assert.ok(nodes.length >= 3, 'start, ticks and end');
+	self.paintAxis(300000);
+	assert.deepEqual(self.el.chartX.children, nodes, 'same span leaves axis DOM untouched');
+
+	/* toggleFold('chart') fits on unfold only, never on fold, without repainting chart SVGs */
+	let fits = 0, paints = 0;
+	self.fitAxis = () => { fits++; };
+	self.paintChart = () => { paints++; };
+	self.folds = { chart: false };
+	self.toggleFold('chart');
+	assert.deepEqual([ self.folds.chart, fits, paints ], [ true, 0, 0 ], 'folding does not measure or repaint');
+	self.toggleFold('chart');
+	assert.deepEqual([ self.folds.chart, fits, paints ], [ false, 1, 0 ], 'unfolding measures existing axis without repainting');
+
+	/* paintChart delegates to paintAxis and defers hover refresh via rAF */
+	const savedRaf = global.window.requestAnimationFrame;
+	const rafs = [];
+	global.window.requestAnimationFrame = fn => { rafs.push(fn); return rafs.length; };
+	try {
+		const p = Object.assign(Object.create(dview), {
+			m: { uplink: null, uplinks: [], radios: [] },
+			st: { hist: { net: { uplink: [ [ Date.now() - 10000, 100, 50 ], [ Date.now(), 200, 80 ] ] } } },
+			ui: { hover: { x: 0.5 } },
+			el: { chartRows: new FNode('div'), chartX: new FNode('div'), chartSub: new FNode('span') },
+			chartStyle: 'mirrored'
+		});
+		let shown = 0, fitCalls = 0;
+		p.chartShow = () => { shown++; };
+		p.fitTicks = () => { fitCalls++; };
+		p.paintChart();
+		assert.equal(fitCalls, 0, 'paintChart never runs fitTicks synchronously');
+		assert.equal(shown, 0, 'paintChart defers hover refresh to rAF');
+		assert.equal(rafs.length, 1);
+		rafs[0]();
+		assert.equal(shown, 1, 'deferred rAF updates hover tooltip');
+	} finally {
+		global.window.requestAnimationFrame = savedRaf;
+	}
 }));
