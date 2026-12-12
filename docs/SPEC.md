@@ -1330,7 +1330,13 @@ percent smaller than the text around it so it looks the same size.
   it reads the same fields from config `wireless` instead: enabled
   interfaces that name their `ifname`, no run state and no `txpower`;
   the view then takes the radio as up when iwinfo answers for one of its
-  interfaces, and trusts a configured EHT mode over iwinfo's.
+  interfaces, and trusts a configured EHT mode over iwinfo's. Where
+  `iwinfo info` reports `NOHT` (or no standard, as on 802.11be MLO links
+  where iwinfo lacks `NL80211_ATTR_MLO_LINKS`), a configured
+  HT/VHT/HE/EHT mode wins over it, and an out-of-band `iwinfo` frequency
+  falls back to hostapd's in-band frequency or the channel's frequency;
+  a radio whose width is still unknown shows its channel alone (`Ch 60`)
+  instead of a made-up `20 MHz` (#250).
   `wired` returns the hosts the Linux bridges have learned on their ports
   (MAC, port, bridge, VLAN, seconds since last heard), from one
   read-only netlink dump of the forwarding database (`ucode-mod-rtnl`,
