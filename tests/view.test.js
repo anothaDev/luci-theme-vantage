@@ -457,7 +457,9 @@ test('Low-power router: Wi-Fi state, temperatures, wired hosts, iwinfo and clien
 		power = 'normal';
 		t += 1e3;
 		const off = await self.fetch();
-		assert.deepEqual(slowCount(), [ 3, 3, 3, 3, 3 ], 'off: every poll');
+		/* get_clients on its own rule: the same stations, asked a second ago */
+		assert.deepEqual(slowCount(), [ 3, 3, 3, 3, 2 ], 'off: every poll, but get_clients (its stations did not change)');
+		assert.deepEqual(off.hapd, first.hapd, 'client capabilities: the last answer');
 		assert.equal(count['iwinfo info'], 2, 'iwinfo info on its own 30 s');
 		assert.deepEqual(off.survey.wl0, [ { mhz: 2437, noise: -110 } ], 'the survey every poll');
 		assert.equal(count['iwinfo survey'], undefined, 'never rpcd\'s iwinfo survey, which crashes rpcd on drivers other than nl80211\'s (#124)');
@@ -466,6 +468,77 @@ test('Low-power router: Wi-Fi state, temperatures, wired hosts, iwinfo and clien
 		global.L = saved.L; Date.now = saved.now;
 		if (saved.document === undefined) delete global.document; else global.document = saved.document;
 		for (const k of Object.keys(REPLIES)) if (/^(luci\.vantage (wireless|thermal|wired|survey)|iwinfo (info|survey)|hostapd\.|system info)/.test(k)) delete REPLIES[k];
+	}
+});
+
+/* hostapd's get_clients gives what a station said when it joined (its
+   capabilities, WPS name, MFP, WMM): asked again only when an interface's
+   stations change, by the last poll's lists, or after HAPD_MS */
+test('client capabilities: get_clients again only when an interface\'s stations change, or after 30 s', async () => {
+	const count = {}, stations = { wl0: [], 'wl0.10': [], wl1: [] };
+	let wl1Fails = false;
+	const reply = (key, v) => { REPLIES[key] = (...a) => { count[key] = (count[key] || 0) + 1; return typeof v === 'function' ? v(...a) : Promise.resolve(v); }; };
+	const sta = mac => ({ mac, signal: -50, rx: { bytes: 1, rate: 866700 }, tx: { bytes: 1, rate: 866700 } });
+	let ifaces = [ { ifname: 'wl0', section: 'wl0', config: { mode: 'ap' }, vlans: [ 'wl0.10' ] } ];
+	reply('luci.vantage wireless', () => Promise.resolve({ radio0: { up: true, config: { band: '5g' }, interfaces: ifaces },
+		radio1: { up: true, config: { band: '2g' }, interfaces: [ { ifname: 'wl1', section: 'wl1', config: { mode: 'ap' } } ] } }));
+	reply('iwinfo assoclist', dev => Promise.resolve((stations[dev] || []).map(sta)));
+	reply('hostapd.wl0 get_clients', { clients: {} });
+	reply('hostapd.wl1 get_clients', () => wl1Fails ? Promise.reject(new Error('timeout')) : Promise.resolve({ clients: {} }));
+	reply('hostapd.wl0 get_status', { bssid: '00:00:5e:00:53:aa' });
+	reply('hostapd.wl1 get_status', { bssid: '00:00:5e:00:53:ab' });
+	reply('system info', { uptime: 1 });
+	const self = Object.create(view);
+	const saved = { L: global.L, document: global.document, now: Date.now };
+	let t = 1e12;
+	Date.now = () => t;
+	global.document = { hidden: false, documentElement: { getAttribute: () => null } };
+	global.L = { resolveDefault: (p, d) => Promise.resolve(p).then(v => v == null ? d : v, () => d) };
+	const asked = () => [ count['hostapd.wl0 get_clients'] || 0, count['hostapd.wl1 get_clients'] || 0 ];
+	const poll = async () => { t += 5e3; return self.fetch(); };
+	try {
+		const first = await self.fetch();
+		assert.deepEqual(asked(), [ 1, 1 ], 'the first poll asks each interface');
+		const same = await poll();
+		assert.deepEqual(asked(), [ 1, 1 ], 'the same stations: not again');
+		assert.deepEqual(same.hapd, first.hapd, 'their last answers');
+		/* a station joins wl0's VLAN, whose capabilities come from wl0's answer (#164):
+		   the poll that lists it, then wl0 at the next */
+		stations['wl0.10'] = [ '00:00:5E:00:53:01' ];
+		await poll();
+		assert.deepEqual(asked(), [ 1, 1 ]);
+		await poll();
+		assert.deepEqual(asked(), [ 2, 1 ], 'wl0 again, for its VLAN\'s new station');
+		await poll();
+		assert.deepEqual(asked(), [ 2, 1 ], 'and kept again');
+		/* after 30 s: both again */
+		t += 20e3;
+		await poll();
+		assert.deepEqual(asked(), [ 3, 2 ]);
+		/* a failed answer is not kept: asked again at the next poll */
+		wl1Fails = true;
+		await poll();
+		await poll();
+		assert.deepEqual(asked(), [ 3, 2 ], 'not due yet');
+		stations.wl1 = [ '00:00:5E:00:53:02' ];
+		await poll();
+		await poll();
+		assert.deepEqual(asked(), [ 3, 3 ], 'wl1\'s stations moved: asked, and it failed');
+		wl1Fails = false;
+		const back = await poll();
+		assert.deepEqual(asked(), [ 3, 4 ], 'asked again at once');
+		assert.deepEqual(back.hapd.wl1, { clients: {} });
+		/* an interface that goes away is forgotten */
+		await poll();
+		assert.deepEqual(Object.keys(self.hapdAsk).sort(), [ 'wl0', 'wl1' ]);
+		ifaces = [];
+		await poll();
+		assert.deepEqual(Object.keys(self.hapdAsk), [ 'wl1' ]);
+	}
+	finally {
+		global.L = saved.L; Date.now = saved.now;
+		if (saved.document === undefined) delete global.document; else global.document = saved.document;
+		for (const k of Object.keys(REPLIES)) if (/^(luci\.vantage wireless|iwinfo assoclist|hostapd\.|system info)/.test(k)) delete REPLIES[k];
 	}
 });
 

@@ -1192,7 +1192,11 @@ percent smaller than the text around it so it looks the same size.
   `iwinfo info` (15-22 ms an interface on the NWA50BE) is asked again
   after 30 s, or at the next poll when the interface's state moves (its
   radio up, down, pending or reconfigured; its channel, frequency, BSSID
-  or SSID in hostapd's status); the noise floor comes every poll from
+  or SSID in hostapd's status). hostapd's `get_clients`, which gives
+  what each station said when it joined (capabilities, WPS name, MFP,
+  WMM), is asked again when the last poll's station lists show an
+  interface's stations, or its VLANs', changed, or after 30 s, so a new
+  station's capabilities show one poll after the station; the noise floor comes every poll from
   `luci.vantage survey` (1.5-2.5 ms a radio), its entry for the radio's
   channel (0 for none), falling back to `iwinfo info`'s (both model
   builds, the poll's and a rebuild's, take their input from one

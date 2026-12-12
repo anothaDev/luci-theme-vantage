@@ -62,6 +62,11 @@ var LOW_IDLE_POLL_MS = 30 * 1000;
    The noise floor, which moves, comes every poll from luci.vantage
    survey (1.5-2.5 ms a radio), its entry for the radio's channel */
 var IWINFO_MS = 30 * 1000;
+/* hostapd's get_clients gives what each station said when it joined (its
+   capabilities, WPS name, MFP, WMM), up to a kilobyte a station: asked
+   again when an interface's stations change, by the last poll's lists,
+   else after HAPD_MS; in between, its last answer */
+var HAPD_MS = 30 * 1000;
 /* luci-rpc getHostHints reads the DHCP leases and the ARP table: asked
    again after HINTS_MS, and on each of the HINTS_HOT polls after a
    station or wired host first appears, since its lease follows its
@@ -1252,6 +1257,13 @@ return view.extend(Object.assign({
 			   every poll, as the network's own, and nothing else of it
 			   (1.2 ms each on a four-core access point) */
 			var vlans = model.wifiVlans(wifiDevs);
+			/* an interface's stations and its VLANs' (whose capabilities
+			   come from its answer), as the last poll listed them */
+			var hc = self.hapdAsk || (self.hapdAsk = Object.create(null)), staLast = self.staKeys || {};
+			function hapdDue(ifn) {
+				var e = hc[ifn], age = e ? started - e.at : -1;
+				return !e || e.key !== staLast[ifn] || !(age >= 0 && age < HAPD_MS);
+			}
 			Object.keys(vlans).forEach(function(of) {
 				vlans[of].forEach(function(ifn) { per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return [ 'assoc', ifn, v ]; })); });
 			});
@@ -1260,7 +1272,7 @@ return view.extend(Object.assign({
 				   stations iwinfo gives no traffic (stationCounters) */
 				per.push(L.resolveDefault(callAssoc(ifn), []).then(function(v) { return fromConfig[ifn] ? stationCounters(ifn, v) : v; })
 					.then(function(v) { return [ 'assoc', ifn, v ]; }));
-				if (slow) per.push(hostapd(ifn, 'get_clients').then(function(v) { return [ 'hapd', ifn, v ]; }));
+				if (slow && hapdDue(ifn)) per.push(hostapd(ifn, 'get_clients').then(function(v) { return [ 'hapd', ifn, v ]; }));
 				per.push(hostapd(ifn, 'get_status').then(function(v) { return [ 'hapdStatus', ifn, v ]; }));
 				if (slow && (radioFirst[ifn] || !hapdKnown[ifn]) && iwDue(ifn))
 					per.push(L.resolveDefault(callIwInfo(ifn), {}).then(function(v) { return [ 'iwinfo', ifn, v ]; }));
@@ -1292,6 +1304,26 @@ return view.extend(Object.assign({
 					return ifnames.indexOf(ifn) >= 0 && (radioFirst[ifn] || !(h && typeof h.bssid === 'string' && h.bssid));
 				};
 				Object.keys(iwc).forEach(function(ifn) { if (!wantIw(ifn)) delete iwc[ifn]; });
+				/* get_clients: an answer kept with the stations it was asked
+				   beside (a failed one, null, is asked again at the next
+				   poll), the last answer for one not asked; an interface
+				   gone is forgotten */
+				var staKeys = Object.create(null);
+				ifnames.forEach(function(ifn) {
+					var macs = [];
+					[ ifn ].concat(vlans[ifn] || []).forEach(function(n) {
+						(Array.isArray(assoc[n]) ? assoc[n] : []).forEach(function(s) { if (s && typeof s.mac === 'string') macs.push(s.mac.toLowerCase()); });
+					});
+					staKeys[ifn] = macs.sort().join(' ');
+					if (!slow) return;
+					if (ifn in hapd) {
+						if (hapd[ifn] != null) hc[ifn] = { at: started, key: staKeys[ifn], reply: hapd[ifn] };
+						else delete hc[ifn];
+					}
+					else if (hc[ifn]) hapd[ifn] = hc[ifn].reply;
+				});
+				Object.keys(hc).forEach(function(ifn) { if (ifnames.indexOf(ifn) < 0) delete hc[ifn]; });
+				self.staKeys = staKeys;
 				if (slow) Object.keys(iwc).forEach(function(ifn) { if (!(ifn in iwinfo)) iwinfo[ifn] = iwc[ifn].reply; });
 				self.hapdLast = hapdStatus;
 				/* kept only when all three answered: a failure is asked again
