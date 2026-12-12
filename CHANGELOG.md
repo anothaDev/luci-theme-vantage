@@ -7,6 +7,25 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## 1.3.5 - unreleased
+
+- **Radios: 802.11be MLO channel width and frequency** (#250,
+  [@awsl1414](https://github.com/awsl1414)). Where `iwinfo` has no MLO
+  support and reports `NOHT` (and an out-of-band frequency), a radio
+  showed as 20 MHz without its Wi-Fi generation. A configured
+  HT/VHT/HE/EHT mode now wins over `NOHT`, an out-of-band `iwinfo`
+  frequency falls back to hostapd's or the channel's frequency, and a
+  radio whose width is genuinely unknown shows its channel alone
+  ("Ch 60") instead of 20 MHz.
+- **Dashboard & Access points page: less work per poll** (#247, #248,
+  #249, [@Avinava](https://github.com/Avinava)). The dashboard asks
+  hostapd for `get_clients` only when an interface's stations change
+  or every 30 s, and writes its session history at most every 30 s
+  (and immediately when the tab is hidden or left). The Access points
+  page reads its pairing status once a minute while polling live
+  reports every 5 s, refreshing immediately after actions or on return
+  to the tab.
+
 ## 1.3.4 - 2026-12-11
 
 - **Network path: access points side by side.** Paired access points
