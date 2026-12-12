@@ -7,7 +7,7 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
-## 1.3.5 - unreleased
+## 1.3.5 - 2026-12-12
 
 - **Client presence.** An incomplete list now says so. Failed status
   calls and truncated bridge dumps no longer mark named devices offline.
@@ -30,7 +30,6 @@ packages are listed at
   and checks selected APKs individually. Pages checks both feeds against
   the latest release before deployment. The multi-WAN replay now supplies
   both IPv6 arrays needed by Status → Overview.
-
 - **Radios: 802.11be MLO channel width and frequency** (#250,
   [@awsl1414](https://github.com/awsl1414)). Where `iwinfo` has no MLO
   support and reports `NOHT` (and an out-of-band frequency), a radio
