@@ -393,22 +393,37 @@ async function runSuite(driver, baseUrl) {
 			await waitReady(page);
 			const result = await page.evaluate(async () => {
 				const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+				const waitFor = async (fn, ms) => {
+					const end = Date.now() + ms;
+					while (Date.now() < end) {
+						if (fn()) return true;
+						await delay(25);
+					}
+					return fn();
+				};
+				const root = document.querySelector('.vt-app');
 				const radio = document.querySelector('button.vt-node-radio');
-				const drawer = document.querySelector('.vt-drawer'), close = document.querySelector('.vt-drawer-close');
+				const drawer = document.querySelector('.vt-drawer'), back = document.querySelector('.vt-drawer-back'), close = document.querySelector('.vt-drawer-close');
 				const health = document.querySelector('.vt-health');
 				const roles = health.querySelectorAll('a[href]:not([role]), button:not([role])').length;
 				radio.focus();
 				radio.click();
+				await waitFor(() => root.classList.contains('vt-drawer-open'), 1000);
 				close.click();
 				await delay(80);
 				radio.click();
-				await delay(400);
-				const open = !drawer.hidden && drawer.getBoundingClientRect().right <= innerWidth + 1 && document.activeElement === close;
+				/* wait past the original 260 ms close timer, then let the 280 ms slide transition finish */
+				await delay(300);
+				await waitFor(() => !drawer.hidden && root.classList.contains('vt-drawer-open') && drawer.getBoundingClientRect().right <= innerWidth + 1 && document.activeElement === close, 1500);
+				const visible = !drawer.hidden;
+				const openClass = root.classList.contains('vt-drawer-open');
+				const onScreen = drawer.getBoundingClientRect().right <= innerWidth + 1;
+				const focused = document.activeElement === close;
 				close.click();
-				await delay(310);
-				return { roles, open, closed: drawer.hidden && document.querySelector('.vt-drawer-back').hidden && document.activeElement === radio };
+				await waitFor(() => drawer.hidden && back.hidden && document.activeElement === radio, 1500);
+				return { roles, visible, openClass, onScreen, focused, closed: drawer.hidden && back.hidden && document.activeElement === radio };
 			});
-			assert.deepEqual(result, { roles: 6, open: true, closed: true });
+			assert.deepEqual(result, { roles: 6, visible: true, openClass: true, onScreen: true, focused: true, closed: true });
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }
 	});

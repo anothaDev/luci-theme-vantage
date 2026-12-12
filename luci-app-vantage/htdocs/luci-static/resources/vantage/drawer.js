@@ -72,6 +72,7 @@ var METHODS = {
 		this.paintDrawer();
 		this.paintClients();
 		var self = this;
+		if (this.drawerFrame) { window.cancelAnimationFrame(this.drawerFrame); this.drawerFrame = null; }
 		this.drawerFrame = window.requestAnimationFrame(function() {
 			self.drawerFrame = null;
 			if (!self.ui.drawer) return;
