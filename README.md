@@ -6,9 +6,9 @@
 
 **A theme and live dashboard for LuCI, OpenWrt's web interface. Log in and see who's connected, how busy your connection is, and what needs fixing. For OpenWrt 25.12 and 24.10.**
 
-![OpenWrt 25.12 and 24.10](https://img.shields.io/badge/OpenWrt-25.12%20%7C%2024.10-00B5E2?style=flat-square) ![LuCI theme + app](https://img.shields.io/badge/LuCI-theme%20%2B%20app-5a6472?style=flat-square) ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-3d8b40?style=flat-square)
+[![Release](https://img.shields.io/github/v/release/anothaDev/luci-theme-vantage?style=flat-square&color=2b7a78)](https://github.com/anothaDev/luci-theme-vantage/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/anothaDev/luci-theme-vantage/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/anothaDev/luci-theme-vantage/actions/workflows/ci.yml) ![OpenWrt 25.12 and 24.10](https://img.shields.io/badge/OpenWrt-25.12%20%7C%2024.10-00B5E2?style=flat-square) [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-3d8b40?style=flat-square)](LICENSE)
 
-[Website](https://anothadev.github.io/luci-theme-vantage/) · [Packages](#packages) · [Install](#install) · [Optional add-ons](#optional-add-ons) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md)
+[Website](https://anothadev.github.io/luci-theme-vantage/) · [Packages](#packages) · [Install](#install) · [Optional add-ons](#optional-add-ons) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/anothaDev/luci-theme-vantage/discussions)
 
 </div>
 
