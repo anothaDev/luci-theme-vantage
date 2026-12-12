@@ -457,7 +457,9 @@ test('Low-power router: Wi-Fi state, temperatures, wired hosts, iwinfo and clien
 		power = 'normal';
 		t += 1e3;
 		const off = await self.fetch();
-		assert.deepEqual(slowCount(), [ 3, 3, 3, 3, 3 ], 'off: every poll');
+		/* get_clients on its own rule: the same stations, asked a second ago */
+		assert.deepEqual(slowCount(), [ 3, 3, 3, 3, 2 ], 'off: every poll, but get_clients (its stations did not change)');
+		assert.deepEqual(off.hapd, first.hapd, 'client capabilities: the last answer');
 		assert.equal(count['iwinfo info'], 2, 'iwinfo info on its own 30 s');
 		assert.deepEqual(off.survey.wl0, [ { mhz: 2437, noise: -110 } ], 'the survey every poll');
 		assert.equal(count['iwinfo survey'], undefined, 'never rpcd\'s iwinfo survey, which crashes rpcd on drivers other than nl80211\'s (#124)');
@@ -466,6 +468,77 @@ test('Low-power router: Wi-Fi state, temperatures, wired hosts, iwinfo and clien
 		global.L = saved.L; Date.now = saved.now;
 		if (saved.document === undefined) delete global.document; else global.document = saved.document;
 		for (const k of Object.keys(REPLIES)) if (/^(luci\.vantage (wireless|thermal|wired|survey)|iwinfo (info|survey)|hostapd\.|system info)/.test(k)) delete REPLIES[k];
+	}
+});
+
+/* hostapd's get_clients gives what a station said when it joined (its
+   capabilities, WPS name, MFP, WMM): asked again only when an interface's
+   stations change, by the last poll's lists, or after HAPD_MS */
+test('client capabilities: get_clients again only when an interface\'s stations change, or after 30 s', async () => {
+	const count = {}, stations = { wl0: [], 'wl0.10': [], wl1: [] };
+	let wl1Fails = false;
+	const reply = (key, v) => { REPLIES[key] = (...a) => { count[key] = (count[key] || 0) + 1; return typeof v === 'function' ? v(...a) : Promise.resolve(v); }; };
+	const sta = mac => ({ mac, signal: -50, rx: { bytes: 1, rate: 866700 }, tx: { bytes: 1, rate: 866700 } });
+	let ifaces = [ { ifname: 'wl0', section: 'wl0', config: { mode: 'ap' }, vlans: [ 'wl0.10' ] } ];
+	reply('luci.vantage wireless', () => Promise.resolve({ radio0: { up: true, config: { band: '5g' }, interfaces: ifaces },
+		radio1: { up: true, config: { band: '2g' }, interfaces: [ { ifname: 'wl1', section: 'wl1', config: { mode: 'ap' } } ] } }));
+	reply('iwinfo assoclist', dev => Promise.resolve((stations[dev] || []).map(sta)));
+	reply('hostapd.wl0 get_clients', { clients: {} });
+	reply('hostapd.wl1 get_clients', () => wl1Fails ? Promise.reject(new Error('timeout')) : Promise.resolve({ clients: {} }));
+	reply('hostapd.wl0 get_status', { bssid: '00:00:5e:00:53:aa' });
+	reply('hostapd.wl1 get_status', { bssid: '00:00:5e:00:53:ab' });
+	reply('system info', { uptime: 1 });
+	const self = Object.create(view);
+	const saved = { L: global.L, document: global.document, now: Date.now };
+	let t = 1e12;
+	Date.now = () => t;
+	global.document = { hidden: false, documentElement: { getAttribute: () => null } };
+	global.L = { resolveDefault: (p, d) => Promise.resolve(p).then(v => v == null ? d : v, () => d) };
+	const asked = () => [ count['hostapd.wl0 get_clients'] || 0, count['hostapd.wl1 get_clients'] || 0 ];
+	const poll = async () => { t += 5e3; return self.fetch(); };
+	try {
+		const first = await self.fetch();
+		assert.deepEqual(asked(), [ 1, 1 ], 'the first poll asks each interface');
+		const same = await poll();
+		assert.deepEqual(asked(), [ 1, 1 ], 'the same stations: not again');
+		assert.deepEqual(same.hapd, first.hapd, 'their last answers');
+		/* a station joins wl0's VLAN, whose capabilities come from wl0's answer (#164):
+		   the poll that lists it, then wl0 at the next */
+		stations['wl0.10'] = [ '00:00:5E:00:53:01' ];
+		await poll();
+		assert.deepEqual(asked(), [ 1, 1 ]);
+		await poll();
+		assert.deepEqual(asked(), [ 2, 1 ], 'wl0 again, for its VLAN\'s new station');
+		await poll();
+		assert.deepEqual(asked(), [ 2, 1 ], 'and kept again');
+		/* after 30 s: both again */
+		t += 20e3;
+		await poll();
+		assert.deepEqual(asked(), [ 3, 2 ]);
+		/* a failed answer is not kept: asked again at the next poll */
+		wl1Fails = true;
+		await poll();
+		await poll();
+		assert.deepEqual(asked(), [ 3, 2 ], 'not due yet');
+		stations.wl1 = [ '00:00:5E:00:53:02' ];
+		await poll();
+		await poll();
+		assert.deepEqual(asked(), [ 3, 3 ], 'wl1\'s stations moved: asked, and it failed');
+		wl1Fails = false;
+		const back = await poll();
+		assert.deepEqual(asked(), [ 3, 4 ], 'asked again at once');
+		assert.deepEqual(back.hapd.wl1, { clients: {} });
+		/* an interface that goes away is forgotten */
+		await poll();
+		assert.deepEqual(Object.keys(self.hapdAsk).sort(), [ 'wl0', 'wl1' ]);
+		ifaces = [];
+		await poll();
+		assert.deepEqual(Object.keys(self.hapdAsk), [ 'wl1' ]);
+	}
+	finally {
+		global.L = saved.L; Date.now = saved.now;
+		if (saved.document === undefined) delete global.document; else global.document = saved.document;
+		for (const k of Object.keys(REPLIES)) if (/^(luci\.vantage wireless|iwinfo assoclist|hostapd\.|system info)/.test(k)) delete REPLIES[k];
 	}
 });
 
@@ -645,6 +718,79 @@ test('a page opened on a device that does not answer keeps the saved history and
 		assert.deepEqual(self.m.clients.map(x => [ x.mac, x.isNew ]), [ [ STA, false ], [ '00:00:5e:00:53:02', true ] ]);
 	} finally {
 		global.L = saved.L; global.window = saved.window; Date.now = saved.now;
+		for (const k of Object.keys(calls)) delete REPLIES[k];
+	}
+});
+
+/* the history is read only by the next page load: it is written at the first answered poll, then at most every
+   STORE_SAVE_MS, and when the page is hidden or left; never over what was saved with nothing new */
+test('the saved history: written at the first answer, then every 30 s at most, and when the page is hidden or left', async () => {
+	const saved = { L: global.L, window: global.window, document: global.document, now: Date.now };
+	let t = 1.8e12, up = true, writes = 0;
+	Date.now = () => t;
+	const STA = '00:00:5e:00:53:01';
+	const box = { v: null };
+	global.L = { env: {}, require: () => new Promise(() => {}), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
+	global.window = { sessionStorage: { getItem: () => box.v, setItem(k, v) { writes++; box.v = v; } }, localStorage: { getItem: () => null, setItem() {} } };
+	let bytes = 1;
+	const answers = {
+		'luci.vantage wireless': () => Promise.resolve({ radio0: { up: true, config: { band: '5g' }, interfaces: [ { ifname: 'wl0', section: 'wl0', config: { mode: 'ap', ssid: 'S' } } ] } }),
+		'system info': () => Promise.resolve({ uptime: 20, localtime: t / 1000 }),
+		'iwinfo info': () => Promise.resolve({ channel: 36, bssid: '00:00:5E:00:53:A0' }),
+		'iwinfo assoclist': () => Promise.resolve([ { mac: '00:00:5E:00:53:01', signal: -50, rx: { bytes: bytes, rate: 866700 }, tx: { bytes: bytes, rate: 866700 } } ]),
+		'hostapd.wl0 get_clients': () => Promise.resolve({ clients: {} }),
+		'hostapd.wl0 get_status': () => Promise.resolve({ bssid: '00:00:5e:00:53:a0', ssid: 'S', channel: 36, freq: 5180 })
+	};
+	const calls = { '*': () => up ? Promise.resolve(null) : Promise.reject(new Error('XHR request failed')) };
+	for (const k of Object.keys(answers)) calls[k] = (...a) => up ? answers[k](...a) : Promise.reject(new Error('XHR request failed'));
+	Object.assign(REPLIES, calls);
+	try {
+		const self = Object.create(view);
+		self.initState({ board: {}, canWrite: false, canRdns: false, mdns: null });
+		const last = () => { const c = JSON.parse(box.v).clients[STA]; return c[c.length - 1][0]; };
+		/* ten answered polls, 5 s apart: the first writes, and the one 30 s after it */
+		for (let i = 0; i < 10; i++) {
+			if (i) t += 5000;
+			bytes += 125000;
+			self.ingest(await self.fetch());
+			if (i === 0) assert.equal(writes, 1, 'the first answer is written at once');
+		}
+		assert.equal(writes, 2, 'ten polls, two writes');
+		const shown = last();
+		assert.ok(self.st.clientHist[STA][self.st.clientHist[STA].length - 1][0] > shown, 'what came since is not saved yet');
+		/* hidden or left: what came since */
+		self.saveStore(true);
+		assert.equal(writes, 3);
+		assert.equal(last(), self.st.clientHist[STA][self.st.clientHist[STA].length - 1][0], 'the latest sample');
+		self.saveStore(true);
+		assert.equal(writes, 3, 'nothing new: nothing written');
+		/* a lost poll adds nothing to save */
+		up = false; t += 5000;
+		self.ingest(await self.fetch());
+		self.saveStore(true);
+		assert.equal(writes, 3, 'a lost poll writes nothing');
+		/* the page saves when it is hidden and when it is left, through the events themselves */
+		const on = { window: {}, document: {} };
+		global.window.addEventListener = (type, f) => { on.window[type] = f; };
+		global.document = { hidden: false, addEventListener(type, f) { on.document[type] = f; } };
+		self.watchStore();
+		up = true; t += 5000; bytes += 125000;
+		self.ingest(await self.fetch());
+		assert.equal(writes, 3, 'within 30 s of the last write: not yet');
+		on.document.visibilitychange();
+		assert.equal(writes, 3, 'shown: nothing');
+		global.document.hidden = true;
+		on.document.visibilitychange();
+		assert.equal(writes, 4, 'hidden: written');
+		global.document.hidden = false;
+		t += 5000; bytes += 125000;
+		self.ingest(await self.fetch());
+		on.window.pagehide();
+		assert.equal(writes, 5, 'left: written');
+		assert.equal(last(), self.st.clientHist[STA][self.st.clientHist[STA].length - 1][0]);
+	} finally {
+		global.L = saved.L; global.window = saved.window; Date.now = saved.now;
+		if (saved.document === undefined) delete global.document; else global.document = saved.document;
 		for (const k of Object.keys(calls)) delete REPLIES[k];
 	}
 });
