@@ -7047,3 +7047,90 @@ test('clients: empty scoped online AP offers Show all clients, and partial empty
 	s2.paint1();
 	assert.match(s2.el.clientsEmpty.textContent, /Client list incomplete/);
 }));
+
+test('presence: disabled, down, monitor, and removed dynamic-VLAN interfaces do not mark the client list incomplete', async () => {
+	const saved = { L: global.L, document: global.document, now: Date.now };
+	let now = 1.8e12;
+	Date.now = () => now;
+	global.document = { hidden: false, documentElement: { getAttribute: () => null } };
+	global.L = { resolveDefault: (p, d) => Promise.resolve(p).then(v => v == null ? d : v, () => d) };
+	const fail = () => Promise.reject(new Error('ubus code 4'));
+	let devs = {
+		'br-lan': { devtype: 'bridge', 'bridge-members': [ 'phy0-ap0' ] },
+		'phy0-ap0': { devtype: 'wlan', up: true },
+		'phy1-ap0': { devtype: 'wlan', up: false }
+	};
+	let wifi = {
+		radio0: { up: true, disabled: false, config: { band: '5g' }, interfaces: [
+			{ ifname: 'phy0-ap0', config: { mode: 'ap', ssid: 'Home' }, vlans: [ 'phy0-ap0.20' ] },
+			{ ifname: 'phy0-mon0', config: { mode: 'monitor' } },
+			{ ifname: 'phy0-off', config: { mode: 'ap', disabled: '1' } }
+		] },
+		radio1: { up: false, disabled: true, config: { band: '2g', disabled: '1' }, interfaces: [ { ifname: 'phy1-ap0', config: { mode: 'ap', ssid: 'Off' } } ] },
+		radio2: { up: false, disabled: false, pending: true, config: { band: '6g' }, interfaces: [ { ifname: 'phy2-ap0', config: { mode: 'ap', ssid: 'DFS' } } ] },
+		/* config-fallback vendor radios: disabled or absent/down interfaces are not failed reads */
+		wifi0: { disabled: true, source: 'config', config: { band: '2g', disabled: '1' }, interfaces: [ { ifname: 'ath0', config: { mode: 'ap' } } ] },
+		wifi1: { disabled: false, source: 'config', config: { band: '5g' }, interfaces: [ { ifname: 'ath1', config: { mode: 'ap' } } ] }
+	};
+	let assocErr = { 'phy0-mon0': true, 'phy0-off': true, 'phy1-ap0': true, 'phy2-ap0': true, 'phy0-ap0.20': true, ath0: true, ath1: true };
+	const answers = {
+		'system info': () => Promise.resolve({ uptime: 100 }),
+		'network.interface dump': () => Promise.resolve([]),
+		'network.device status': () => Promise.resolve(devs),
+		'luci.vantage wireless': () => Promise.resolve(wifi),
+		'luci.vantage wired': () => Promise.resolve({ hosts: [] }),
+		'iwinfo assoclist': dev => assocErr[dev] ? fail() : Promise.resolve([ { mac: '00:00:5E:00:53:01', signal: -52 } ])
+	};
+	Object.assign(REPLIES, answers);
+	try {
+		const self = Object.create(view);
+		const r1 = await self.fetch();
+		assert.deepEqual([ r1.wifiMissing, r1.clientsPartial ], [ false, false ], 'disabled/down/monitor/removed-VLAN failures stay complete');
+
+		/* when a dynamic VLAN interface IS still present in network.device status, failing assoclist marks incomplete */
+		devs['phy0-ap0.20'] = { devtype: 'wlan', up: true };
+		now += 5000;
+		const r2 = await self.fetch();
+		assert.deepEqual([ r2.wifiMissing, r2.clientsPartial ], [ true, true ], 'live VLAN interface failure marks incomplete');
+		delete devs['phy0-ap0.20'];
+
+		/* when a config-only vendor interface IS up in network.device status, failing assoclist marks incomplete */
+		devs.ath1 = { devtype: 'wlan', up: true };
+		now += 5000;
+		const r3 = await self.fetch();
+		assert.deepEqual([ r3.wifiMissing, r3.clientsPartial ], [ true, true ], 'live config-only interface failure marks incomplete');
+		delete devs.ath1;
+
+		/* failing an active netifd radio still marks incomplete */
+		assocErr['phy0-ap0'] = true;
+		now += 5000;
+		const r4 = await self.fetch();
+		assert.deepEqual([ r4.wifiMissing, r4.clientsPartial ], [ true, true ], 'active radio failure marks incomplete');
+	} finally {
+		global.L = saved.L; Date.now = saved.now;
+		if (saved.document === undefined) delete global.document; else global.document = saved.document;
+		for (const k of Object.keys(answers)) delete REPLIES[k];
+	}
+});
+
+test('radios: spectrum bar renders when placed and omits the empty track when unknown (#259)', () => withClientsDom(() => {
+	const self = Object.create(dview);
+	self.el = { radioCount: E('span'), radioSum: E('div'), radioList: E('div') };
+	self.m = {
+		radios: [
+			{ id: 'radio1', band: '5g', gen: 'Wi-Fi 7', up: true, disabled: false, channel: 64, width: 160, clients: 2, txpower: 23,
+				spectrum: { from: 0.0268, to: 0.2416, lo: 5170, hi: 5330, centre: 5250, bandLo: 5150, bandHi: 5895 } },
+			{ id: 'radio3', band: '6g', gen: 'Wi-Fi 7', up: false, disabled: true, channel: null, width: null, clients: 0, txpower: null,
+				spectrum: null }
+		],
+		clients: []
+	};
+	self.st = { radioRates: {}, radioInsights: {}, hist: { net: {} } };
+	self.paintRadios();
+	const cards = self.el.radioList.children;
+	assert.equal(cards.length, 2);
+	assert.equal(cards[0].find('vt-spectrum').length, 1);
+	assert.equal(cards[0].find('vt-spectrum-blk').length, 1);
+	assert.match(cards[0].find('vt-spectrum')[0].attrs.title, /5170–5330 MHz/);
+	assert.equal(cards[1].find('vt-spectrum').length, 0, 'unknown spectrum renders no empty bar track');
+}));

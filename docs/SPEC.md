@@ -1347,8 +1347,11 @@ percent smaller than the text around it so it looks the same size.
   HT/VHT/HE/EHT mode wins over it, and an out-of-band `iwinfo` frequency
   falls back to hostapd's in-band frequency or the channel's frequency;
   a radio whose width is still unknown shows its channel alone (`Ch 60`)
-  instead of a made-up `20 MHz` (#250). The spectrum display requires a
-  known width and, for bonded channels, a plausible centre channel.
+  instead of a made-up `20 MHz` (#250). The spectrum display uses the
+  driver's `center_chan1` when valid and otherwise resolves the standard
+  IEEE 802.11 bonded block from the band, primary channel and width
+  (omitting the spectrum bar altogether when the channel or width cannot
+  be placed).
   Paired reports omit an inconsistent 6 GHz frequency.
   `wired` returns the hosts the Linux bridges have learned on their ports
   (MAC, port, bridge, VLAN, seconds since last heard), from one
