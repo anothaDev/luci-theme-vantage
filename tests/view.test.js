@@ -1556,12 +1556,13 @@ test('other lines: a deep link opens a line the device has, the main one by its 
 /* a node of the path as updateHero writes to it */
 const pathEl = () => ({ textContent: '', attrs: {}, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } });
 const pathHero = lines => new Proxy({ lines: lines || [], radios: [] }, { get: (t, k) => k in t ? t[k] : (t[k] = pathEl()) });
+const pathLine = id => ({ id, el: pathEl(), kicker: pathEl(), title: pathEl(),
+	dnVal: pathEl(), dnUnit: pathEl(), upVal: pathEl(), upUnit: pathEl(), linkMeta: pathEl() });
 const LAN = { name: 'lan', proto: 'static', dev: 'br-lan', up: true, ipv4: '192.0.2.1/24' };
 
 test('other lines: each node shows its name, its own address and live rates, wired into the device; the main one is marked', () => {
 	const self = Object.create(view);
-	const el = pathEl;
-	const ln = id => ({ id, el: el(), kicker: el(), title: el(), dn: el(), up: el() });
+	const ln = pathLine;
 	const wan = LINE('wan', 'eth1', 10), wanb = LINE('wanb', 'eth2', 20), lte = Object.assign(LINE('lte', 'wwan0', 30), { ipv4: [], gateway: null, carrier: false, speed: null });
 	const h = pathHero([ ln('wanb'), ln('lte'), ln('gone') ]);
 	self.hero = h;
@@ -1571,10 +1572,14 @@ test('other lines: each node shows its name, its own address and live rates, wir
 	assert.equal(h.gwKicker.textContent, 'wan', 'beside other lines the main one goes by its name');
 	assert.deepEqual([ h.gwTitle.textContent, h.gw.attrs.title ], [ '203.0.113.12', 'Gateway 203.0.113.11' ], 'the main line: its own address, the gateway in the tooltip');
 	const [ b, l ] = h.lines;
-	assert.deepEqual([ b.kicker.textContent, b.title.textContent, b.dn.textContent, b.up.textContent ], [ 'wanb', '203.0.113.22', '↓ 12.3 Mbit/s', '↑ 3 kbit/s' ]);
+	assert.deepEqual([ b.kicker.textContent, b.title.textContent ], [ 'wanb', '203.0.113.22' ]);
+	assert.deepEqual([ b.dnVal.textContent, b.dnUnit.textContent, b.upVal.textContent, b.upUnit.textContent ],
+		[ '12.3', 'Mbit/s', '3', 'kbit/s' ], 'the label uses that line’s own download and upload');
 	assert.equal(b.el.attrs.title, 'wanb · eth2 · 1 Gbit/s · full duplex · Gateway 203.0.113.21');
 	assert.equal(b.el.attrs['class'], 'vt-node vt-node-gw vt-node-line');
-	assert.deepEqual([ l.title.textContent, l.el.attrs.title, l.dn.textContent, l.up.textContent ], [ 'wwan0', 'lte · wwan0', 'idle', '' ], 'no address and no gateway: the device; nothing moving: idle');
+	assert.deepEqual([ l.title.textContent, l.el.attrs.title ], [ 'wwan0', 'lte · wwan0' ], 'no address and no gateway: the device');
+	assert.deepEqual([ l.dnVal.textContent, l.dnUnit.textContent, l.upVal.textContent, l.upUnit.textContent ],
+		[ '0', 'bit/s', '0', 'bit/s' ], 'an idle line shows zero in both directions');
 	assert.equal(l.el.attrs['class'], 'vt-node vt-node-gw vt-node-line vt-node-off', 'no carrier');
 	assert.deepEqual([ b.active, l.active ], [ true, false ]);
 	/* one wire per line into the device, numbered for nesting */
@@ -1601,7 +1606,7 @@ test('the path: a line shows its own address and this device its LAN address; an
 		return h;
 	};
 	const node = h => [ h.gwKicker.textContent, h.gwTitle.textContent, h.gwSub.textContent, h.gw.getAttribute('title'), h.apAddr.textContent ];
-	const ln = id => ({ id, el: pathEl(), kicker: pathEl(), title: pathEl(), dn: pathEl(), up: pathEl() });
+	const ln = pathLine;
 
 	/* one line: its own address where the gateway was, the gateway in the tooltip, this device at its LAN address */
 	const wan = Object.assign(LINE('wan', 'eth1', 10), { dns: [ '198.51.100.53' ] });

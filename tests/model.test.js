@@ -1524,6 +1524,29 @@ test('switchOf: the switch ports behind a VLAN port, with their links once the s
 		assert.equal(model.switchOf(m, state, p), null, JSON.stringify(p));
 });
 
+test('build: a one-port WAN VLAN uses the negotiated port speed, with a board label only if supplied', () => {
+	const iface = (name, dev, metric, gateway) => ({
+		interface: name, device: dev, l3_device: dev, proto: 'dhcp', up: true,
+		route: [ { target: '0.0.0.0', mask: 0, metric, nexthop: gateway } ]
+	});
+	const ifaces = [ iface('wan', 'eth0', 10, '203.0.113.1'), iface('wanb', 'eth1.3', 20, '198.51.100.1') ];
+	const devs = { eth0: { speed: '2500F' }, 'eth1.3': { devtype: 'vlan', speed: '10000F' } };
+	const state = { switch0: [ { port: 0, link: true, speed: 1000, duplex: true } ] };
+	const external = { num: 0, role: 'lan', index: 2, vlans: 1 };
+	const line = (ports, switchState) => model.build({
+		ifaces, devs, switchState,
+		switches: { 'eth1.3': { name: 'switch0', vlan: 3, ports } }
+	}).uplinks[1];
+
+	assert.deepEqual(line([ external ], state).portLink, { dev: 'LAN 2', speed: { mbps: 1000, duplex: 'full' } });
+	assert.deepEqual(line([ { ...external, index: null } ], state).portLink,
+		{ dev: 'eth1.3', speed: { mbps: 1000, duplex: 'full' } }, 'an internal index is not a faceplate label');
+	assert.deepEqual(line([ external ], {}).portLink, { dev: 'LAN 2', speed: null }, 'no switch reply yet');
+	assert.deepEqual(line([ external, { num: 1, vlans: 1 } ], state).portLink,
+		{ dev: 'eth1.3', speed: null }, 'more than one external port: no speed is attributed to the line');
+	assert.equal(model.build({ ifaces, devs }).uplinks[0].speed.mbps, 2500, 'a direct WAN has its usual device speed');
+});
+
 test('build: a host behind a switch VLAN has a switch port\'s link, not the CPU port\'s', () => {
 	const lan = n => ({ num: n, role: 'lan', index: n + 1 });
 	const switches = { 'eth1.1': { name: 'switch0', vlan: 1, ports: [ lan(0), lan(1), lan(2), lan(3) ] } };
