@@ -1287,18 +1287,20 @@ return view.extend(Object.assign({
 				if (e && e.key !== key && e.key.indexOf('\n') === e.key.length - 1 && e.key === key.slice(0, e.key.length)) e.key = key;
 				return !e || e.key !== key || !(iwAge >= 0 && iwAge < IWINFO_MS);
 			}
-			/* the link state of a switch with hosts behind it, every
+			/* the link state of a switch with hosts or an uplink, every
 			   SWITCH_MS: each answer runs swconfig on the device. Asked
 			   on the side, so a slow switch holds up no poll; the answer
 			   shows from the next one */
 			var switches = (wiredReply.switches && typeof wiredReply.switches === 'object' && !Array.isArray(wiredReply.switches)) ? wiredReply.switches : {};
 			var swState = self.swState || (self.swState = Object.create(null));
-			/* the neighbours, and those the last model took for wired hosts
-			   (mine): only they ask for a switch's state or a name, not
-			   what answers upstream */
+			/* Only our hosts and the previous model's uplinks need a
+			   switch reading. An uplink's switch can have no clients. */
 			var neigh = Array.isArray(wiredReply.neighbours) ? wiredReply.neighbours : [], own = (self.m && self.m.routedDevs) || [];
 			var mine = neigh.filter(function(h) { return h && own.indexOf(h.dev) >= 0; });
 			var hostPorts = (Array.isArray(wiredReply.hosts) ? wiredReply.hosts : []).map(function(h) { return h && h.port; }).concat(mine.map(function(h) { return h.dev; }));
+			((self.m && self.m.uplinks) || []).forEach(function(line) {
+				hostPorts.push(line.dev, line.statsDev);
+			});
 			var due = [], asked = Date.now();
 			Object.keys(switches).forEach(function(dev) {
 				var n = switches[dev] && switches[dev].name;
