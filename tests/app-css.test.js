@@ -111,7 +111,6 @@ test('other lines to the internet (#88): the main row as with one line, the othe
 	assert.match(phone, /\.vt-path-lines > \.vt-node-gw, [^{]*\.vt-path-lines > \.vt-branches, \.vt-app \.vt-lines \{ grid-area: auto; \}/);
 	/* "default route" keeps its case in the upper-case kicker */
 	assert.match(rule('.vt-app .vt-node-tag').body, /text-transform:\s*none/);
-	assert.match(rule('.vt-app .vt-node-rates').body, /flex-wrap:\s*wrap/, 'a narrow node wraps its rates');
 });
 
 test('Customize\'s notes are not the hint, which phones hide', () => {

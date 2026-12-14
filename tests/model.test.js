@@ -2862,7 +2862,7 @@ test('ports: a swconfig switch: its ports as the plugin maps them, each once; th
 	/* one with a link: the hosts are behind it, and a click lists the VLAN device's */
 	const one = model.ports(devs, switches, { switch0: [ st(1, false, 0), st(2, true, 1000), st(3, false, 0), st(4, false, 0), st(5, true, 1000) ] }, [], hosts, []);
 	assert.deepEqual(one.map(x => [ x.name, x.dev, x.hosts ]).slice(1, 3), [ [ 'LAN 1', null, null ], [ 'LAN 2', 'eth0.1', 2 ] ]);
-	/* a switch that has not answered (it is asked only with hosts behind it): the ports, their links unknown */
+	/* a switch that has not answered: the ports, their links unknown */
 	const quiet = model.ports(devs, switches, {}, [], hosts, []);
 	assert.deepEqual(quiet.slice(1).map(x => [ x.name, x.link, x.speed ]), [ 'LAN 1', 'LAN 2', 'LAN 3', 'LAN 4', 'Port 5' ].map(n => [ n, null, null ]));
 	assert.deepEqual(quiet.map(x => x.hosts), [ 1, null, null, null, null, 0 ]);

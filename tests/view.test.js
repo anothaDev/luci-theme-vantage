@@ -1016,6 +1016,44 @@ test('switch ports: LuCI is asked on the side for a switch with hosts behind it,
 	}
 });
 
+test('switch ports: the first poll asks for a secondary PPPoE uplink without hosts on its switch', async () => {
+	const calls = [];
+	const route = metric => ({ target: '0.0.0.0', mask: 0, metric });
+	const ifaces = [
+		{ interface: 'wan', up: true, proto: 'dhcp', device: 'eth0', l3_device: 'eth0', route: [ route(10) ] },
+		{ interface: 'backup', up: true, proto: 'pppoe', device: 'eth1.3', l3_device: 'pppoe-backup', route: [ route(20) ] },
+		{ interface: 'lan', up: true, proto: 'static', device: 'eth1.1', l3_device: 'eth1.1', route: [] }
+	];
+	const state = [ { port: 0, link: true, speed: 1000, duplex: true } ];
+	let reply;
+	const pending = new Promise(resolve => { reply = resolve; });
+	const reads = {
+		'network.interface dump': () => Promise.resolve(ifaces),
+		'network.device status': () => Promise.resolve({ 'eth1.3': { devtype: 'vlan', speed: '10000F' } }),
+		'luci.vantage wired': () => Promise.resolve({ hosts: [], switches: {
+			'eth1.1': { name: 'switch0', vlan: 1, ports: [ { num: 1 } ] },
+			'eth1.3': { name: 'switch1', vlan: 3, ports: [ { num: 0 } ] }
+		} }),
+		'luci getSwconfigPortState': name => { calls.push(name); return pending; }
+	};
+	const self = Object.create(view), savedL = global.L;
+	global.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
+	Object.assign(REPLIES, reads);
+	try {
+		const first = await self.fetch();
+		assert.deepEqual(calls, [ 'switch1' ], 'the uplink switch is queued before there is a model');
+		assert.equal(first.switchState.switch1, null, 'the first poll does not wait for the switch');
+		reply({ result: state });
+		await new Promise(resolve => setImmediate(resolve));
+		const next = await self.fetch();
+		assert.deepEqual(next.switchState.switch1, state, 'the reply is available on the second poll');
+		assert.deepEqual(calls, [ 'switch1' ], 'the previous read is kept within the polling interval');
+	} finally {
+		global.L = savedL;
+		for (const k of Object.keys(reads)) delete REPLIES[k];
+	}
+});
+
 /* #83: with the Vantage theme installed but another one selected, the
    dashboard makes way for LuCI's own landing page. The dashboard alone
    (no theme package) works under any theme. */
