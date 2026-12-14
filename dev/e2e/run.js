@@ -611,6 +611,8 @@ async function runSuite(driver, baseUrl) {
 		try {
 			await page.goto(baseUrl + '/?scenario=multiwan');
 			await waitReady(page);
+			assert.ok(await page.evaluate(() => !!window.__vantageView.swState.switch0),
+				'the initial load requests the switch before the first live poll');
 			await page.evaluate(async () => {
 				for (let i = 0; i < 3; i++) await window.__vantageTriggerPoll();
 			});
@@ -643,6 +645,24 @@ async function runSuite(driver, baseUrl) {
 				return label.top >= card.bottom && label.right <= path.right + 1;
 			});
 			assert.ok(stacked, 'on a phone the label stays below its card and inside the path');
+
+			await page.evaluate(() => window.__vantageView.setPathForm('compact'));
+			for (const width of [ 960, 380 ]) {
+				await page.setViewport(width, 800);
+				await waitLayout(page);
+				const compact = await page.evaluate(() => {
+					const path = document.querySelector('.vt-path-compact');
+					const card = path.querySelector('.vt-lines > .vt-node-line').getBoundingClientRect();
+					const label = path.querySelector('.vt-lines > .vt-link-label').getBoundingClientRect();
+					const primary = path.querySelector(':scope > .vt-link-label .vt-link-down').getBoundingClientRect();
+					const secondary = path.querySelector('.vt-lines .vt-link-down').getBoundingClientRect();
+					return {
+						stacked: label.top >= card.bottom && label.right <= path.getBoundingClientRect().right + 1,
+						aligned: Math.abs(primary.left - secondary.left) < 1
+					};
+				});
+				assert.ok(compact.stacked && compact.aligned, 'compact at ' + width + ' px stacks both rates on the same left edge');
+			}
 			assert.deepEqual(page.consoleErrors, []);
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }
