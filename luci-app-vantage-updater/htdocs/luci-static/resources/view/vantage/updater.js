@@ -46,6 +46,7 @@ function errorText(code) {
 	if (code === 'up_to_date') return _('All installed Vantage packages are already up to date.');
 	if (code === 'update_failed') return _('Could not refresh package lists. See the log below for details.');
 	if (code === 'upgrade_failed') return _('The upgrade exited with an error. See the log below for details.');
+	if (code === 'no_change') return _('The package manager finished without upgrading the selected packages. See the log below for details.');
 	if (code === 'interrupted') return _('The previous run stopped unexpectedly. Check the log and try again.');
 	if (code === 'launch_failed') return _('Could not start the background worker.');
 	return _('The updater returned an unexpected error.');

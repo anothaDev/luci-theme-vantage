@@ -16,6 +16,7 @@ const RE_OPKG_REL = /^(.+)-([0-9]{1,6})$/;
 const RE_NUM = /^[0-9]+$/;
 const RE_FEED_URL = /luci-theme-vantage/i;
 const RE_FEED_OPKG = /^src(\/gz)?[ \t]+vantage[ \t]+/i;
+const RE_APK_PIN = /^([a-z0-9-]+)></;
 
 function str(v) {
 	return type(v) == 'string' && index(v, "\x00") < 0;
@@ -204,6 +205,27 @@ function has_vantage_feed(text) {
 	return false;
 }
 
+// Return the subset of targets pinned by apk file-install hashes (pkg><...)
+// in /etc/apk/world. Only valid_pkg() entries are considered.
+function apk_pinned_pkgs(world_text, targets) {
+	let pinned = {};
+	if (type(world_text) == 'string') {
+		for (let line in split(world_text, '\n')) {
+			let m = match(trim(line), RE_APK_PIN);
+			if (m && valid_pkg(m[1]))
+				pinned[m[1]] = true;
+		}
+	}
+	let out = [];
+	if (type(targets) == 'array') {
+		for (let t in targets) {
+			if (valid_pkg(t) && pinned[t])
+				push(out, t);
+		}
+	}
+	return out;
+}
+
 function pkg_rank(name) {
 	if (name == 'luci-theme-vantage')
 		return 0;
@@ -287,5 +309,5 @@ function tail_log(text, max_bytes) {
 export {
 	RE_PKG, RE_VER, valid_pkg, valid_ver, cmp_ver,
 	parse_apk_installed, parse_opkg_status, parse_apk_query, parse_opkg_list,
-	has_vantage_feed, diff_packages, tail_log
+	has_vantage_feed, apk_pinned_pkgs, diff_packages, tail_log
 };

@@ -991,16 +991,13 @@ How it works:
    installed `luci-(theme|app|i18n)-vantage*` package against the signed
    repository, showing a table of installed vs available versions.
 2. **Upgrade** asks for confirmation listing the exact packages to be
-   upgraded, then runs `apk upgrade -- <pkgs>` (25.12) or
-   `opkg upgrade <pkgs>` (24.10) in a detached background worker (one job
-   at a time under `/var/run/vantage-updater/lock`), clears LuCI's
+   upgraded, then runs `apk upgrade -- <pkgs>` (or `apk add --upgrade --`
+   for packages that were hash-pinned in `/etc/apk/world` by an earlier
+   file install) on 25.12 or `opkg upgrade <pkgs>` on 24.10 in a detached
+   background worker (one job at a time under `/var/run/vantage-updater/lock`),
+   verifies that the installed versions advanced, clears LuCI's
    `/tmp/luci-indexcache*` and `/tmp/luci-modulecache/*` caches, and
    prompts you to reload LuCI.
-
-If you first installed Vantage from `.apk` files (leaving version pins in
-`/etc/apk/world`), switch to the signed repository once with `apk add` as
-described under [Signed repository](#signed-repository) before using the
-updater.
 
 What it installs: `/usr/libexec/rpcd/luci.vantage.updater`,
 `/usr/libexec/vantage/updater-worker`,

@@ -3272,7 +3272,10 @@ function checkUpdaterExec(src, kind) {
 		assert.ok(src.includes("const RUN_LOG_SH = 'log=$1; shift; exec \"$@\" >> \"$log\" 2>&1';\n"), 'pinned log shell wrapper');
 		assert.ok(src.includes("const RUN_OUT_SH = 'out=$1; log=$2; shift 2; exec \"$@\" > \"$out\" 2>> \"$log\"';\n"), 'pinned out shell wrapper');
 		assert.ok(src.includes("if (action != 'check' && action != 'upgrade')\n"), 'fixed action values');
+		assert.ok(src.includes("const APK_WORLD = '/etc/apk/world';\n"), 'fixed APK_WORLD path');
 		assert.ok(src.includes("let targets = slice(filter(diff.targets, n => updater.valid_pkg(n) && installed[n] != null), 0, MAX_TARGETS);\n"), 'upgrade targets checked against allowlist and installed');
+		assert.ok(src.includes("let pinned = updater.apk_pinned_pkgs(readfile(APK_WORLD, MAX_WORLD_BYTES), targets);\n"), 'pinned targets derived only from validated targets');
+		assert.ok(src.includes("let upgraded = filter(targets, n => after[n] != null && updater.cmp_ver(after[n], installed[n]) > 0);\n"), 'verifies installed versions advanced after upgrade');
 		assert.ok(src.includes("const RE_INDEXCACHE = /^luci-indexcache(\\.[A-Za-z0-9._-]+)?$/;\n"), 'cache clear pattern');
 		assert.equal(src.split("if (lstat(p)?.type == 'file')\n").length - 1, 2, 'both cache clear loops skip symlinks');
 		assert.deepEqual(linesWith(code, 'system'), [
@@ -3323,6 +3326,7 @@ test('updater: the source rules catch each breach', () => {
 		'force flag': updaterWorker.replace("[ APK, 'upgrade', '--' ]", "[ APK, 'upgrade', '--force-overwrite', '--' ]"),
 		'wget added': updaterWorker + "\n// test\nlet x = 'wget';\n".replace('// test\n', '') + 'wget();\n',
 		'unchecked targets': updaterWorker.replace("let targets = slice(filter(diff.targets, n => updater.valid_pkg(n) && installed[n] != null), 0, MAX_TARGETS);", 'let targets = diff.targets;'),
+		'unverified post-upgrade': updaterWorker.replace("let upgraded = filter(targets, n => after[n] != null && updater.cmp_ver(after[n], installed[n]) > 0);", 'let upgraded = targets;'),
 		'shell wrapper changed': updaterWorker.replace("const RUN_LOG_SH = 'log=$1; shift; exec \"$@\" >> \"$log\" 2>&1';", "const RUN_LOG_SH = 'eval \"$*\"';"),
 		'symlink unlink allowed': updaterWorker.replace("if (lstat(p)?.type == 'file')", 'if (lstat(p))')
 	};

@@ -141,6 +141,7 @@ test('updater.uc: parsers, feed check, diff_packages and tail_log', { skip: NO_U
 			feed_comment: u.has_vantage_feed("# https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb\\n"),
 			feed_opkg: u.has_vantage_feed("src/gz vantage https://anothadev.github.io/luci-theme-vantage/24.10\\n"),
 			feed_no: u.has_vantage_feed("https://downloads.openwrt.org/releases/25.12.6/packages.adb\\n"),
+			pinned: u.apk_pinned_pkgs("busybox><Q1x=\\nluci-theme-vantage><Q1abc=\\nluci-app-vantage\\nluci-app-vantage-aps><Q1def=\\n", [ 'luci-theme-vantage', 'luci-app-vantage' ]),
 			diff: diff,
 			log_full: u.tail_log(log, 1000),
 			log_cut: u.tail_log("aaaa\\nbbbb\\ncccc\\ndddd\\n", 12)
@@ -168,6 +169,7 @@ test('updater.uc: parsers, feed check, diff_packages and tail_log', { skip: NO_U
 	assert.equal(out.feed_comment, false);
 	assert.equal(out.feed_opkg, true);
 	assert.equal(out.feed_no, false);
+	assert.deepEqual(out.pinned, [ 'luci-theme-vantage' ], 'only pinned targets matching valid_pkg');
 	/* only luci-theme-vantage is newer; 1.3.8 == 1.3.8 and 1.3.7 < 1.3.8 are NOT upgradable */
 	assert.deepEqual(out.diff.targets, [ 'luci-theme-vantage' ]);
 	assert.deepEqual(out.diff.packages.map(p => [ p.name, p.upgradable ]), [
@@ -200,9 +202,11 @@ function setupSandbox(mgr, opts = {}) {
 	const apkPath = mgr === 'apk' ? path.join(bin, 'apk') : path.join(bin, 'missing-apk');
 	const opkgPath = mgr === 'opkg' ? path.join(bin, 'opkg') : path.join(bin, 'missing-opkg');
 	const apkDb = path.join(dbDir, 'installed');
+	const apkWorld = path.join(etc, 'apk/world');
 	const opkgDb = path.join(dbDir, 'status');
 
 	if (mgr === 'apk') {
+		fs.writeFileSync(apkWorld, opts.world ?? 'luci-theme-vantage\nluci-app-vantage\nluci-app-vantage-updater\n');
 		fs.writeFileSync(apkDb,
 			'P:busybox\nV:1.36.1-r1\n\n' +
 			'P:luci-theme-vantage\nV:1.3.8-r1\n\n' +
@@ -218,21 +222,7 @@ function setupSandbox(mgr, opts = {}) {
 			{ name: 'luci-app-vantage-updater', version: '1.3.9-r1' }
 		]);
 		const delay = opts.delay || '';
-		fs.writeFileSync(apkPath, `#!/bin/sh
-echo "apk $*" >> ${JSON.stringify(callsLog)}
-${delay}
-case "$1" in
-update)
-	echo "fetch https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb"
-	exit ${updateRc}
-	;;
-query)
-	printf '%s\\n' ${JSON.stringify(queryJson)}
-	exit 0
-	;;
-upgrade)
-	echo "Upgrading packages: $*"
-	cat > ${JSON.stringify(apkDb)} <<'EOF'
+		const dbUpdate = opts.noOpUpgrade ? '' : `	cat > ${JSON.stringify(apkDb)} <<'EOF'
 P:busybox
 V:1.36.1-r1
 
@@ -245,7 +235,22 @@ V:1.3.9-r1
 P:luci-app-vantage-updater
 V:1.3.9-r1
 
-EOF
+EOF`;
+		fs.writeFileSync(apkPath, `#!/bin/sh
+echo "apk $*" >> ${JSON.stringify(callsLog)}
+${delay}
+case "$1" in
+update)
+	echo "fetch https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb"
+	exit ${updateRc}
+	;;
+query)
+	printf '%s\\n' ${JSON.stringify(queryJson)}
+	exit 0
+	;;
+upgrade|add)
+	echo "Upgrading packages: $*"
+${dbUpdate}
 	exit ${opts.upgradeRc ?? 0}
 	;;
 esac
@@ -304,6 +309,7 @@ exit 1
 
 	const workerUc = path.join(dir, 'updater-worker.uc');
 	const workerSrc = patchCommon(fs.readFileSync(WORKER, 'utf8'))
+		.replace(/^const APK_WORLD = .*$/m, 'const APK_WORLD = ' + JSON.stringify(apkWorld) + ';')
 		.replace(/^const LUCI_TMP = .*$/m, 'const LUCI_TMP = ' + JSON.stringify(tmpDir) + ';')
 		.replace(/^const LUCI_MODCACHE = .*$/m, 'const LUCI_MODCACHE = ' + JSON.stringify(modCache) + ';');
 	fs.writeFileSync(workerUc, workerSrc, { mode: 0o755 });
@@ -414,6 +420,40 @@ test('updater e2e (apk / 25.12): list, read-only status, check, upgrade, cache c
 		assert.deepEqual(sb.call('call', 'upgrade'), { ok: false, error: 'up_to_date' });
 	} finally {
 		sb.cleanup();
+	}
+});
+
+test('updater e2e (apk / 25.12): unpins >< file-install world entries and detects silent no-op upgrades', { skip: NO_UCODE }, async () => {
+	/* pinned luci-theme-vantage><Q1... uses apk add --upgrade -- while unpinned uses apk upgrade -- */
+	const pinned = setupSandbox('apk', { world: 'luci-theme-vantage><Q1abc=\nluci-app-vantage\n' });
+	try {
+		assert.deepEqual(pinned.call('call', 'check'), { ok: true, action: 'check' });
+		await pinned.waitDone();
+		assert.deepEqual(pinned.call('call', 'upgrade'), { ok: true, action: 'upgrade' });
+		const st = await pinned.waitDone();
+		assert.equal(st.status, 'done');
+		assert.deepEqual(st.upgraded, [ 'luci-theme-vantage', 'luci-app-vantage' ]);
+		const calls = fs.readFileSync(pinned.callsLog, 'utf8').trim().split('\n');
+		assert.deepEqual(calls.slice(2), [
+			'apk add --upgrade -- luci-theme-vantage',
+			'apk upgrade -- luci-app-vantage'
+		]);
+	} finally {
+		pinned.cleanup();
+	}
+
+	/* silent no-op (exit 0 without advancing installed versions) reports failed / no_change */
+	const noop = setupSandbox('apk', { noOpUpgrade: true });
+	try {
+		assert.deepEqual(noop.call('call', 'check'), { ok: true, action: 'check' });
+		await noop.waitDone();
+		assert.deepEqual(noop.call('call', 'upgrade'), { ok: true, action: 'upgrade' });
+		const st = await noop.waitDone();
+		assert.equal(st.status, 'failed');
+		assert.equal(st.error, 'no_change');
+		assert.deepEqual(st.upgraded, []);
+	} finally {
+		noop.cleanup();
 	}
 });
 

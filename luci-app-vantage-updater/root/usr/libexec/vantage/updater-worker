@@ -19,11 +19,13 @@ const OPKG = '/bin/opkg';
 const SH = '/bin/sh';
 const DIR = '/var/run/vantage-updater';
 const APK_DB = '/lib/apk/db/installed';
+const APK_WORLD = '/etc/apk/world';
 const OPKG_DB = '/usr/lib/opkg/status';
 const LUCI_TMP = '/tmp';
 const LUCI_MODCACHE = '/tmp/luci-modulecache';
 
 const MAX_DB_BYTES = 4194304;
+const MAX_WORLD_BYTES = 65536;
 const MAX_STATE = 65536;
 const MAX_QUERY_BYTES = 524288;
 const MAX_TARGETS = 32;
@@ -246,17 +248,46 @@ function run_upgrade(mgr, started) {
 		available: avail, feed_warning: false, error: null, exit_code: null, upgraded: []
 	});
 
-	let argv = (mgr == 'apk') ? [ APK, 'upgrade', '--' ] : [ OPKG, 'upgrade' ];
-	for (let t in targets)
-		push(argv, t);
+	let rc = 0;
+	if (mgr == 'apk') {
+		// File-installed .apk packages are hash-pinned in /etc/apk/world (pkg><...);
+		// apk upgrade keeps those pins unchanged, while apk add --upgrade replaces
+		// them with plain names and upgrades from the signed repository.
+		let pinned = updater.apk_pinned_pkgs(readfile(APK_WORLD, MAX_WORLD_BYTES), targets);
+		let pin_map = {};
+		for (let p in pinned)
+			pin_map[p] = true;
+		let unpinned = filter(targets, t => !pin_map[t]);
+		if (length(pinned)) {
+			let argv = [ APK, 'add', '--upgrade', '--' ];
+			for (let p in pinned)
+				push(argv, p);
+			rc = run_logged(argv, UPGRADE_TIMEOUT_MS);
+		}
+		if (rc === 0 && length(unpinned)) {
+			let argv = [ APK, 'upgrade', '--' ];
+			for (let t in unpinned)
+				push(argv, t);
+			rc = run_logged(argv, UPGRADE_TIMEOUT_MS);
+		}
+	} else {
+		let argv = [ OPKG, 'upgrade' ];
+		for (let t in targets)
+			push(argv, t);
+		rc = run_logged(argv, UPGRADE_TIMEOUT_MS);
+	}
 
-	let rc = run_logged(argv, UPGRADE_TIMEOUT_MS);
-	if (rc === 0)
+	let after = read_installed(mgr);
+	let upgraded = filter(targets, n => after[n] != null && updater.cmp_ver(after[n], installed[n]) > 0);
+	if (length(upgraded))
 		clear_luci_cache();
+
+	let ok = (rc === 0 && length(upgraded) > 0);
+	let err = (rc !== 0) ? 'upgrade_failed' : (length(upgraded) === 0 ? 'no_change' : null);
 
 	write_state({
 		v: 1,
-		status: (rc === 0) ? 'done' : 'failed',
+		status: ok ? 'done' : 'failed',
 		action: 'upgrade',
 		manager: mgr,
 		started_at: started,
@@ -264,11 +295,11 @@ function run_upgrade(mgr, started) {
 		checked_at: checked_at,
 		available: avail,
 		feed_warning: false,
-		error: (rc === 0) ? null : 'upgrade_failed',
+		error: err,
 		exit_code: rc,
-		upgraded: (rc === 0) ? targets : []
+		upgraded: upgraded
 	});
-	return (rc === 0) ? 0 : 1;
+	return ok ? 0 : 1;
 }
 
 let action = ARGV[0];

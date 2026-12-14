@@ -151,6 +151,10 @@ msgid "Status"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
+msgid "The package manager finished without upgrading the selected packages. See the log below for details."
+msgstr ""
+
+#: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
 msgid "The previous run stopped unexpectedly. Check the log and try again."
 msgstr ""
 
