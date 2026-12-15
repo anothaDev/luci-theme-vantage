@@ -28,7 +28,9 @@
 //              so it is taken again only when sysfs brforward, read every
 //              call, shows a host arrive, leave or change port, or after
 //              FDB_DUMP_S; in between, the last dump's hosts with
-//              brforward's times since heard. Where a port is a VLAN on a swconfig switch
+//              brforward's times since heard (over FDB_PARSE records,
+//              which are then only counted, with the dump's own times
+//              until FDB_DUMP_S). Where a port is a VLAN on a swconfig switch
 //              (eth1.1), also which switch ports that VLAN has
 //              (switches): from /etc/board.json (the CPU port's network
 //              device, the ports' roles) and the switch_vlan sections of
@@ -109,6 +111,27 @@ import { connect } from 'ubus';
 import { access, lsdir, readfile } from 'fs';
 
 const CONFIG = 'vantage';
+// The same config by its path, as the names load it: libuci keeps no
+// staged changes for a config loaded so. It reads none in (those of
+// its shared save directory, where a command line's changes wait for
+// their commit), so a commit here writes the names and nothing someone
+// else has staged; and it stages nothing itself, so a commit that
+// fails leaves nothing behind that a later commit would apply.
+// Nor does libuci read such a config again under its lock when it
+// commits, as it does one loaded by name: it writes what was read, with
+// the change. So the file's text is read before the names are and again
+// right before the commit, and where the two differ the change is made
+// again from a fresh read (write_names). That narrows the gap to the
+// moment between the second read and the write, and does not close it:
+// a commit that someone else completes in that moment is written over.
+// (And one of theirs that waits for libuci's lock meanwhile writes over
+// this one: that is libuci's, between any two commits.)
+const CONFIG_FILE = '/etc/config/vantage';
+// What libuci reads in that file's place for a config loaded by name,
+// while this one is there (its runtime overrides, where it has them):
+// the dashboard reads the names so, and would not see what is written
+const CONFIG_OVERRIDE = '/var/run/uci/vantage';
+const NAME_TRIES = 3;             // reads of the names for one change, while someone else keeps writing them
 const WIRELESS = 'wireless';      // read only, by wireless_from_config()
 const NAME_MAX = 48;              // code points, after collapsing spaces
 const NAME_MAX_UNITS = NAME_MAX * 8; // raw input cap, in UTF-16 code units (as names.js)
@@ -127,7 +150,7 @@ const NET = '/sys/class/net';
 const FDB_LIMIT = 4096;           // forwarding entries, all bridges together, before wired() lists none
 const FDB_ENTRY = 16;             // sizeof(struct __fdb_entry), brforward's record
 const FDB_DUMP_S = 30;            // the netlink dump at least this often (VLANs, static entries)
-const FDB_PARSE = 512;            // brforward records read one by one, all bridges; above: the dump each call
+const FDB_PARSE = 512;            // brforward records read one by one, all bridges; above: a dump each FDB_DUMP_S
 const NEIGH_FRESH_S = 300;        // a neighbour confirmed longer ago is not listed (a bridge forgets a host after as long)
 const NETWORK = 'network';        // read only, by switches(): switch_vlan sections
 const BOARD = '/etc/board.json';
@@ -166,6 +189,7 @@ const RE_SWITCH = /^[A-Za-z0-9_.-]{1,32}$/;
 const RE_ROLE = /^[a-z0-9]{1,16}$/;
 const RE_VID = /^[0-9]{1,4}$/;
 const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;  // 'eth1.1'
+const RE_NOT_ALNUM = /[^A-Za-z0-9]/g;
 
 /* ------------------------------------------------------------ helpers */
 
@@ -548,35 +572,53 @@ function with_vlans(radios) {
 
 /* ---------------------------------------------- set_alias, set_port */
 
-// A name for a new section of CONFIG, never one that libuci makes up:
-// it names an unnamed section by its place in the file, and a config
-// restored from an export that wrote those names out holds them for
-// good. A section added in the place of a deleted one then got the name
-// of one that is there, and its options went into that one. used:
-// { name: true } of every section
-function free_name(kind, used) {
-	let n = 1;
+// The name of a new section of CONFIG, made of its key: a MAC without
+// its colons, a device's name with what a section's name cannot hold as
+// _ and two hex digits ('quiet_00005e005321', 'port_eth0_2e1'). No other
+// station or port gets it, whatever was removed before. A number counted
+// up was given out again once its section was gone, and what someone had
+// staged for that section then went into the new one, another device's.
+// Never a name that libuci makes up either: it names an unnamed section
+// by its place in the file.
+function section_id(kind, key) {
+	return kind + '_' + replace(key, RE_NOT_ALNUM, (c) => (c == ':') ? '' : sprintf('_%02x', ord(c)));
+}
 
-	while (used[kind + n])
-		n++;
+// A change of the names: once() reads them and writes them changed, or
+// is null where someone else wrote the file between its read and its
+// commit. Then again, from a fresh read, NAME_TRIES times in all.
+function write_names(once) {
+	// not underneath an override: the dashboard would show the old names
+	if (access(CONFIG_OVERRIDE))
+		return { ok: false, error: 'failed' };
 
-	return kind + n;
+	for (let n = 0; n < NAME_TRIES; n++) {
+		let r = once();
+
+		if (r)
+			return r;
+	}
+
+	return { ok: false, error: 'failed' };
 }
 
 // One named section of CONFIG a key: a station's client section by its
 // MAC, a port's port section by its device. Adds it (max of its kind at
 // most), updates the first and drops its duplicates, or removes it for
 // name ''. opt: the option that holds the key; same(s): whether section
-// s is the key's. -> { ok, op } or { ok: false, error }
+// s is the key's. -> { ok, op } or { ok: false, error }; null as
+// write_names takes it
 function store_name(kind, opt, key, same, name, icon, max) {
+	let text = readfile(CONFIG_FILE);
 	let uci = cursor();
-	let mine = [], used = {}, total = 0;
+	let id = section_id(kind, key), mine = [], taken = false, total = 0;
 
-	if (!uci.load(CONFIG))
+	if (!uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
-		used[s['.name']] = true;
+		if (s['.name'] == id)
+			taken = true;
 
 		if (s['.type'] != kind)
 			return;
@@ -600,6 +642,11 @@ function store_name(kind, opt, key, same, name, icon, max) {
 	}
 	else {
 		if (sid) {
+			// stored as asked already: nothing is written. A commit puts
+			// a new file in the old one's place, without its comments
+			if (length(mine) == 1 && mine[0][opt] == key && mine[0].name == name && mine[0].icon == (icon || null))
+				return { ok: true, op: 'set' };
+
 			// one section a key: update the first, drop duplicates
 			for (let s in slice(mine, 1))
 				ok = uci.delete(CONFIG, s['.name']) && ok;
@@ -613,7 +660,12 @@ function store_name(kind, opt, key, same, name, icon, max) {
 			if (total >= max)
 				return { ok: false, error: 'too-many' };
 
-			sid = free_name(kind, used);
+			// its name is a section's that is not this key's, made by
+			// hand: that one is not given another type or key
+			if (taken)
+				return { ok: false, error: 'failed' };
+
+			sid = id;
 			ok = uci.set(CONFIG, sid, kind);
 			op = 'add';
 		}
@@ -622,16 +674,22 @@ function store_name(kind, opt, key, same, name, icon, max) {
 			(icon == '' || uci.set(CONFIG, sid, 'icon', icon));
 	}
 
-	// a step that failed: nothing of it is written or staged yet
+	// a step that failed: nothing of it is written, and nothing is staged
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (!uci.commit(CONFIG)) {
-		// a failed commit leaves the change in libuci's delta, where the
-		// next commit of this config would apply it: drop it
-		uci.revert(CONFIG);
+	// written by someone else since it was read: their commit is not
+	// replaced with what was read before it
+	if (readfile(CONFIG_FILE) != text)
+		return null;
+
+	// the names as they were read, with this change, in a new file that
+	// libuci puts in the old one's place: nothing to take back where that
+	// fails, and no revert, which drops every change staged for this
+	// config, whoever staged it. libuci does not look at whether the new
+	// file was written in full, for this commit as for any other
+	if (!uci.commit(CONFIG))
 		return { ok: false, error: 'failed' };
-	}
 
 	return { ok: true, op };
 }
@@ -652,7 +710,7 @@ function set_alias(args) {
 	if (icon != '' && !(icon in ICONS))
 		return { ok: false, error: 'invalid-icon' };
 
-	let r = store_name('client', 'mac', mac, (s) => norm_mac(s.mac) == mac, v.value, icon, MAX_ALIASES);
+	let r = write_names(() => store_name('client', 'mac', mac, (s) => norm_mac(s.mac) == mac, v.value, icon, MAX_ALIASES));
 
 	return r.ok ? { ...r, mac } : r;
 }
@@ -676,30 +734,25 @@ function set_port(args) {
 	if (icon != '' && icon != 'ap' && !(icon in ICONS))
 		return { ok: false, error: 'invalid-icon' };
 
-	let r = store_name('port', 'device', device, (s) => s.device == device, v.value, icon, MAX_PORT_NAMES);
+	let r = write_names(() => store_name('port', 'device', device, (s) => s.device == device, v.value, icon, MAX_PORT_NAMES));
 
 	return r.ok ? { ...r, device } : r;
 }
 
 /* ---------------------------------------------------------- set_quiet */
 
-function set_quiet(args) {
-	let mac = norm_mac(args.mac);
-
-	if (!mac || is_multicast(mac))
-		return { ok: false, error: 'invalid-mac' };
-
-	if (type(args.quiet) != 'bool')
-		return { ok: false, error: 'invalid-value' };
-
+// The quiet section of a MAC, there or not; as store_name
+function store_quiet(mac, quiet) {
+	let text = readfile(CONFIG_FILE);
 	let uci = cursor();
-	let mine = [], used = {}, total = 0;
+	let id = section_id('quiet', mac), mine = [], taken = false, total = 0;
 
-	if (!uci.load(CONFIG))
+	if (!uci.load(CONFIG_FILE))
 		return { ok: false, error: 'failed' };
 
 	uci.foreach(CONFIG, null, (s) => {
-		used[s['.name']] = true;
+		if (s['.name'] == id)
+			taken = true;
 
 		if (s['.type'] != 'quiet')
 			return;
@@ -712,16 +765,17 @@ function set_quiet(args) {
 
 	let ok = true, op;
 
-	if (args.quiet) {
+	if (quiet) {
 		if (length(mine))
 			return { ok: true, op: 'none', mac };
 
 		if (total >= MAX_QUIET)
 			return { ok: false, error: 'too-many' };
 
-		let sid = free_name('quiet', used);
+		if (taken)
+			return { ok: false, error: 'failed' };
 
-		ok = uci.set(CONFIG, sid, 'quiet') && uci.set(CONFIG, sid, 'mac', mac);
+		ok = uci.set(CONFIG, id, 'quiet') && uci.set(CONFIG, id, 'mac', mac);
 		op = 'add';
 	}
 	else {
@@ -734,16 +788,28 @@ function set_quiet(args) {
 		op = 'delete';
 	}
 
-	// as in store_name
 	if (!ok)
 		return { ok: false, error: 'failed' };
 
-	if (!uci.commit(CONFIG)) {
-		uci.revert(CONFIG);
+	if (readfile(CONFIG_FILE) != text)
+		return null;
+
+	if (!uci.commit(CONFIG))
 		return { ok: false, error: 'failed' };
-	}
 
 	return { ok: true, op, mac };
+}
+
+function set_quiet(args) {
+	let mac = norm_mac(args.mac);
+
+	if (!mac || is_multicast(mac))
+		return { ok: false, error: 'invalid-mac' };
+
+	if (type(args.quiet) != 'bool')
+		return { ok: false, error: 'invalid-value' };
+
+	return write_names(() => store_quiet(mac, args.quiet));
 }
 
 /* ------------------------------------------------------------ thermal */
@@ -779,7 +845,8 @@ function netdev(v) {
 }
 
 // The last netlink dump: { at, sig, hosts } (at: monotonic seconds; sig:
-// the brforward identity it was taken with), and the byte order of
+// the brforward identity it was taken with, null where the bridges held
+// more than FDB_PARSE records), and the byte order of
 // brforward's ageing field (the host's: true little-endian), learned
 // from the first dump that pairs a record with a time since heard.
 // rpcd keeps this module, these with it, between calls.
@@ -797,8 +864,9 @@ let fdb_le = null;
 // youngest of a MAC there more than once (on several VLANs); multi: a
 // MAC on two ports of one bridge, whose ages one key cannot tell apart.
 // Over FDB_PARSE records between them, { sig: null }: the records are
-// only counted, as before, and the caller dumps (a host making up
-// addresses near FDB_LIMIT must not make every call parse them all)
+// only counted, as before (a host making up addresses near FDB_LIMIT
+// must not make every call parse them all), and the caller keeps its
+// last dump for FDB_DUMP_S
 function bridge_table() {
 	let left = FDB_LIMIT * FDB_ENTRY;
 	let sig = '', ages = {}, ports = {}, multi = false, tables = [];
@@ -818,7 +886,7 @@ function bridge_table() {
 	}
 
 	if (FDB_LIMIT * FDB_ENTRY - left > FDB_PARSE * FDB_ENTRY)
-		return { sig: null, ages, multi };
+		return { sig: null, ages, multi, bridges: length(tables) };
 
 	for (let t in tables) {
 		let n = t[0], b = t[1];
@@ -842,7 +910,7 @@ function bridge_table() {
 		}
 	}
 
-	return { sig, ages, multi };
+	return { sig, ages, multi, bridges: length(tables) };
 }
 
 // [ { mac, port, bridge, vlan, seen } ] in dump order, at most MAX_HOSTS
@@ -851,36 +919,59 @@ function bridge_table() {
 // copies (self, no master) and group addresses. seen: seconds since the
 // bridge last heard from the host (the kernel counts in 1/100 s), null
 // for a static entry. null when a bridge is crowded.
-function wired() {
+function wired(reply) {
 	let tb = bridge_table();
 
 	if (tb == null)
 		return null;
 
+	if (!tb.bridges) {
+		fdb_last = null;
+		return [];
+	}
+
 	let now = clock(true)?.[0] ?? 0;
 
 	// the same hosts on the same ports: the last dump's, heard as now
-	// (not when a MAC sits on two ports: each row's own time is the dump's)
-	if (fdb_last && tb.sig != null && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S)
+	// (not when a MAC sits on two ports: each row's own time is the dump's).
+	// Crowded both times (sig null: nothing tells whether they moved): the
+	// last dump's too, as it was, so that a host making up a few hundred
+	// addresses cannot make every call dump the table in rpcd, which on a
+	// DSA switch reads the chip's own table as well, under the kernel's lock
+	if (fdb_last && !tb.multi && fdb_last.sig === tb.sig && now - fdb_last.at < FDB_DUMP_S) {
+		if (fdb_last.truncated)
+			reply.truncated = true;
+
 		return map(fdb_last.hosts, h => {
 			let a = (h.seen != null && fdb_le != null) ? tb.ages[h.bridge + '|' + h.mac] : null;
 
 			return { mac: h.mac, port: h.port, bridge: h.bridge, vlan: h.vlan, seen: a ? int(a[fdb_le ? 0 : 1] / 100) : h.seen };
 		});
+	}
 
 	let fdb = rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_BRIDGE });
 	let out = [], per = {};
 
-	for (let n in ((type(fdb) == 'array') ? fdb : [])) {
-		if (length(out) >= MAX_HOSTS)
-			break;
+	if (type(fdb) != 'array') {
+		fdb_last = null;
+		reply.unavailable = true;
+		return out;
+	}
 
+	for (let n in fdb) {
 		let mac = (type(n) == 'object') ? norm_mac(n.lladdr) : null;
 
 		if (!mac || is_multicast(mac) || type(n.state) != 'int' || (n.state & rtnl.const.NUD_PERMANENT) ||
-		    (type(n.flags) == 'int' && (n.flags & rtnl.const.NTF_SELF)) || !netdev(n.master) || !netdev(n.dev) ||
-		    (per[n.dev] ?? 0) >= MAX_PER_PORT)
+		    (type(n.flags) == 'int' && (n.flags & rtnl.const.NTF_SELF)) || !netdev(n.master) || !netdev(n.dev))
 			continue;
+
+		// Only a learned host left out makes the list incomplete.
+		if (length(out) >= MAX_HOSTS || (per[n.dev] ?? 0) >= MAX_PER_PORT) {
+			reply.truncated = true;
+			if (length(out) >= MAX_HOSTS)
+				break;
+			continue;
+		}
 
 		per[n.dev] = (per[n.dev] ?? 0) + 1;
 
@@ -905,7 +996,7 @@ function wired() {
 		}
 	}
 
-	fdb_last = (type(fdb) == 'array') ? { at: now, sig: tb.sig, hosts: out } : null;
+	fdb_last = { at: now, sig: tb.sig, hosts: out, truncated: reply.truncated };
 
 	return out;
 }
@@ -1268,8 +1359,10 @@ const methods = {
 
 	wired: {
 		call: function() {
-			let hosts = wired(), sw = switches(), nb = neighbours();
-			let reply = (hosts == null) ? { hosts: [], crowded: true } : { hosts };
+			let reply = {}, hosts = wired(reply), sw = switches(), nb = neighbours();
+			reply.hosts = hosts ?? [];
+			if (hosts == null)
+				reply.crowded = true;
 
 			if (length(sw))
 				reply.switches = sw;

@@ -1,8 +1,9 @@
 # Installing Vantage
 
-This guide covers installing the Vantage theme (`luci-theme-vantage`) and
-dashboard (`luci-app-vantage`) on a router running OpenWrt, building them
-into your own firmware, and undoing all of it again.
+This guide covers installing the Vantage theme (`luci-theme-vantage`),
+dashboard (`luci-app-vantage`), and optional add-ons (`luci-app-vantage-aps`,
+`luci-app-vantage-traffic`, `luci-app-vantage-tailscale`) on a router running
+OpenWrt, building them into your own firmware, and undoing all of it again.
 
 All examples use `192.0.2.1` for the router. That is a placeholder from the
 documentation address range; replace it with your router's LAN address.
@@ -23,7 +24,10 @@ apk add luci-theme-vantage luci-app-vantage
 ```
 
 The commands stop before anything is installed if the key's hash
-differs. Later versions install with `apk update && apk upgrade`. See
+differs. For the core pair, upgrade with
+`apk update && apk upgrade luci-theme-vantage luci-app-vantage`.
+Include installed add-ons and translations as described in
+[Upgrade Vantage](#upgrade-vantage). See
 [Signed repository](#signed-repository).
 
 **From files**, on OpenWrt 25.12, with the theme's and the dashboard's `.apk` files and `SHA256SUMS` from a
@@ -46,9 +50,13 @@ page you see after login. Every step is explained below.
 - [Requirements](#requirements)
 - [Get the packages](#get-the-packages)
   - [From a GitHub release](#from-a-github-release)
+  - [Signed repository](#signed-repository)
   - [Build from source](#build-from-source)
 - [Install on the router](#install-on-the-router)
 - [What the install changes](#what-the-install-changes)
+  - [Other access points (optional)](#other-access-points-optional)
+  - [Per-device traffic (optional, experimental)](#per-device-traffic-optional-experimental)
+  - [Tailscale tile (optional)](#tailscale-tile-optional)
 - [Switch themes](#switch-themes)
 - [Languages](#languages)
 - [Upgrade, downgrade, uninstall](#upgrade-downgrade-uninstall)
@@ -151,7 +159,8 @@ fetching from a NAS on `lan2`, an access point on `lan3` and the devices
 behind it) never shows there, and the Ports tile and the Wired branch
 read near zero for it (#156). With `ethtool` installed the dashboard
 reads the chip's own counters instead, one `ethtool -S <port>` a port at
-each poll, and a paired access point's report carries its own. Without
+each poll (not for a port without a link: its counters cannot move), and
+a paired access point's report carries its own. Without
 it nothing changes and nothing is started for it. Install it, then
 reload the dashboard:
 
@@ -168,8 +177,13 @@ MT7988; from Linux 6.16 it puts them in the kernel's counters itself),
 (`rtl8365mb`, `ksz`, `felix`, `ar9331`, `xrs700x`) count the chip's
 traffic there already.
 
-Space: the download is about 250 KB in total, and the two packages take
-about 900 KB once installed (less on a compressed overlay).
+The SDK builds report these sizes for the theme and dashboard
+together, before dependencies. Overlay compression affects actual usage.
+
+| OpenWrt | Download | Installed |
+|---|---:|---:|
+| 25.12 | 325 KB | 1.09 MB |
+| 24.10 | 325 KB | 1.20 MB |
 
 ### Browser
 
@@ -180,12 +194,47 @@ the features the CSS uses; older browsers are not tested). No external
 fonts, scripts or CDNs are loaded, so the UI works without internet access;
 the fixed-width font comes from the router with the theme.
 
+#### Open from the home screen
+
+The theme lets you open the router like an app, from a phone's home
+screen or as an app window on a desktop, without the browser's address
+bar. Open LuCI at the address you will use from then on, and:
+
+- **iPhone and iPad**: Share, then Add to Home Screen. From iOS 26 any
+  page added this way opens as a web app (Safari's "Open as Web App",
+  on by default). Added from a logged-in page, the icon is offered under
+  the router's hostname; from the login page, as "OpenWrt". You can
+  rename it there.
+- **Android (Chrome)**: the menu's Add to home screen, or Install app
+  where Chrome offers it.
+- **Desktop (Chrome, Edge)**: the install icon in the address bar, or the
+  menu's Cast, save and share, then Install page as app.
+
+Browsers install a web app only from a secure origin: the router opened
+over **HTTPS** with a certificate the browser accepts. Over plain
+`http://`, Chrome adds at most a shortcut that opens an ordinary browser
+tab (we have not checked how each browser treats a self-signed
+certificate that was accepted by hand). Safari on iOS 26 adds the page
+either way. Install it from the address you log in at: the login page
+moves an `http://` visit to HTTPS where the browser already accepts the
+certificate ([The login page moves from http:// to
+https://](#the-login-page-moves-from-http-to-https)), and an app
+installed from the other address would leave its own window for that
+move.
+
+Every router of yours is its own app, by its address; the manifest is
+the same file on each and names none of them. Nothing is kept offline
+(there is no service worker): without the router the app shows the
+browser's own error page, as a tab would. The app window has no browser
+back button, so the theme's top bar has one; to load a page again, open
+it from the rail.
+
 ## Get the packages
 
-You need three files: `luci-theme-vantage-<version>.apk`,
-`luci-app-vantage-<version>.apk` and `SHA256SUMS`. Install either package
-on its own or both together; the theme doesn't need the app, and the app
-on its own works under any LuCI theme (with both, see
+Download `SHA256SUMS` and either or both of
+`luci-theme-vantage-<version>.apk` and `luci-app-vantage-<version>.apk`.
+The theme works alone. The app on its own works under any LuCI theme
+(with both, see
 [Switch themes](#switch-themes)). For a translation, add its language packages
 (see [Languages](#languages)).
 
@@ -248,7 +297,7 @@ apk update &&
 apk add luci-theme-vantage luci-app-vantage
 ```
 
-Upgrades then come with the rest of your packages:
+To update just the core pair, run
 
 ```sh
 apk update && apk upgrade luci-theme-vantage luci-app-vantage
@@ -261,10 +310,10 @@ page is reloaded without it.
 
 **Switching from a file install:** when a package was installed from a
 `.apk` file, apk pins that exact file in `/etc/apk/world`
-(`luci-theme-vantage><Q1…`), so `apk upgrade` keeps it. After adding the
+(`luci-theme-vantage><Q1…`), so a named upgrade keeps it. After adding the
 key and the repository, run `apk add luci-theme-vantage luci-app-vantage`
 once: it replaces the pins with plain names and installs the repository
-version. From then on `apk upgrade` works. Check with
+version. From then on the upgrade command above works. Check with
 `grep vantage /etc/apk/world` (plain names, no `><`).
 
 To stop trusting the project, remove the key and the repository line as
@@ -488,18 +537,16 @@ keeps working for unsigned builds.
 
 ### 1. Copy the files to the router
 
-From your computer, make a folder only root can use, then copy the files
-into it:
+On your computer, put the APKs you want and their release's `SHA256SUMS`
+in an otherwise empty directory. Include only the theme or only the app
+for a standalone installation. Include any chosen add-ons and translations
+in the same directory. Check the selection before copying.
 
 ```sh
+ls -1 ./*.apk &&
 ssh root@192.0.2.1 'mkdir -m 700 /tmp/vantage' &&
-scp -O SHA256SUMS $(awk '/ luci-(theme|app)-vantage-[0-9].*\.apk$/ {print $2}' SHA256SUMS) root@192.0.2.1:/tmp/vantage/
+scp -O SHA256SUMS ./*.apk root@192.0.2.1:/tmp/vantage/
 ```
-
-This copies the theme and the dashboard as `SHA256SUMS` lists them by name
-(the `[0-9]` after the name keeps the optional `luci-app-vantage-aps`,
-`luci-app-vantage-traffic` and `luci-app-vantage-tailscale` out),
-so an older download in the same folder stays behind.
 
 Files go in their own folder because `/tmp` is open to every process on the
 router, and installing turns signature checks off. If `mkdir` says the
@@ -530,42 +577,37 @@ done
 
 ### 2. Check the hashes on the router
 
-```sh
-ssh root@192.0.2.1
-cd /tmp/vantage
-sha256sum -c SHA256SUMS
-```
-
-When you copied only some of the packages listed (one of the two, or no
-language packages), check just those (`sha256sum -c` fails for files that
-are listed but missing):
+Log in with `ssh root@192.0.2.1` and run the following in that shell.
+Use the exact filenames from your release in the first line. Remove the
+unwanted name for a standalone install or add filenames for translations
+and add-ons.
 
 ```sh
-grep -E 'luci-(theme|app)-vantage-[0-9]' SHA256SUMS | sha256sum -c
+set -- luci-theme-vantage-<version>.apk luci-app-vantage-<version>.apk
+check_vantage_files() {
+    [ "$#" -gt 0 ] || return 1
+    for file in "$@"; do
+        case "$file" in */*|-*|*' '*) return 1 ;; *.apk) ;; *) return 1 ;; esac
+        [ -f "$file" ] || return 1
+        line=$(awk -v f="$file" '$2 == f && NF == 2 { print $1 "  " f; n++ } END { exit (n != 1) }' SHA256SUMS) || return 1
+        printf '%s\n' "$line" | sha256sum -c - || return 1
+    done
+}
+cd /tmp/vantage && check_vantage_files "$@"
 ```
 
-Continue only when every file says `OK`. This catches a damaged or incomplete
-copy, not a tampered release ([why](#from-a-github-release)).
+Continue only when every selected file says `OK`. The checks detect damaged
+or incomplete copies. See [the limits of release checksums](#from-a-github-release).
 
 ### 3. Install
 
-Both packages:
+In the same shell, check the selected files again and install just those
+files. The dashboard can run alone under Bootstrap. When both packages
+are installed, the dashboard shows while Vantage is selected.
 
 ```sh
-apk add --no-network --allow-untrusted /tmp/vantage/luci-theme-vantage-[0-9]*.apk /tmp/vantage/luci-app-vantage-[0-9]*.apk
-```
-
-Theme only:
-
-```sh
-apk add --no-network --allow-untrusted /tmp/vantage/luci-theme-vantage-[0-9]*.apk
-```
-
-Dashboard only (works under Bootstrap or any other theme; installed with
-the theme, the dashboard shows only while Vantage is the selected theme):
-
-```sh
-apk add --no-network --allow-untrusted /tmp/vantage/luci-app-vantage-[0-9]*.apk
+cd /tmp/vantage && check_vantage_files "$@" &&
+apk add --no-network --allow-untrusted "$@"
 ```
 
 **Why `--allow-untrusted`?** On OpenWrt 25.12, apk only installs packages
@@ -587,8 +629,6 @@ signature checking for that command, which means:
   `rpcd-mod-iwinfo` (unusual on a standard image), install it with a
   normal, signature-checked `apk update && apk add <package>`, then repeat
   the `--no-network` command.
-- The globs match every version in the folder. Keep only one version of
-  each package there, or name the files exactly.
 - A maintainer who publishes a signed index lets you skip
   `--allow-untrusted` altogether; see [Signed packages](#signed-packages).
 
@@ -872,8 +912,13 @@ apk add luci-app-vantage-tailscale        # OpenWrt 25.12
 opkg install luci-app-vantage-tailscale   # OpenWrt 24.10
 ```
 
-From release files, copy `luci-app-vantage-tailscale-<version>.apk` with
-the others and install it the same way. Then reload the dashboard.
+For an offline installation, check that `ucode-mod-socket` is installed.
+Some LuCI images omit it. If needed, install it from the router's signed
+OpenWrt feeds with `apk update && apk add ucode-mod-socket` on 25.12 or
+`opkg update && opkg install ucode-mod-socket` on 24.10. Then include
+`luci-app-vantage-tailscale-<version>.apk` in the
+[selection you verify and install](#2-check-the-hashes-on-the-router)
+on 25.12 and reload the dashboard.
 
 How it reads: a small service, `vantage-tailnet`, runs as root, as
 OpenWrt's other services do. Over tailscaled's socket root could change
@@ -921,8 +966,8 @@ community package with this one, its page and service included.
 
 In LuCI: **System → System → Language and Style → Design**, pick a theme,
 then **Save & Apply**. Vantage is listed as `Vantage`. The light / dark /
-auto switch in Vantage's top bar (Appearance, with the login and network
-path backgrounds) is saved on the router for every browser, in
+auto switch in Vantage's top bar (Appearance, with the Text size and the
+login and network path backgrounds) is saved on the router for every browser, in
 `/etc/config/vantage_theme`, and so are the dashboard's layout and chart
 style; it doesn't touch any other configuration.
 
@@ -968,13 +1013,12 @@ From the [signed repository](#signed-repository):
 apk update && apk add luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn
 ```
 
-From release files: the language packages are assets of the release, next
-to the two packages and listed in the same `SHA256SUMS`. Check, copy and
-install them like the others, for example:
-
-```sh
-apk add --no-network --allow-untrusted /tmp/vantage/luci-i18n-vantage-zh-cn-*.apk /tmp/vantage/luci-i18n-vantage-theme-zh-cn-*.apk
-```
+For file installs, download the language packages from the same
+release. Include their exact names alongside the core packages when
+[checking and installing the files](#2-check-the-hashes-on-the-router).
+For example, the Chinese packages for the core pair are
+`luci-i18n-vantage-zh-cn-<version>.apk` and
+`luci-i18n-vantage-theme-zh-cn-<version>.apk`.
 
 For LuCI's own pages in the same language, install OpenWrt's
 `luci-i18n-base-<lang>` too (`apk add luci-i18n-base-zh-cn`).
@@ -987,16 +1031,21 @@ A language package contains only the compiled catalogue
 (`/usr/lib/lua/luci/i18n/vantage.<lang>.lmo`, or `vantage-theme`,
 `vantage-aps`, `vantage-traffic` or `vantage-tailscale` in that name) and a first-boot script that registers the
 language (`luci.languages.<lang>`). Texts that are not translated yet stay
-in English. `apk upgrade` upgrades installed language packages with the
-rest; if you upgrade by package name, name them too; with files, install the new language packages together with the new
-packages. To remove a translation, `apk del` its packages; when you
+in English. Include the names of installed translation packages in the
+upgrade command. For file installs, install the new translations together
+with their packages. To remove a translation, `apk del` its packages; when you
 uninstall Vantage, name its language packages too.
 
 ## Upgrade, downgrade, uninstall
 
 ### Upgrade Vantage
 
-With the [signed repository](#signed-repository):
+Name only the Vantage packages installed on this device. Include their
+language packages, for example `luci-i18n-vantage-de`. Omitting the list
+can upgrade unrelated packages across the router.
+[OpenWrt warns against mass updates](https://openwrt.org/docs/guide-user/additional-software/apk#updating_packages).
+
+For both core packages from the [signed repository](#signed-repository), run
 
 ```sh
 apk update && apk upgrade luci-theme-vantage luci-app-vantage
@@ -1011,12 +1060,9 @@ Tailscale tile, `luci-app-vantage-tailscale`.
 `apk add luci-theme-vantage luci-app-vantage` once instead; see
 [Switching from a file install](#signed-repository).)
 
-With files: get the newer ones, check their hashes as above, copy them to
-`/tmp/vantage` as in [step 1](#1-copy-the-files-to-the-router), then:
-
-```sh
-apk add --no-network --allow-untrusted /tmp/vantage/luci-theme-vantage-[0-9]*.apk /tmp/vantage/luci-app-vantage-[0-9]*.apk
-```
+For a file upgrade, repeat the [file installation steps](#1-copy-the-files-to-the-router)
+with the new files and their matching checksum list. Include all the
+packages you are updating in the same selection.
 
 apk replaces the installed version. Your theme choice is kept (the
 upgrade never selects a theme), and so are your device names in
@@ -1333,8 +1379,8 @@ Then reload the page. To remove Vantage entirely, see
   run commands; for that link state LuCI's own method runs `swconfig dev
   <switch> show`, read-only. One program it starts itself, for a
   switch's own port counters: `/usr/sbin/ethtool -S <port>`, where
-  `ethtool` is installed, for each of the device's own DSA ports by its
-  kernel name, or on a device with a swconfig switch `/sbin/swconfig dev
+  `ethtool` is installed, for each of the device's own DSA ports that
+  has a link, by its kernel name, or on a device with a swconfig switch `/sbin/swconfig dev
   <switch> port <number> get mib` for its WAN port, in a process of
   rpcd's own (the plugin `luci.vantage.ports`, which takes nothing from
   the caller). Its only write permission, in a
@@ -1374,7 +1420,7 @@ Then reload the page. To remove Vantage entirely, see
   [Tailscale tile](#tailscale-tile-optional).
 - **The theme's Appearance.** The theme's own permission group,
   `luci-theme-vantage`, may write `/etc/config/vantage_theme` and nothing
-  else. It exists to save the colour mode, the backgrounds, what shows next
+  else. It exists to save the colour mode, the Text size, the backgrounds, what shows next
   to the logo, and the dashboard's layout and chart style for every browser, but it grants plain
   `uci set`, so nothing limits option names or sizes when writing. The theme
   and dashboard only use values that pass their checks when reading, so a bad

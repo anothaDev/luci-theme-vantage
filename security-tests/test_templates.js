@@ -295,7 +295,8 @@ test('header (logged in, 404): titled "Not found", not after the category LuCI r
 test('header: the contract hooks and script order are in place', () => {
 	const html = renderPage({ authed: true, path: ADMIN }).html;
 	const srcs = tokenize(html).tags.filter(t => t.name === 'script' && !t.close).map(t => (t.attrs.find(a => a[0] === 'src') || [])[1]).filter(Boolean);
-	assert.deepEqual(srcs, [ '/cgi-bin/luci/admin/translations/en', '/luci-static/resources/cbi.js' ], 'translations, then cbi.js (before core luci.js)');
+	assert.deepEqual(srcs, [ '/luci-static/vantage/text.js', '/cgi-bin/luci/admin/translations/en', '/luci-static/resources/cbi.js' ],
+		'the theme\'s Text size script with its stylesheet, then translations, then cbi.js (before core luci.js)');
 	assert.ok(html.indexOf('id="maincontent"') > 0 && !/<\/main>[\s\S]*<div id="view">/.test(html), '#view lands inside #maincontent');
 	assert.ok(!/id="view"/.test(engine.render(THEME + '/header', environment({ authed: true, path: ADMIN }).env, { blank_page: false })), 'the theme never emits #view');
 	/* SubstituteVersion (luci.mk) adds ?v= only to "{{ media }}/x.css" / "{{ resource }}/x.js" */
@@ -304,6 +305,43 @@ test('header: the contract hooks and script order are in place', () => {
 		for (const m of src.matchAll(/(?:href|src)="([^"]*\.(?:css|js))"/g))
 			assert.match(m[1], /^\{\{ (media|resource) \}\}\/[\w.-]+$/, `${t}.ut: asset URL ${m[1]} is not in the cache-busting form`);
 	}
+});
+
+/* Open from the home screen: every page links the same static manifest and
+   icon and carries the same constant meta, logged in or not; nothing of it
+   comes from the device or the request (the menu script puts the hostname
+   into the home screen's name on logged-in pages, as it does the title) */
+test('home screen: one constant manifest, icon and app meta on every page, nothing about the device', () => {
+	const HOME = [
+		[ 'meta', 'name', 'theme-color', 'content', '#0d0e10' ],
+		[ 'meta', 'name', 'mobile-web-app-capable', 'content', 'yes' ],
+		[ 'meta', 'name', 'apple-mobile-web-app-capable', 'content', 'yes' ],
+		[ 'meta', 'name', 'apple-mobile-web-app-status-bar-style', 'content', 'default' ],
+		[ 'meta', 'name', 'apple-mobile-web-app-title', 'content', 'OpenWrt' ],
+		[ 'link', 'rel', 'manifest', 'href', '/luci-static/vantage/manifest.json' ],
+		[ 'link', 'rel', 'apple-touch-icon', 'href', '/luci-static/vantage/apple-touch-icon.png' ]
+	];
+	const home = html => {
+		const tags = tokenize(html).tags;
+		return HOME.map(([ tag, key, name, attr ]) => {
+			const found = tags.filter(t => t.name === tag && !t.close && t.attrs.some(a => a[0] === key && a[1] === name));
+			return [ tag, key, name, attr, found.length === 1 ? found[0].attrs.find(a => a[0] === attr)?.[1] : found.length ];
+		});
+	};
+	const pages = {
+		'logged in': renderPage({ authed: true, path: EVIL_PATH, hostile: true }).html,
+		'logged in, blank': renderPage({ authed: true, path: ADMIN, blank: true }).html,
+		'not logged in': renderPage({ authed: false, path: EVIL_PATH, hostile: true }).html,
+		'login': renderLogin({ path: EVIL_PATH, hostile: true, fuser: HOSTILE }).html,
+		'login, no hostname': renderLogin({ path: ADMIN, noHostname: true }).html
+	};
+	for (const [ what, html ] of Object.entries(pages)) {
+		assert.deepEqual(home(html), HOME, what);
+		/* in the head, before anything a view adds */
+		assert.ok(html.indexOf('rel="manifest"') < html.indexOf('</head>'), what);
+	}
+	/* the login page still names its device once, in its heading */
+	assert.equal(renderLogin({ path: ADMIN }).html.split(SECRET.hostname).length - 1, 1);
 });
 
 test('login: fuser is never echoed, hostile inputs change no markup, the hostname and nothing else about the device', () => {
@@ -321,7 +359,7 @@ test('login: fuser is never echoed, hostile inputs change no markup, the hostnam
 	assert.match(evil.html, /<h1 class="vt-login-title">SECRET-HOSTNAME&#34;&#62;&#60;script&#62;/, 'a hostile hostname is encoded');
 	assert.match(renderLogin({ path: ADMIN, noHostname: true }).html, /<h1 class="vt-login-title">Authorization Required<\/h1>/, 'none: as before');
 	assert.deepEqual(evil.calls.ubus, [], 'login page called ubus');
-	assert.deepEqual(evil.calls.uci, [ 'uhttpd.main.listen_https', 'luci.main.vantage_https', 'vantage_theme.appearance.theme', 'vantage_theme.appearance.login', 'vantage_theme.appearance.power', 'vantage_theme.appearance.unfocused', 'system.@system.hostname' ],
+	assert.deepEqual(evil.calls.uci, [ 'uhttpd.main.listen_https', 'luci.main.vantage_https', 'vantage_theme.appearance.theme', 'vantage_theme.appearance.login', 'vantage_theme.appearance.power', 'vantage_theme.appearance.unfocused', 'vantage_theme.appearance.text', 'system.@system.hostname' ],
 		'login page read more than the HTTPS ports, the switch for the move to them, the Appearance saved for every browser and the hostname');
 	assert.match(evil.html, /role="alert">Invalid username and\/or password! Please try again\.</, 'generic error for a failed login');
 	assert.ok(!renderLogin({ path: ADMIN }).html.includes('role="alert"'), 'no error before a login attempt');
@@ -368,7 +406,7 @@ test('login with an authentication plugin: its fields, guidance and errors, enco
 		auth_assets: [ { type: 'script', src: '/luci-static/plugins/0123/ui.js' }, { type: 'style', src: '/luci-static/plugins/0123/ui.css' } ] } }).html;
 	assert.match(extra, /<div class="vt-login-plugin"><div class="cbi-value-description">Plugin UI<\/div><\/div>/, 'the plugin\'s own HTML');
 	assert.deepEqual(tokenize(extra).scripts.filter(x => x.attrs.some(a => a[0] === 'src')).map(x => x.attrs.find(a => a[0] === 'src')[1]),
-		[ '/luci-static/vantage/login.js', '/luci-static/plugins/0123/ui.js' ], 'its scripts, and nothing else');
+		[ '/luci-static/vantage/text.js', '/luci-static/vantage/login.js', '/luci-static/plugins/0123/ui.js' ], 'its scripts, the theme\'s two, and nothing else');
 
 	const plain = renderLogin({ path: ADMIN }).html;
 	assert.ok(!/luci_otp|vt-login-plugin|vt-login-info/.test(plain), 'without a plugin (24.10, 25.12): none of it');
@@ -409,6 +447,17 @@ test('Appearance saved for every browser: only values the theme knows reach the 
 	assert.equal(rates(renderLogin({ path: ADMIN, look: { rates: '2' } }).html), undefined, 'the login page does not carry it');
 	for (const odd of [ HOSTILE, '1', ' 2', '2s', '0.5', '' ])
 		assert.equal(rates(renderPage({ path: ADMIN, authed: true, look: { rates: odd } }).html), '', `header rates ${JSON.stringify(odd)}`);
+	/* Text size: one of four, on the login page too (the page is as large there as after it) */
+	const text = html => attrOf(html, 'html', 'data-vt-look-text');
+	for (const size of [ '100', '125', '150', '200' ]) {
+		assert.equal(text(renderPage({ path: ADMIN, authed: true, look: { text: size } }).html), size);
+		assert.equal(text(renderLogin({ path: ADMIN, look: { text: size } }).html), size, 'the login page carries it');
+	}
+	assert.equal(text(renderPage({ path: ADMIN, look: { text: '200' } }).html), '', 'not on a page without a login');
+	for (const odd of [ HOSTILE, '2', '175', ' 200', '200%', '1.5', '' ]) {
+		assert.equal(text(renderPage({ path: ADMIN, authed: true, look: { text: odd } }).html), '', `header text ${JSON.stringify(odd)}`);
+		assert.equal(text(renderLogin({ path: ADMIN, look: { text: odd } }).html), '', `login text ${JSON.stringify(odd)}`);
+	}
 	assert.deepEqual(looks(renderPage({ path: ADMIN, authed: true, look }).html),
 		{ 'data-vt-look-theme': 'dark', 'data-vt-look-login': 'stars', 'data-vt-look-backdrop': 'none', 'data-vt-look-brand': 'hostname' });
 	for (const odd of [ HOSTILE, 'Dark', ' dark', 'stars ', [ 'dark' ], {}, 1, '' ]) {

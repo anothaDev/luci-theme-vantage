@@ -52,6 +52,7 @@ const MT7530 = (rx, tx) => nic([ [ 'TxDrop', 0 ], [ 'TxCrcErr', 0 ], [ 'TxUnicas
 
 /* A directory with the plugin's copy, a /sys/class/net and the fake
    ethtool. o.ports: { name: uevent text } (a DSA port's by default);
+   o.carrier: { port: its carrier file's text } (none by default);
    o.out: { port: what ethtool prints }; o.code: { port: its exit code };
    o.ethtool: false for none, 'plain' for a file that is not executable;
    o.sleep: { port: s ethtool waits before it prints, then notes the port in slept };
@@ -72,6 +73,7 @@ function setup(o) {
 		fs.mkdirSync(path.join(net, name));
 		fs.writeFileSync(path.join(net, name, 'uevent'), uevent == null ? 'DEVTYPE=dsa\nINTERFACE=' + name + '\nIFINDEX=9\n' : uevent);
 	}
+	for (const [ name, carrier ] of Object.entries(o.carrier || {})) fs.writeFileSync(path.join(net, name, 'carrier'), carrier);
 	for (const [ port, text ] of Object.entries(o.out || {})) fs.writeFileSync(path.join(dir, 'out', port), text);
 	for (const [ port, code ] of Object.entries(o.code || {})) fs.writeFileSync(path.join(dir, 'code', port), String(code));
 	if (o.ethtool !== false) {
@@ -169,9 +171,24 @@ test('plugin: mt7530\'s counters, not the four of the CPU\'s path the DSA core p
 		assert.deepEqual(without(counters(o, input), 'took', 'finished', 'ats'), without(r, 'took', 'finished', 'ats'), input);
 });
 
+/* a port without a link: the chip's counters for it cannot have moved, and ethtool would hold the kernel's rtnl lock to
+   read them. Only a carrier the kernel says is 0 is no link: a port that is down (no carrier to read) is read as before */
+test('plugin: a port without a link is not read; it says so', { skip: NO_UCODE }, () => {
+	/* the copy's own clock, 1 ms a reading: a busy machine does not run the budget out */
+	const r = counters({ ports: { lan1: null, lan2: null, lan3: null, wan: null }, carrier: { lan1: '1\n', lan2: '0\n', wan: '1\n' },
+		out: { lan1: MT7530(1, 2), lan2: MT7530(3, 4), lan3: MT7530(5, 6), wan: MT7530(7, 8) }, step: 1 });
+	assert.deepEqual(r.calls, [ '-S lan1', '-S lan3', '-S wan' ], 'no ethtool for lan2');
+	assert.deepEqual(r.ports, { lan1: { rx_bytes: 1, tx_bytes: 2 }, lan2: { error: 'no-link' }, lan3: { rx_bytes: 5, tx_bytes: 6 }, wan: { rx_bytes: 7, tx_bytes: 8 } });
+	assert.ok(Number.isInteger(r.ats.lan2), 'with its time, as every port');
+	/* none with a link: nothing started, and not "nothing to get" (model) */
+	const off = counters({ ports: { lan1: null, lan2: null }, carrier: { lan1: '0\n', lan2: '0\n' }, out: { lan1: MT7530(1, 2), lan2: MT7530(3, 4) }, step: 1 });
+	assert.deepEqual([ off.state, off.calls, off.ports ], [ 'ok', [], { lan1: { error: 'no-link' }, lan2: { error: 'no-link' } } ]);
+});
+
 test('plugin: each verified driver\'s pair of names; the first pair found counts', { skip: NO_UCODE }, () => {
 	const rows = {
 		qca: nic([ [ 'RxBroad', 1 ], [ 'RxGoodByte', 300 ], [ 'RxBadByte', 7 ], [ 'TxByte', 400 ], [ 'TXUnicast', 3 ] ]),
+		ppe: nic([ [ 'rx_good_bytes', 9430252194 ], [ 'rx_bad_bytes', 0 ], [ 'tx_bytes', 1710470069 ] ]),
 		mv: nic([ [ 'in_good_octets', 500 ], [ 'in_bad_octets', 9 ], [ 'out_octets', 600 ], [ 'out_octets_a', 1 ] ]),
 		b53: nic([ [ 'TxOctets', 800 ], [ 'TxDropPkts', 0 ], [ 'RxOctets', 700 ], [ 'RxGoodOctets', 650 ] ]),
 		gswip: nic([ [ 'Rx64BytePkts', 1 ], [ 'RxGoodBytes', 900 ], [ 'RxBadBytes', 1 ], [ 'TxGoodBytes', 1000 ] ]),
@@ -182,7 +199,7 @@ test('plugin: each verified driver\'s pair of names; the first pair found counts
 	const r = counters({ ports: Object.fromEntries(Object.keys(rows).map(k => [ k, null ])), out: rows });
 	assert.deepEqual(r.ports, {
 		b53: { rx_bytes: 700, tx_bytes: 800 }, both: { rx_bytes: 3, tx_bytes: 4 }, gswip: { rx_bytes: 900, tx_bytes: 1000 },
-		mv: { rx_bytes: 500, tx_bytes: 600 }, qca: { rx_bytes: 300, tx_bytes: 400 }, rtl: { rx_bytes: 1100, tx_bytes: 1200 }
+		mv: { rx_bytes: 500, tx_bytes: 600 }, ppe: { rx_bytes: 9430252194, tx_bytes: 1710470069 }, qca: { rx_bytes: 300, tx_bytes: 400 }, rtl: { rx_bytes: 1100, tx_bytes: 1200 }
 	});
 });
 
@@ -192,7 +209,9 @@ test('plugin: names it does not know, half a pair, a name twice or a number too 
 		other: nic([ [ 'ifInOctets', 5 ], [ 'ifOutOctets', 6 ], [ 'rx_octets', 7 ], [ 'tx_octets', 8 ] ]),
 		core: nic([]),
 		half: nic([ [ 'RxBytes', 5 ] ]),
+		halfppe: nic([ [ 'rx_good_bytes', 500 ] ]),
 		twice: nic([ [ 'RxBytes', 5 ], [ 'TxBytes', 6 ], [ 'RxBytes', 7 ] ]),
+		twiceppe: nic([ [ 'rx_good_bytes', 500 ], [ 'tx_bytes', 600 ], [ 'tx_bytes', 700 ] ]),
 		long: nic([ [ 'RxBytes', '18446744073709551615' ], [ 'TxBytes', 6 ] ]),
 		junk: 'NIC statistics:\n     RxBytes 5\n\tTxBytes: 6\nRxBytes: x\n',
 		spaced: nic([ [ 'RxBytes ', 5 ], [ 'TxBytes', 6 ] ])
@@ -493,6 +512,10 @@ test('model: switchCounters keeps the counters of well-formed ports and says whe
 	/* asked and failed is not nothing: ethtool may answer next time */
 	assert.equal(model.switchCounters({ v: 1, state: 'ok', ports: { lan1: { error: 'unknown' }, lan2: { error: 'failed' } } }).none, false);
 	assert.equal(model.switchCounters({ v: 1, state: 'ok', ports: { lan1: { error: 'time' } } }).none, false);
+	/* a port without a link is not asked: neither read nor a reason to stop asking; a link may come */
+	const down = model.switchCounters({ v: 1, state: 'ok', ports: { lan1: { rx_bytes: 5, tx_bytes: 6, at: 7000 }, lan2: { error: 'no-link', at: 7001 } } });
+	assert.deepEqual([ Object.keys(down.counters), down.none ], [ [ 'lan1' ], false ]);
+	assert.equal(model.switchCounters({ v: 1, state: 'ok', ports: { lan1: { error: 'no-link', at: 1 }, lan2: { error: 'no-link', at: 2 } } }).none, false);
 	for (const junk of [ null, {}, 'x', [ 1 ], { v: 2, state: 'ok', ports: {} }, { v: 1, state: 'later', ports: {} } ])
 		assert.equal(model.switchCounters(junk), null, JSON.stringify(junk));
 	/* another call was reading: no answer this time, as a failed call, never "nothing to get" */

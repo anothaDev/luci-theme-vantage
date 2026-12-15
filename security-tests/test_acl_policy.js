@@ -321,7 +321,7 @@ const TRAFFIC_ASK = "\t\tif (slow && this.canTraffic && !this.trafficCall && !(n
    or take private keys. */
 const WIREGUARD_CALL = 'luci.wireguard getWgInstances';
 const WIREGUARD_GROUP = 'luci-proto-wireguard';
-const WIREGUARD_DECLARE = "var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true });";
+const WIREGUARD_DECLARE = "var callWireguard = rpc.declare({ object: 'luci.wireguard', method: 'getWgInstances', expect: { '': {} }, reject: true, nobatch: true });";
 /* And LuCI's own UPnP status (luci-app-upnp's rpcd plugin, #185): the
    port maps miniupnpd made for clients, as nft (or iptables) lists them,
    with their lease file's descriptions and ends and a host hint's name;
@@ -597,22 +597,27 @@ function checkPluginSource(src) {
 	assert.doesNotMatch(src, /(^|[^.\w])call\s*\(/m, 'the call() builtin is banned in the plugin');
 	/* fs: only the thermal zones under /sys/class/thermal, the
 	   bridges' forwarding counts (brforward) under /sys/class/net, the
-	   board description, and whether a device has a phy80211 link or a
-	   brforward of its own (access: a Wi-Fi interface, a bridge) */
+	   board description, whether a device has a phy80211 link or a
+	   brforward of its own (access: a Wi-Fi interface, a bridge), and of
+	   the names' own config: its file's text, compared and never passed
+	   on (whether someone wrote it between a change's read and its
+	   commit), and whether its override is there (access) */
 	assert.match(src, /^const THERMAL = '\/sys\/class\/thermal';$/m);
 	assert.match(src, /^const NET = '\/sys\/class\/net';$/m);
 	assert.match(src, /^const BOARD = '\/etc\/board\.json';$/m);
 	const fsCalls = [ ...src.matchAll(/\b(lsdir|readfile|access)\(([^,)]*)/g) ].map(m => m[1] + '(' + m[2]);
 	assert.ok(fsCalls.length >= 6, 'found the fs calls');
-	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)')$/, c);
-	/* each check at its own place: the neighbours' two in plain_dev(), which only neighbours() calls, on a
+	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)')$/, c);
+	/* each check at its own place: the override's in write_names(), before any change of the names; the
+	   neighbours' two in plain_dev(), which only neighbours() calls, on a
 	   device's name and the name before its first dot, and the one of cfg80211_dev(), which the survey and
 	   the stations call for the interface asked about before anything else */
 	assert.deepEqual([ ...src.matchAll(/^.*\baccess\b.*$/gm) ].map(m => m[0].trim()), [
 		'import { access, lsdir, readfile } from \'fs\';',
+		'if (access(CONFIG_OVERRIDE))',
 		"return !access(NET + '/' + d + '/brforward') && !access(NET + '/' + d + '/phy80211');",
 		"return netdev(dev) && dev != '.' && dev != '..' && access(NET + '/' + dev + '/phy80211');"
-	], `"access" may appear only on its import, in plain_dev() and in cfg80211_dev()${REWORD}`);
+	], `"access" may appear only on its import, in write_names(), in plain_dev() and in cfg80211_dev()${REWORD}`);
 	assert.deepEqual([ ...src.matchAll(/^.*\bcfg80211_dev\b.*$/gm) ].map(m => m[0].trim()).filter(l => !l.startsWith('//')), [
 		'function cfg80211_dev(dev) {',
 		'if (!cfg80211_dev(dev))',
@@ -632,20 +637,34 @@ function checkPluginSource(src) {
 	assert.match(src, /\breadfile\(BOARD, BOARD_MAX\)/, 'board.json read with its bound');
 
 	/* uci: four cursors made without arguments, `uci` on CONFIG
-	   ('vantage': store_name, for set_alias and set_port, and set_quiet), `wl`, which only loads
+	   ('vantage': store_name, for set_alias and set_port, and store_quiet, for set_quiet), which it loads by its
+	   path alone (CONFIG_FILE: libuci keeps no staged changes for a config loaded so; by its name it
+	   reads in what others staged, and a commit writes that too) and never reverts (a revert drops
+	   every change staged for the config, whoever staged it), `wl`, which only loads
 	   WIRELESS ('wireless') and walks its qcawifi (whether Wi-Fi DS is
 	   turned off, for stations), wifi-device and wifi-iface sections, and `nw`, which only loads NETWORK
 	   ('network') and walks its switch_vlan sections; every other mention
 	   of these names is one of those calls */
 	assert.deepEqual([ ...src.matchAll(/^.*\bcursor\b.*$/gm) ].map(m => m[0].trim()), [ 'import { cursor } from \'uci\';', 'let wl = cursor();', 'let uci = cursor();', 'let uci = cursor();', 'let nw = cursor();' ],
 		`"cursor" may appear only on its import and the four cursor() lines${REWORD}`);
-	const body = src.replace(/^.*\bcursor\b.*$/gm, '');
+	/* the names' file: read as text before its load and again before its commit, by store_name and by
+	   store_quiet, and nowhere else. Its override: a path in libuci's own directory of them, which holds
+	   the word; that one line, whole, and the one check */
+	const OVERRIDE = "const CONFIG_OVERRIDE = '/var/run/uci/vantage';";
+	assert.equal(src.split('\n').filter(l => l === OVERRIDE).length, 1, 'the override\'s path');
+	assert.deepEqual([ ...src.matchAll(/^.*\bCONFIG_OVERRIDE\b.*$/gm) ].map(m => m[0].trim()), [ OVERRIDE, 'if (access(CONFIG_OVERRIDE))' ], `CONFIG_OVERRIDE: its definition and its check${REWORD}`);
+	const body = src.replace(/^.*\bcursor\b.*$/gm, '').replace(OVERRIDE, '');
 	assert.match(src, /^const CONFIG = 'vantage';$/m);
+	assert.match(src, /^const CONFIG_FILE = '\/etc\/config\/vantage';$/m);
+	const once = [ 'let text = readfile(CONFIG_FILE);', 'if (!uci.load(CONFIG_FILE))', 'if (readfile(CONFIG_FILE) != text)' ];
+	assert.deepEqual([ ...src.matchAll(/^.*\bCONFIG_FILE\b.*$/gm) ].map(m => m[0].trim()), [ "const CONFIG_FILE = '/etc/config/vantage';" ].concat(once, once),
+		`CONFIG_FILE: its definition, and twice its read, its load and its second read${REWORD}`);
+	assert.deepEqual([ ...src.matchAll(/^.*\btext\b.*$/gm) ].map(m => m[0].trim()).filter(l => !l.startsWith('//')), [ once[0], once[2], once[0], once[2] ], `"text" is the names' file as read, compared and nothing else${REWORD}`);
 	const calls = [ ...body.matchAll(/\buci\b(?:\.(\w+)\(([^,)]*))?/g) ];
 	assert.ok(calls.length >= 5, 'found the uci calls');
-	for (const m of calls) assert.equal(m[2], 'CONFIG', `"${m[0]}": "uci" may appear only as uci.<method>(CONFIG, ...)${REWORD}`);
-	/* a new section is set under a name of the plugin's choosing (free_name): the name libuci makes up for an added one can be a section's that is there, whose options the new one's would replace */
-	assert.deepEqual([ ...new Set(calls.map(m => m[1])) ].sort(), [ 'commit', 'delete', 'foreach', 'load', 'revert', 'set' ], `the plugin's uci methods, and no add${REWORD}`);
+	for (const m of calls) assert.equal(m[2], (m[1] === 'load') ? 'CONFIG_FILE' : 'CONFIG', `"${m[0]}": "uci" may appear only as uci.load(CONFIG_FILE) and uci.<method>(CONFIG, ...)${REWORD}`);
+	/* a new section is set under a name of the plugin's making (section_id): the name libuci makes up for an added one can be a section's that is there, whose options the new one's would replace */
+	assert.deepEqual([ ...new Set(calls.map(m => m[1])) ].sort(), [ 'commit', 'delete', 'foreach', 'load', 'set' ], `the plugin's uci methods, and no add or revert${REWORD}`);
 	assert.match(src, /^const WIRELESS = 'wireless';/m);
 	assert.deepEqual([ ...body.matchAll(/\bwl\b(?:\.(\w+)\(([^,)]*))?/g) ].map(m => m[0]), [ 'wl.load(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS', 'wl.foreach(WIRELESS' ],
 		`"wl" may appear only as wl.load(WIRELESS) and three wl.foreach(WIRELESS, ...)${REWORD}`);
@@ -734,9 +753,18 @@ test('the plugin source rules catch writes, other configs and calls, and names p
 		'third cursor': add('let w = cursor(); w.load(\'network\');'),
 		'write through wl': add('wl.set(WIRELESS, \'x\', \'encryption\', \'none\');'),
 		'wl by reference': add('let w2 = wl;'),
-		'uci by reference': plugin.replace('\tif (!uci.load(CONFIG))\n', '\tlet u = uci; u.set(\'wireless\', \'x\', \'encryption\', \'none\');\n\tif (!uci.load(CONFIG))\n'),
-		'uci on wireless': plugin.replace('\tif (!uci.load(CONFIG))\n', '\tif (!uci.load(WIRELESS))\n'),
+		'uci by reference': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tlet u = uci; u.set(\'wireless\', \'x\', \'encryption\', \'none\');\n\tif (!uci.load(CONFIG_FILE))\n'),
+		'uci on wireless': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tif (!uci.load(WIRELESS))\n'),
+		'the names loaded by name, with what others staged': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tif (!uci.load(CONFIG))\n'),
+		'another file loaded as the names': plugin.replace('const CONFIG_FILE = \'/etc/config/vantage\';', 'const CONFIG_FILE = \'/etc/config/wireless\';'),
+		'the names\' path given another value': plugin.replace('\tif (!uci.load(CONFIG_FILE))\n', '\tCONFIG_FILE = \'/etc/config/wireless\';\n\tif (!uci.load(CONFIG_FILE))\n'),
+		'a revert, which drops what others staged': plugin.replace('\tif (!uci.commit(CONFIG))\n', '\tif (!uci.commit(CONFIG) && uci.revert(CONFIG))\n'),
 		'a section added under a made-up name': plugin.replace('ok = uci.set(CONFIG, sid, kind);', 'sid = uci.add(CONFIG, kind);'),
+		'another file read as the names\' text': plugin.replace('\tlet text = readfile(CONFIG_FILE);\n', '\tlet text = readfile(\'/etc/shadow\');\n'),
+		'the names\' text passed on': plugin.replace('\tif (!uci.commit(CONFIG))\n', '\tif (!uci.commit(CONFIG) && text)\n'),
+		'a commit without the second read': plugin.replace('\tif (readfile(CONFIG_FILE) != text)\n\t\treturn null;\n', ''),
+		'the override looked for elsewhere': plugin.replace('const CONFIG_OVERRIDE = \'/var/run/uci/vantage\';', 'const CONFIG_OVERRIDE = \'/var/run/vantage\';'),
+		'the names written underneath an override': plugin.replace('\tif (access(CONFIG_OVERRIDE))\n', '\tif (false)\n'),
 		'nw on wireless': plugin.replace('nw.load(NETWORK)', 'nw.load(WIRELESS)'),
 		'nw walks interfaces': plugin.replace('nw.foreach(NETWORK, \'switch_vlan\'', 'nw.foreach(NETWORK, \'interface\''),
 		'nw writes': plugin.replace('\tif (nw.load(NETWORK))', '\tnw.set(NETWORK, \'lan\', \'proto\', \'none\');\n\tif (nw.load(NETWORK))'),
@@ -1029,7 +1057,8 @@ test('LuCI\'s WireGuard status: this one read, declared once without parameters,
 	assert.deepEqual(wireguardProblems(sources), []);
 	const view = sources.find(s => s.file.endsWith('view/vantage/overview.js')).text;
 	assert.ok(view.includes('\n' + WIREGUARD_DECLARE + '\n'), 'the declare, a line of its own');
-	assert.doesNotMatch(WIREGUARD_DECLARE, /\b(params|filter|nobatch)\b/);
+	assert.doesNotMatch(WIREGUARD_DECLARE, /\b(params|filter)\b/);
+	assert.match(WIREGUARD_DECLARE, /, nobatch: true \}\);$/);
 	/* one call, behind the answer about LuCI's group: any other login, and a router without the package, asks for nothing */
 	assert.equal([ ...view.matchAll(/\bcallWireguard\s*\(/g) ].length, 1, 'called in one place');
 	assert.ok(view.includes("\t\tif (!this.wgMay) this.wgMay = L.resolveDefault(callAccess('access-group', '" + WIREGUARD_GROUP + "', 'read'), false);\n" +
@@ -1063,6 +1092,7 @@ test('negative controls: any other call no group grants, another method or form 
 	}
 	/* its one form: this method, no parameters, in the dashboard, once */
 	for (const [ what, mutant, why ] of [
+		[ 'batched with the dashboard', swap(WIREGUARD_DECLARE.replace(', nobatch: true', '')), /overview\.js: var callWireguard = / ],
 		[ 'a parameter', swap(WIREGUARD_DECLARE.replace("method: 'getWgInstances',", "method: 'getWgInstances', params: [ 'privkey' ],")), /overview\.js: var callWireguard = .*params/ ],
 		[ 'another method under the name', swap(WIREGUARD_DECLARE.replace('getWgInstances', 'generateKeyPair')), /overview\.js: var callWireguard = .*generateKeyPair/ ],
 		[ 'a filter on the reply', swap(WIREGUARD_DECLARE.replace('reject: true', 'reject: true, filter: function(r) { return r; }')), /overview\.js: var callWireguard = .*filter/ ],
@@ -1329,7 +1359,7 @@ const PORTS_RUN = "function read_port(name) {\n\tlet p = popen(ETHTOOL + ' -S ' 
 const PORTS_DIR = "function dir_ok() {\n\tlet st = lstat(DIR);\n\n\tif (!st) {\n\t\tmkdir(DIR, 0700);\n\t\tst = lstat(DIR);\n\t}\n\n" +
 	"\treturn st?.type == 'directory' && st.uid === 0 && !(st.mode & 0077);\n}";
 /* the lock, taken without waiting before anything is read or started; held elsewhere or not to be had: busy, and nothing started */
-const PORTS_COUNT = "function counters() {\n\tlet t0 = now_ms(), lock = dir_ok() ? open(DIR + '/lock', 'a', 0600) : null;\n\n\tif (!lock || lock.lock('xn') !== true)\n\t\treturn { v: 1, state: 'busy', took: now_ms() - t0, more: false, ports: {} };\n\n\tlet ports = {}, d = dsa_ports();\n\n\tif (!length(d.found)) {\n\t\tlet swl = switch_ports(), switches = {};\n\n\t\tif (!length(swl.found) || !access(SWCONFIG, 'x'))\n\t\t\treturn { v: 1, state: 'none', took: now_ms() - t0, more: false, ports };\n\n\t\tfor (let swp in swl.found) {\n\t\t\tlet at = now_ms();\n\n\t\t\tswitches[swp.sw] ??= {};\n\t\t\tswitches[swp.sw][swp.num + ''] = (at - t0 < BUDGET_MS) ? { ...read_switch_port(swp.sw, swp.num), at } : { error: 'time', at };\n\t\t}\n\n\t\treturn { v: 1, state: 'ok', took: now_ms() - t0, more: swl.more, ports, switches };\n\t}\n\n\tif (!access(ETHTOOL, 'x'))\n\t\treturn { v: 1, state: 'no-ethtool', took: now_ms() - t0, more: d.more, ports };\n\n\tfor (let name in d.found) {\n\t\tlet at = now_ms();\n\n\t\tports[name] = (at - t0 < BUDGET_MS) ? { ...read_port(name), at } : { error: 'time', at };\n\t}\n\n\treturn { v: 1, state: 'ok', took: now_ms() - t0, more: d.more, ports };\n}";
+const PORTS_COUNT = "function counters() {\n\tlet t0 = now_ms(), lock = dir_ok() ? open(DIR + '/lock', 'a', 0600) : null;\n\n\tif (!lock || lock.lock('xn') !== true)\n\t\treturn { v: 1, state: 'busy', took: now_ms() - t0, more: false, ports: {} };\n\n\tlet ports = {}, d = dsa_ports();\n\n\tif (!length(d.found)) {\n\t\tlet swl = switch_ports(), switches = {};\n\n\t\tif (!length(swl.found) || !access(SWCONFIG, 'x'))\n\t\t\treturn { v: 1, state: 'none', took: now_ms() - t0, more: false, ports };\n\n\t\tfor (let swp in swl.found) {\n\t\t\tlet at = now_ms();\n\n\t\t\tswitches[swp.sw] ??= {};\n\t\t\tswitches[swp.sw][swp.num + ''] = (at - t0 < BUDGET_MS) ? { ...read_switch_port(swp.sw, swp.num), at } : { error: 'time', at };\n\t\t}\n\n\t\treturn { v: 1, state: 'ok', took: now_ms() - t0, more: swl.more, ports, switches };\n\t}\n\n\tif (!access(ETHTOOL, 'x'))\n\t\treturn { v: 1, state: 'no-ethtool', took: now_ms() - t0, more: d.more, ports };\n\n\tfor (let name in d.found) {\n\t\tlet at = now_ms();\n\n\t\t// no link: its counters cannot have moved, and ethtool would hold\n\t\t// rtnl to read them\n\t\tif (readfile(NET + '/' + name + '/carrier', 2) === '0\\n')\n\t\t\tports[name] = { error: 'no-link', at };\n\t\telse\n\t\t\tports[name] = (at - t0 < BUDGET_MS) ? { ...read_port(name), at } : { error: 'time', at };\n\t}\n\n\treturn { v: 1, state: 'ok', took: now_ms() - t0, more: d.more, ports };\n}";
 /* a swconfig switch's WAN ports (#166), where the device has no DSA port: the switches of /etc/board.json by a name RE_PORT
    takes, their ports of the role wan (never a CPU port) by an integer from 0 to 63, MAX_PORTS at most */
 const PORTS_SWFIND = "function switch_ports() {\n\tlet text = readfile(BOARD, BOARD_MAX), found = [], more = false;\n\t// json() throws on what it cannot read and nothing here catches: only\n\t// a file read whole that is an object by its ends reaches it\n\tlet whole = type(text) == 'string' && length(text) < BOARD_MAX && substr(ltrim(text), 0, 1) == '{' && substr(rtrim(text), -1) == '}';\n\tlet board = whole ? json(text) : null;\n\tlet sws = (type(board?.switch) == 'object') ? board.switch : {};\n\n\tfor (let sw in sort(keys(sws))) {\n\t\tif (!match(sw, RE_PORT) || type(sws[sw]?.ports) != 'array')\n\t\t\tcontinue;\n\n\t\tfor (let swp in sws[sw].ports) {\n\t\t\tif (type(swp?.num) != 'int' || swp.num < 0 || swp.num > 63 || swp.device != null || swp.role !== 'wan')\n\t\t\t\tcontinue;\n\n\t\t\tif (length(found) >= MAX_PORTS) {\n\t\t\t\tmore = true;\n\t\t\t\tbreak;\n\t\t\t}\n\n\t\t\tpush(found, { sw, num: swp.num });\n\t\t}\n\t}\n\n\treturn { found, more };\n}";
@@ -1350,7 +1380,9 @@ const PORTS_PINS = [
 		'let board = whole ? json(text) : null;',
 		'let p = popen(SWCONFIG + \' dev \' + sw + \' port \' + num + \' get mib\', \'r\');',
 		'if (!length(swl.found) || !access(SWCONFIG, \'x\'))',
-		'if (!access(ETHTOOL, \'x\'))'
+		'if (!access(ETHTOOL, \'x\'))',
+		/* a DSA port's carrier, two bytes: one without a link is not read */
+		'if (readfile(NET + \'/\' + name + \'/carrier\', 2) === \'0\\n\')'
 	] ],
 	/* the name ethtool gets: one of dsa_ports(), each in turn */
 	[ '\\b(?:name|found|RE_PORT|read_port|dsa_ports)\\b|\\bd\\b', [
@@ -1374,6 +1406,8 @@ const PORTS_PINS = [
 		'for (let swp in swl.found) {',
 		'return { v: 1, state: \'no-ethtool\', took: now_ms() - t0, more: d.more, ports };',
 		'for (let name in d.found) {',
+		'if (readfile(NET + \'/\' + name + \'/carrier\', 2) === \'0\\n\')',
+		'ports[name] = { error: \'no-link\', at };',
 		'ports[name] = (at - t0 < BUDGET_MS) ? { ...read_port(name), at } : { error: \'time\', at };',
 		'return { v: 1, state: \'ok\', took: now_ms() - t0, more: d.more, ports };'
 	] ],
@@ -1445,10 +1479,12 @@ const PORTS_PINS = [
 		'return pair(seen, COUNTERS);',
 		'let got = pair(seen, MIB_COUNTERS);'
 	] ],
-	/* the counters' names (the two tables), and no member reached by a literal name */
+	/* the counters' names (the tables and the DSA core prefix), and no member reached by a literal name */
 	[ '\\[\\s*[\'\\"]', [
+		'const DSA_CORE = [ \'tx_packets\', \'tx_bytes\', \'rx_packets\', \'rx_bytes\' ];',
 		'[ \'RxBytes\', \'TxBytes\' ],             // mt7530: MT7530, MT7531, MT7988 (until Linux 6.16)',
 		'[ \'RxGoodByte\', \'TxByte\' ],           // qca8k: QCA8337, QCA8327',
+		'[ \'rx_good_bytes\', \'tx_bytes\' ],      // qca_ppe / ipq60xx: Qualcomm PPE (#266)',
 		'[ \'in_good_octets\', \'out_octets\' ],   // mv88e6xxx: Marvell',
 		'[ \'RxOctets\', \'TxOctets\' ],           // b53, bcm_sf2: Broadcom',
 		'[ \'RxGoodBytes\', \'TxGoodBytes\' ],     // lantiq_gswip',
@@ -1469,14 +1505,14 @@ const PORTS_PINS = [
 const PORTS_TOP = [
 	'#!/usr/bin/ucode -S', '\'use strict\';', 'import { access, lsdir, lstat, mkdir, open, popen, readfile } from \'fs\';',
 	'const NET', 'const ETHTOOL', 'const SWCONFIG', 'const BOARD', 'const BOARD_MAX', 'const SW_REFUSED', 'const DIR', 'const MAX_PORTS', 'const BUDGET_MS', 'const MAX_OUT', 'const MAX_UEVENT',
-	'const RE_PORT', 'const RE_LINE', 'const RE_MIB', 'const RE_MIB_ERR', 'const COUNTERS', 'const MIB_COUNTERS',
+	'const RE_PORT', 'const RE_LINE', 'const RE_MIB', 'const RE_MIB_ERR', 'const DSA_CORE', 'const COUNTERS', 'const MIB_COUNTERS',
 	'function now_ms()', 'function dsa_ports()', 'function pair(seen, table)', 'function parse(text)', 'function parse_mib(text)', 'function read_port(name)',
 	'function switch_ports()', 'function read_switch_port(sw, num)', 'function dir_ok()', 'function counters()',
 	'if (ARGV[0] == \'list\')', 'else if (ARGV[0] == \'call\' && ARGV[1] == \'counters\')'
 ];
 const PORTS_NAMES = [
-	'BOARD', 'BOARD_MAX', 'BUDGET_MS', 'COUNTERS', 'DIR', 'ETHTOOL', 'MAX_OUT', 'MAX_PORTS', 'MAX_UEVENT', 'MIB_COUNTERS', 'NET', 'RE_LINE', 'RE_MIB', 'RE_MIB_ERR', 'RE_PORT', 'SWCONFIG', 'SW_REFUSED',
-	'at', 'bad', 'board', 'c', 'counters', 'd', 'dir_ok', 'dsa', 'dsa_ports', 'found', 'got', 'i', 'l', 'lines', 'lock', 'm', 'more', 'n', 'name', 'now_ms', 'num', 'p', 'pair', 'parse',
+	'BOARD', 'BOARD_MAX', 'BUDGET_MS', 'COUNTERS', 'DIR', 'DSA_CORE', 'ETHTOOL', 'MAX_OUT', 'MAX_PORTS', 'MAX_UEVENT', 'MIB_COUNTERS', 'NET', 'RE_LINE', 'RE_MIB', 'RE_MIB_ERR', 'RE_PORT', 'SWCONFIG', 'SW_REFUSED',
+	'at', 'bad', 'board', 'c', 'core', 'counters', 'd', 'dir_ok', 'dsa', 'dsa_ports', 'first', 'found', 'got', 'i', 'l', 'lines', 'lock', 'm', 'more', 'n', 'name', 'now_ms', 'num', 'p', 'pair', 'parse',
 	'parse_mib', 'ports', 'rc', 'read_port', 'read_switch_port', 'seen', 'st', 'sw', 'switch_ports', 'switches', 'swl', 'swp', 'sws', 't', 't0', 'table', 'text', 'whole'
 ];
 /* the top-level statements of `code` (comment lines out), a constant or a function by its head */
@@ -2201,6 +2237,10 @@ const REPORT_PINS = [
 		'let devs = ubus.call(\'iwinfo\', \'devices\')?.devices;',
 		'let i = ubus.call(\'iwinfo\', \'info\', { device: dev });',
 		'let a = ubus.call(\'iwinfo\', \'assoclist\', { device: dev })?.results;',
+		/* a station's bytes where iwinfo has none for any station of an interface (Qualcomm's qcawificfg80211): the dashboard's
+		   plugin asks the driver, read-only and after its own checks, as for the dashboard; the report only asks, by the
+		   interface and the MACs iwinfo named, both checked */
+		'let got = (dry && length(macs)) ? ubus.call(\'luci.vantage\', \'stations\', { device: dev, macs })?.stations : null;',
 		'let lan = null, gw = null, dump = ubus.call(\'network.interface\', \'dump\')?.interface;',
 		'let hosts = ubus.call(\'luci.vantage\', \'wired\')?.hosts, uplinks = {}, any = false;',
 		/* the switch chip's counters (#156): the dashboard's plugin runs ethtool, the report only asks */
@@ -2325,8 +2365,8 @@ const COLLECTOR_PINS = [
 		'\'-i\', KEY, \'-p\', \'\' + a.port, \'-I\', \'\' + TIMEOUT_S, \'root@\' + to, REPORT ],',
 		's.timer = uloop.timer(TIMEOUT_S * 1000, () => {',
 		'system([ KILL, \'\' + p.pid() ]);',
-		'ticker = uloop.timer(TICK_MS, tick);',
 		'uloop.init();',
+		'ticker = uloop.timer(TICK_MS, tick);',
 		'uloop.run();'
 	] ],
 	[ '\\b(?:lstat|mkdir|readfile|rmdir|unlink|writefile|forget|leases)\\b', [

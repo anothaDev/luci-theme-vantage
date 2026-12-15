@@ -47,23 +47,35 @@ to build packages, podman.
    ```
 
    Open `http://127.0.0.1:8106/` (any login works) and reload after each
-   edit.
+   edit. Add `--app-dir luci-app-vantage-aps` and synthetic flags (`--aps`,
+   `--traffic`, `--wg`, `--upnp`, `--tiles`) when working on add-ons or
+   optional tiles.
 3. **Demo mode** (`--demo`) replaces addresses, MACs, SSIDs and names with
    documentation values. Use it for every screenshot you share.
+4. **Browser E2E without a mirror.** `dev/e2e/run.js` serves the real theme
+   and dashboard through a self-contained synthetic LuCI harness
+   (`dev/e2e/harness.js`, documentation addresses only) and runs layout,
+   viewport and interaction checks in Playwright (or local Chromium) without
+   needing a recording or rootfs.
 
 The dashboard must also work under Bootstrap: run the replay without
 `--theme-dir` to check.
 
 ## Checks
 
-Run these before opening a pull request; all must pass:
+Run `./dev/verify.sh` (or the individual checks below) before opening a pull
+request; all must pass:
 
 ```sh
+./dev/verify.sh               # runs all checks below; add --e2e for browser checks
+
 node --test tests/
+dev/i18n/update.sh --check
 node security-tests/check_dom_sinks.js
 node security-tests/test_templates.js
 node security-tests/test_acl_policy.js
 node security-tests/check_private_addresses.js [--require-mirror --mirror ../vantage-mirror]
+node dev/e2e/run.js           # optional local browser E2E suite
 ```
 
 When you add, change or remove a user-visible string, also run
@@ -234,6 +246,10 @@ request. It then builds the packages with the pinned SDK.
    `tests/view.test.js` checks it), and commit.
 2. Build that commit locally for both releases:
    `dev/build/sdk-build.sh 25.12.6` and `dev/build/sdk-build.sh 24.10.8`.
+   Check the size estimates in `docs/INSTALL.md` against the release
+   builds. Sum the file sizes of the two core packages for the download
+   column. Sum `installed-size` from the SDK's `apk adbdump` and
+   `Installed-Size` from the ipk control files for the installed column.
 3. Commit both builds' hashes, `dist/25.12.6/SHA256SUMS` and
    `dist/24.10.8/SHA256SUMS` in one file, as
    `.release-manifests/v<version>.sha256`, push, then push the tag
@@ -273,9 +289,11 @@ screenshots and video again" ticked, or
 `gh workflow run ci.yml --ref main -f site=true`. The job "Republish the
 site page" fetches the package feeds as they are live, stops unless they
 are the latest release's and the keys on `main` are the live ones, and
-deploys them unchanged with the page from `main`. Don't start it while a
-release is being published, and after a failure start a new run instead
-of re-running an old one.
+deploys them unchanged with the page from `main`. Both Pages jobs use
+the same queue. Before each deployment attempt they compare both checksum
+lists and the signed apk index to the latest release. If a newer release
+has appeared, start a fresh run on main. Avoid rerunning old revisions of
+the workflow that predate these checks.
 
 ### Version numbers
 

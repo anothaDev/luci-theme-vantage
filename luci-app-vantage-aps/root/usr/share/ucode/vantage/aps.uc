@@ -698,6 +698,15 @@ function band(freq) {
 	return null;
 }
 
+// Some MLO drivers return a 5 GHz channel converted with the 6 GHz base.
+// Without the AP's configuration we cannot recover its actual band.
+function primary_freq(s) {
+	let f = s.freq, ch = s.channel;
+	if (band(f) == '6g' && ch && (ch == 2 ? f != 5935 : (ch % 4 != 1 || f != 5950 + 5 * ch)))
+		return null;
+	return f;
+}
+
 // an access point's report (/usr/libexec/vantage/report), field by field:
 // what does not fit is left out, the caps hold whatever it sends. null
 // when it is no report at all
@@ -794,7 +803,10 @@ function normalize(r) {
 	return out;
 }
 
-// bit/s between two byte counts dt seconds apart; null across a reset
+// bit/s between two byte counts dt seconds apart; null across a reset,
+// and where either report has no count: a station whose driver has no
+// counters for it comes with null for both (the report), which is no
+// sample, so no rate in that report or the next, never 0
 function rate(now_b, prev_b, dt) {
 	if (!(dt > 0) || type(now_b) != 'int' || type(prev_b) != 'int' || now_b < prev_b)
 		return null;
@@ -830,7 +842,7 @@ function view(r, prev, dt) {
 
 	return {
 		name: r.name, model: r.model, uptime: r.uptime, mac: r.mac, macs: r.macs,
-		ssids: map(r.ssids, (x) => ({ ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: x.freq, channel: x.channel, band: band(x.freq) })),
+		ssids: map(r.ssids, (x) => ({ ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: primary_freq(x), channel: x.channel, band: band(primary_freq(x)) })),
 		stations: map(r.stations, (x) => ({
 			mac: x.mac, ifname: x.ifname, signal: x.signal, rxRate: x.rx_rate, txRate: x.tx_rate,
 			rx: rate(x.rx_bytes, pst[x.mac]?.rx_bytes, dt), tx: rate(x.tx_bytes, pst[x.mac]?.tx_bytes, dt),

@@ -286,17 +286,15 @@ function storeSections(store, config) {
      { sections(): [ { '.name', '.type', ... } ], add(type, name) -> sid,
        set(sid, opt, value), del(sid, opt?), commit() -> bool,
        revert()? }
-   A new section gets a name of its own (the plugin's free_name): one
-   that libuci makes up for an unnamed section can be the name of a
-   section that is there.
+   A new section gets a name made of its key (the plugin's section_id):
+   no other station or port gets it later, and it is none that libuci
+   makes up. Where a section that is not the key's holds it, the change
+   is refused.
    One named section a key (the plugin's store_name): kind and opt are
    the section type and the option that holds the key, same(s) whether a
    section is the key's */
-function freeName(kind, sections) {
-	const used = new Set(sections.map(s => s['.name']));
-	let n = 1;
-	while (used.has(kind + n)) n++;
-	return kind + n;
+function sectionId(kind, key) {
+	return kind + '_' + key.replace(/[^A-Za-z0-9]/g, c => c === ':' ? '' : '_' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 }
 
 function storeName(uci, kind, opt, key, same, name, icon, max) {
@@ -310,6 +308,8 @@ function storeName(uci, kind, opt, key, same, name, icon, max) {
 	}
 	else {
 		if (sid) {
+			/* stored as asked already: nothing is written */
+			if (mine.length === 1 && mine[0][opt] === key && mine[0].name === name && (mine[0].icon ?? null) === (icon || null)) return { ok: true, op: 'set' };
 			/* one section a key: update the first, drop duplicates */
 			mine.slice(1).forEach(s => uci.del(s['.name']));
 			if (icon === '' && mine[0].icon != null) uci.del(sid, 'icon');
@@ -317,8 +317,8 @@ function storeName(uci, kind, opt, key, same, name, icon, max) {
 		}
 		else {
 			if (all.length >= max) return { ok: false, error: 'too-many' };
-			sid = uci.add(kind, freeName(kind, sections));
-			if (!sid) return { ok: false, error: 'failed' };
+			sid = sectionId(kind, key);
+			if (sections.some(s => s['.name'] === sid) || !uci.add(kind, sid)) return { ok: false, error: 'failed' };
 			op = 'add';
 		}
 		uci.set(sid, opt, key);
@@ -372,8 +372,8 @@ function setQuiet(uci, args) {
 	if (args.quiet) {
 		if (mine.length) return { ok: true, op: 'none', mac };
 		if (quiet.length >= MAX_QUIET) return { ok: false, error: 'too-many' };
-		const sid = uci.add('quiet', freeName('quiet', sections));
-		if (!sid) return { ok: false, error: 'failed' };
+		const sid = sectionId('quiet', mac);
+		if (sections.some(s => s['.name'] === sid) || !uci.add('quiet', sid)) return { ok: false, error: 'failed' };
 		uci.set(sid, 'mac', mac);
 		op = 'add';
 	}
@@ -485,15 +485,19 @@ function thermal(fixtures) {
 /* wired: [ { mac, port, bridge, vlan, seen } ] from an rtnl-shaped dump
    of the bridge forwarding database (or nothing), as the plugin's wired():
    at most MAX_PER_PORT a port. The replay has no crowded bridge. */
-function wired(fdb) {
+function wired(fdb, reply = {}) {
 	const out = [], per = Object.create(null);
 	const netdev = v => typeof v === 'string' && /^[A-Za-z0-9_.-]{1,15}$/.test(v);
+	if (!Array.isArray(fdb)) reply.unavailable = true;
 	for (const n of Array.isArray(fdb) ? fdb : []) {
-		if (out.length >= MAX_HOSTS) break;
 		const mac = (n && typeof n === 'object' && !Array.isArray(n)) ? normMac(n.lladdr) : null;
 		if (!mac || isMulticast(mac) || !Number.isInteger(n.state) || (n.state & NUD_PERMANENT) ||
-		    (Number.isInteger(n.flags) && (n.flags & NTF_SELF)) || !netdev(n.master) || !netdev(n.dev) ||
-		    (per[n.dev] || 0) >= MAX_PER_PORT) continue;
+		    (Number.isInteger(n.flags) && (n.flags & NTF_SELF)) || !netdev(n.master) || !netdev(n.dev)) continue;
+		if (out.length >= MAX_HOSTS || (per[n.dev] || 0) >= MAX_PER_PORT) {
+			reply.truncated = true;
+			if (out.length >= MAX_HOSTS) break;
+			continue;
+		}
 		per[n.dev] = (per[n.dev] || 0) + 1;
 		const upd = n.cacheinfo && n.cacheinfo.updated;
 		out.push({
@@ -611,7 +615,11 @@ function call(store, method, args) {
 	if (method === 'thermal') return { result: [ 0, { zones: thermal(store.fixtures) } ] };
 	if (method === 'survey') return { result: [ 0, { results: survey(args.device, null, () => false) } ] };
 	if (method === 'stations') return { result: [ 0, { stations: stations(args.device, args.macs, null, () => false, () => false, () => null) } ] };
-	if (method === 'wired') return { result: [ 0, { hosts: wired(store.synthetic && store.synthetic.fdb ? store.synthetic.fdb() : null) } ] };
+	if (method === 'wired') {
+		const reply = {};
+		reply.hosts = wired(store.synthetic && store.synthetic.fdb ? store.synthetic.fdb() : [], reply);
+		return { result: [ 0, reply ] };
+	}
 	if (method === 'routes') {
 		const dump = typeof store.ifaceDump === 'function' ? store.ifaceDump() : ((store.data('network.interface', 'dump', {}) || {}).interface || null);
 		return { result: [ 0, { routes: routes(kernelLookup(dump)) } ] };
