@@ -40,6 +40,11 @@ packages are listed at
   (also in a normal tab on its side). Browsers offer to install only over
   HTTPS (`docs/INSTALL.md`, Open from the home screen). No service worker:
   nothing of the router is kept offline.
+- **Multi-WAN network path** (#270, #276). The second WAN's live rates
+  appear on its connecting line. When the switch identifies a single
+  external port, its negotiated speed takes precedence over the internal
+  link speed. On a multipath IPv4 default route, the WAN cards also
+  show their kernel route weights when every next hop can be matched.
 
 ## 1.3.8 - 2026-12-13
 
