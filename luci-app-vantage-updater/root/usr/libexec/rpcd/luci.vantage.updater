@@ -134,6 +134,12 @@ function is_locked() {
 	return !got;
 }
 
+function starting(st, now) {
+	let started = st?.started_at;
+	return st?.status == 'running' && type(started) == 'int' &&
+		started <= now && now - started <= START_GRACE_S;
+}
+
 function status() {
 	let mgr = detect_manager();
 	let installed = read_installed(mgr);
@@ -150,7 +156,7 @@ function status() {
 	let running = locked;
 
 	if (!locked && job_status == 'running') {
-		if (started != null && now - started <= START_GRACE_S) {
+		if (starting(st, now)) {
 			running = true;
 		} else {
 			job_status = 'failed';
@@ -194,11 +200,16 @@ function start(action) {
 
 	let prev = read_state();
 	let now = time();
+	// The launcher releases the lock before the worker can acquire it.
+	if (starting(prev, now)) {
+		lock.close();
+		return { ok: false, error: 'busy' };
+	}
 	let checked_at = (type(prev?.checked_at) == 'int') ? prev.checked_at : null;
 	let avail = (type(prev?.available) == 'object') ? prev.available : {};
 
 	if (action == 'upgrade') {
-		if (checked_at == null || now - checked_at > CHECK_MAX_AGE_S) {
+		if (checked_at == null || checked_at > now || now - checked_at > CHECK_MAX_AGE_S) {
 			lock.close();
 			return { ok: false, error: 'check_required' };
 		}
@@ -209,7 +220,7 @@ function start(action) {
 		}
 	}
 
-	put('state.json', sprintf('%J\n', {
+	let saved = put('state.json', sprintf('%J\n', {
 		v: 1,
 		status: 'running',
 		action: action,
@@ -226,6 +237,8 @@ function start(action) {
 
 	// Release lock before spawning so the detached worker acquires it cleanly.
 	lock.close();
+	if (!saved)
+		return { ok: false, error: 'state_dir' };
 
 	let rc = system([ SH, '-c', LAUNCH_SH, 'sh', WORKER, action ], 5000);
 	if (rc !== 0)

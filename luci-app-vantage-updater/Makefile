@@ -37,6 +37,9 @@ PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
 define Package/luci-app-vantage-updater/postrm
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] || {
+	if [ "$${1:-}" = upgrade ] || [ "$${PKG_UPGRADE:-}" = 1 ]; then
+		[ ! -f /var/run/vantage-updater/upgrading ] || exit 0
+	fi
 	rm -rf /var/run/vantage-updater
 	[ "$${1:-}" = upgrade ] || [ "$${PKG_UPGRADE:-}" = 1 ] || killall -HUP rpcd 2>/dev/null
 }

@@ -54,6 +54,10 @@ msgid "Confirm upgrade"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
+msgid "Could not compare installed packages with the Vantage repository. Check the package lists and try again."
+msgstr ""
+
+#: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
 msgid "Could not prepare the updater state directory."
 msgstr ""
 
@@ -83,6 +87,10 @@ msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
 msgid "Hide log"
+msgstr ""
+
+#: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
+msgid "Incomplete check"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
@@ -118,7 +126,7 @@ msgid "Not checked yet"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
-msgid "One or more other feeds reported errors during index refresh, but the Vantage feed was read. See the command output for details."
+msgid "Not in repository"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
@@ -138,7 +146,15 @@ msgid "Show log"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
+msgid "Some packages did not reach the versions shown. Reload the page and check for updates again."
+msgstr ""
+
+#: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
 msgid "Status"
+msgstr ""
+
+#: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
+msgid "The Vantage feed or other feeds reported errors. Package versions may be cached. Check the log before upgrading."
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js

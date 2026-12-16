@@ -3293,6 +3293,9 @@ test('updater: shared module is pure, plugin and worker run only fixed apk/opkg 
 	assert.ok(rm, 'postrm present');
 	assert.deepEqual(rm[1].split('\n').filter(l => !/^\s*#/.test(l) && l.trim()).map(l => l.trim()), [
 		'[ -n "$${IPKG_INSTROOT}" ] || {',
+		'if [ "$${1:-}" = upgrade ] || [ "$${PKG_UPGRADE:-}" = 1 ]; then',
+		'[ ! -f /var/run/vantage-updater/upgrading ] || exit 0',
+		'fi',
 		'rm -rf /var/run/vantage-updater',
 		TAILNET_POSTRM_KILL,
 		'}',

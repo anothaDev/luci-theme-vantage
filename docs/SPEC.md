@@ -2675,15 +2675,18 @@ measured on few devices so far.
   admin-only permission group (`luci-app-vantage-updater`). Its three
   zero-argument methods (`status`, `check`, `upgrade`) are served by an
   executable rpcd plugin (`luci.vantage.updater`): `status` is strictly
-  read-only and lock-free (reading `/lib/apk/db/installed` or
-  `/usr/lib/opkg/status` directly), while `check` and `upgrade` start a
+  read-only (reading `/lib/apk/db/installed` or `/usr/lib/opkg/status`
+  directly and probing the job lock without waiting). `check` and `upgrade` start a
   detached worker (`/usr/libexec/vantage/updater-worker`) under an
   exclusive lock in `/var/run/vantage-updater` (`0700`, files `0600`,
   root-only). The worker only invokes `/usr/bin/apk` or `/bin/opkg`
   (never `--allow-untrusted` or `--force-*`) for already-installed
   packages matching `^luci-(theme|app|i18n)-vantage(-[a-z0-9]+)*$`, with
-  zero caller input reaching any command line, and after an upgrade
-  unlinks only regular files under `/tmp/luci-indexcache*` and
+  zero caller input reaching any command line. An upgrade requires a
+  successful check within the last 30 minutes. It succeeds only if the
+  package manager exits successfully and every target reaches at least
+  its checked version. If any target advances, even on a partial failure,
+  the worker unlinks only regular files under `/tmp/luci-indexcache*` and
   `/tmp/luci-modulecache` (never following symlinks). `test_acl_policy.js`
   pins its ACL, menu, view, module, plugin, worker and `postrm`.
 - Built-package verification (`security-tests/verify_built_apk.js`, run by

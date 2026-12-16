@@ -515,14 +515,15 @@ test('updater postrm: removes its state directory, that and nothing else, and ha
 	assert.ok(POSTRM.includes('\n\trm -rf /var/run/vantage-updater\n'), 'a literal path, the plugin\'s DIR');
 	assert.match(fs.readFileSync(path.join(UPDATER, 'root/usr/libexec/rpcd/luci.vantage.updater'), 'utf8'), /^const DIR = '\/var\/run\/vantage-updater';$/m);
 	assert.match(fs.readFileSync(path.join(UPDATER, 'root/usr/libexec/vantage/updater-worker'), 'utf8'), /^const DIR = '\/var\/run\/vantage-updater';$/m);
-	const run = (args, env) => {
+	const run = (args, env, upgrading = false) => {
 		const dir = tmp(), state = path.join(dir, 'run', 'vantage-updater'), log = path.join(dir, 'killall.log');
 		fs.mkdirSync(path.join(dir, 'bin'));
 		fs.mkdirSync(state, { recursive: true });
 		fs.writeFileSync(path.join(state, 'state.json'), '{}');
+		if (upgrading) fs.writeFileSync(path.join(state, 'upgrading'), '1\n');
 		fs.writeFileSync(path.join(dir, 'run', 'beside'), 'kept');
 		fs.writeFileSync(path.join(dir, 'bin', 'killall'), '#!/bin/sh\necho "$*" >> "$KILLALL_LOG"\n', { mode: 0o755 });
-		fs.writeFileSync(path.join(dir, 'postrm'), POSTRM.replace('/var/run/vantage-updater', state) + '\n', { mode: 0o755 });
+		fs.writeFileSync(path.join(dir, 'postrm'), POSTRM.replaceAll('/var/run/vantage-updater', state) + '\n', { mode: 0o755 });
 		const r = spawnSync('sh', [ path.join(dir, 'postrm'), ...args ], { env: Object.assign({ PATH: path.join(dir, 'bin') + ':' + process.env.PATH, KILLALL_LOG: log }, env), encoding: 'utf8' });
 		assert.equal(r.status, 0, r.stderr);
 		return { state: fs.existsSync(state), beside: fs.readFileSync(path.join(dir, 'run', 'beside'), 'utf8'), hup: fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() : null };
@@ -531,6 +532,9 @@ test('updater postrm: removes its state directory, that and nothing else, and ha
 	assert.deepEqual(run([ '1.3.8-r1' ]), { state: false, beside: 'kept', hup: '-HUP rpcd' });
 	assert.deepEqual(run([ 'upgrade', '1.3.9-r1' ]), { state: false, beside: 'kept', hup: null }, 'an upgrade: the state goes, rpcd is left alone');
 	assert.deepEqual(run([ '1.3.8-r1' ], { PKG_UPGRADE: '1' }), { state: false, beside: 'kept', hup: null });
+	assert.deepEqual(run([ 'upgrade', '1.3.9-r1' ], {}, true), { state: true, beside: 'kept', hup: null });
+	assert.deepEqual(run([ '1.3.8-r1' ], { PKG_UPGRADE: '1' }, true), { state: true, beside: 'kept', hup: null });
+	assert.deepEqual(run([ 'remove' ], {}, true), { state: false, beside: 'kept', hup: '-HUP rpcd' }, 'a stale marker cannot prevent uninstall');
 	assert.deepEqual(run([ 'remove' ], { IPKG_INSTROOT: '/build/root' }), { state: true, beside: 'kept', hup: null });
 });
 

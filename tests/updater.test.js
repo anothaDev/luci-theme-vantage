@@ -103,6 +103,18 @@ test('updater.uc: cmp_ver compares numeric parts and release numbers', { skip: N
 	assert.equal(out.bad, null);
 });
 
+test('updater.uc: opkg needs a complete installed status, including at the database read boundary', { skip: NO_UCODE }, () => {
+	const result = runUcodeExpr(`
+		import * as u from 'vantage.updater';
+		print(sprintf('%J', u.parse_opkg_status(
+			"Package: luci-theme-vantage\\nVersion: 1.3.8-r1\\nStatus: install user installed\\n\\n" +
+			"Package: luci-app-vantage-aps\\nVersion: 1.3.8-r1\\nStatus: install ok half-installed\\n\\n" +
+			"Package: luci-app-vantage\\nVersion: 1.3.8-r1\\n"
+		)));
+	`);
+	assert.deepEqual(result, { 'luci-theme-vantage': '1.3.8-r1' });
+});
+
 test('updater.uc: parsers, feed check, diff_packages and tail_log', { skip: NO_UCODE }, () => {
 	const out = runUcodeExpr(`
 		import * as u from 'vantage.updater';
@@ -230,7 +242,7 @@ P:luci-theme-vantage
 V:1.3.9-r1
 
 P:luci-app-vantage
-V:1.3.9-r1
+V:${opts.holdApp ? '1.3.8-r1' : '1.3.9-r1'}
 
 P:luci-app-vantage-updater
 V:1.3.9-r1
@@ -246,7 +258,7 @@ update)
 	;;
 query)
 	printf '%s\\n' ${JSON.stringify(queryJson)}
-	exit 0
+	exit ${opts.queryRc ?? 0}
 	;;
 upgrade|add)
 	echo "Upgrading packages: $*"
@@ -277,10 +289,11 @@ update)
 	;;
 list)
 	cat ${JSON.stringify(listFile)}
-	exit 0
+	exit ${opts.queryRc ?? 0}
 	;;
 upgrade)
 	echo "Upgrading $*"
+${opts.selfUpgrade ? 'sh "$0.postrm" upgrade 1.3.9-r1 || exit 1' : ''}
 	cat > ${JSON.stringify(opkgDb)} <<'EOF'
 Package: luci-theme-vantage
 Version: 1.3.9-r1
@@ -457,6 +470,65 @@ test('updater e2e (apk / 25.12): unpins >< file-install world entries and detect
 	}
 });
 
+test('updater e2e: opkg running the old postrm during self-upgrade keeps the live lock, log and result', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('opkg', { selfUpgrade: true });
+	try {
+		const makefile = fs.readFileSync(path.join(PKG, 'Makefile'), 'utf8');
+		const script = require('../security-tests/verify_built_apk.js').parseMakefile(makefile, 'updater').script.postrm;
+		fs.writeFileSync(path.join(sb.dir, 'bin/opkg.postrm'),
+			'killall() { exit 1; }\n' + script.replaceAll('/var/run/vantage-updater', sb.stateDir));
+		assert.equal(sb.call('call', 'check').ok, true);
+		assert.equal((await sb.waitDone()).upgradable, 2);
+		const lock = path.join(sb.stateDir, 'lock');
+		const inode = fs.statSync(lock).ino;
+		assert.equal(sb.call('call', 'upgrade').ok, true);
+		const st = await sb.waitDone();
+		assert.equal(st.status, 'done');
+		assert.equal(st.action, 'upgrade');
+		assert.deepEqual(st.upgraded, [ 'luci-theme-vantage', 'luci-app-vantage-updater' ]);
+		assert.equal(fs.statSync(lock).ino, inode);
+		assert.equal(fs.existsSync(path.join(sb.stateDir, 'upgrading')), false);
+		assert.match(st.log, /Upgrading .*luci-app-vantage-updater/);
+	} finally {
+		sb.cleanup();
+	}
+});
+
+test('updater e2e: exit zero with one unchanged target reports a partial upgrade and clears stale LuCI caches', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('apk', { holdApp: true });
+	try {
+		assert.equal(sb.call('call', 'check').ok, true);
+		assert.equal((await sb.waitDone()).upgradable, 2);
+		const cache = path.join(sb.modCache, 'module');
+		fs.writeFileSync(cache, 'old');
+		assert.equal(sb.call('call', 'upgrade').ok, true);
+		const st = await sb.waitDone();
+		assert.equal(st.status, 'failed');
+		assert.equal(st.error, 'partial_upgrade');
+		assert.equal(st.upgradable, 1);
+		assert.deepEqual(st.upgraded, [ 'luci-theme-vantage' ]);
+		assert.equal(fs.existsSync(cache), false);
+	} finally {
+		sb.cleanup();
+	}
+});
+
+test('updater e2e: an intermediate version is recorded but does not count as reaching the checked version', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('opkg', { listOut: 'luci-theme-vantage - 1.3.10-r1 - Theme\nluci-app-vantage-updater - 1.3.9-r1 - Updater\n' });
+	try {
+		assert.equal(sb.call('call', 'check').ok, true);
+		assert.equal((await sb.waitDone()).upgradable, 2);
+		assert.equal(sb.call('call', 'upgrade').ok, true);
+		const st = await sb.waitDone();
+		assert.equal(st.status, 'failed');
+		assert.equal(st.error, 'partial_upgrade');
+		assert.equal(st.upgradable, 1);
+		assert.deepEqual(st.upgraded, [ 'luci-theme-vantage', 'luci-app-vantage-updater' ]);
+	} finally {
+		sb.cleanup();
+	}
+});
+
 test('updater e2e (opkg / 24.10): partial feed failure sets feed_warning and still upgrades cleanly', { skip: NO_UCODE }, async () => {
 	const sb = setupSandbox('opkg', { updateRc: 4 });
 	try {
@@ -481,6 +553,79 @@ test('updater e2e (opkg / 24.10): partial feed failure sets feed_warning and sti
 			'opkg list luci-*-vantage*',
 			'opkg upgrade luci-theme-vantage luci-app-vantage-updater'
 		]);
+	} finally {
+		sb.cleanup();
+	}
+});
+
+test('updater e2e: a successful refresh cannot mask a failed query or missing Vantage index', { skip: NO_UCODE }, async t => {
+	for (const [ mgr, opts ] of [
+		[ 'apk', { queryRc: 7 } ], [ 'opkg', { queryRc: 8 } ],
+		[ 'apk', { queryJson: '[]' } ], [ 'apk', { queryJson: 'broken' } ],
+		[ 'opkg', { listOut: '' } ]
+	]) {
+		await t.test(mgr + ' ' + JSON.stringify(opts), async () => {
+			const sb = setupSandbox(mgr, opts);
+			try {
+				assert.equal(sb.call('call', 'check').ok, true);
+				const st = await sb.waitDone();
+				assert.equal(st.status, 'failed');
+				assert.equal(st.error, 'query_failed');
+				assert.equal(st.exit_code, opts.queryRc ?? 0);
+				assert.equal(st.checked_at, null);
+				assert.equal(st.upgradable, 0);
+				assert.deepEqual(sb.call('call', 'upgrade'), { ok: false, error: 'check_required' });
+			} finally {
+				sb.cleanup();
+			}
+		});
+	}
+});
+
+test('updater e2e: an expired or future check cannot authorize an upgrade after a clock change', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('apk');
+	try {
+		assert.equal(sb.call('call', 'check').ok, true);
+		assert.equal((await sb.waitDone()).upgradable, 2);
+		const file = path.join(sb.stateDir, 'state.json');
+		const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+		for (const offset of [ -3600, 3600 ]) {
+			fs.writeFileSync(file, JSON.stringify({ ...state, checked_at: state.checked_at + offset }));
+			assert.deepEqual(sb.call('call', 'upgrade'), { ok: false, error: 'check_required' });
+		}
+		assert.equal(fs.readFileSync(sb.callsLog, 'utf8').trim().split('\n').length, 2);
+	} finally {
+		sb.cleanup();
+	}
+});
+
+test('updater e2e: cannot accept a job without saving the running state', { skip: NO_UCODE }, () => {
+	const sb = setupSandbox('apk');
+	try {
+		fs.mkdirSync(sb.stateDir, { mode: 0o700 });
+		fs.mkdirSync(path.join(sb.stateDir, 'state.json.new'));
+		assert.deepEqual(sb.call('call', 'check'), { ok: false, error: 'state_dir' });
+		assert.equal(fs.existsSync(sb.callsLog), false);
+	} finally {
+		sb.cleanup();
+	}
+});
+
+test('updater e2e: a job accepted before its worker takes the lock still excludes other requests', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('apk');
+	try {
+		const wrapper = path.join(sb.dir, 'worker-run.sh');
+		const pending = path.join(sb.dir, 'pending.sh');
+		fs.renameSync(wrapper, pending);
+		/* Hold the worker at launch so the test doesn't depend on scheduler timing. */
+		fs.writeFileSync(wrapper, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+		assert.equal(sb.call('call', 'check').ok, true);
+		assert.equal(sb.call('call', 'status').busy, true);
+		assert.deepEqual(sb.call('call', 'check'), { ok: false, error: 'busy' });
+		assert.deepEqual(sb.call('call', 'upgrade'), { ok: false, error: 'busy' });
+		assert.equal(spawnSync(pending, [ 'check' ]).status, 0);
+		assert.equal(sb.call('call', 'status').upgradable, 2);
+		assert.equal(fs.readFileSync(sb.callsLog, 'utf8').trim().split('\n').length, 2);
 	} finally {
 		sb.cleanup();
 	}
@@ -657,7 +802,11 @@ test('updater.js view: renders table, two-step confirmation, polling, reload ban
 	});
 	assert.equal(m.inst.el.upgradeBtn.disabled, false);
 	assert.equal(m.inst.el.upgradeBtn.textContent, 'Upgrade 1 package');
+	const labels = m.inst.el.tableBody.all(n => n.className === 'vtu-version-label');
+	assert.deepEqual(labels.map(n => n.textContent), [ 'Installed', 'Available', 'Installed', 'Available' ]);
+	assert.ok(labels.every(n => n.attrs['aria-hidden'] === 'true'), 'table headers already name the columns');
 	assert.match(m.inst.el.banners.textContent, /other feeds reported errors/);
+	assert.match(m.inst.el.banners.textContent, /versions may be cached/);
 	assert.equal(m.inst.el.confirmBox.hidden, true);
 
 	m.inst.el.upgradeBtn.click();
@@ -697,6 +846,49 @@ test('updater.js view: renders table, two-step confirmation, polling, reload ban
 	assert.ok(reloadBtn, 'Reload page button shown after upgrade');
 	reloadBtn.click();
 	assert.equal(reloaded, 1);
+
+	m = await mount({
+		manager: 'apk', feed_configured: true, busy: false, status: 'failed', action: 'upgrade',
+		error: 'partial_upgrade', upgraded: [ 'luci-theme-vantage' ],
+		packages: [ { name: 'luci-app-vantage', installed: '1.3.8-r1', available: '1.3.9-r1', upgradable: true } ]
+	});
+	assert.equal(m.inst.el.statePill.textContent, 'Failed');
+	assert.match(m.inst.el.banners.textContent, /Some packages did not reach the versions shown/);
+	assert.doesNotMatch(m.inst.el.banners.textContent, /Vantage packages were upgraded/);
+
+	m = await mount({
+		manager: 'apk', feed_configured: true, busy: false, status: 'done', action: 'check',
+		checked_at: 1700000000, packages: [
+			{ name: 'luci-theme-vantage', installed: '1.3.8-r1', available: '1.3.8-r1', upgradable: false },
+			{ name: 'luci-app-vantage-updater', installed: '1.3.8-r1', available: null, upgradable: false }
+		]
+	});
+	assert.equal(m.inst.el.statePill.textContent, 'Incomplete check');
+	assert.match(m.inst.el.tableBody.textContent, /Not in repository/);
+
+	/* A self-upgrade may reload rpcd before the first status reply. */
+	const checked = {
+		manager: 'opkg', feed_configured: true, busy: false, status: 'done', action: 'check',
+		checked_at: 1700000000, packages: [
+			{ name: 'luci-app-vantage-updater', installed: '1.3.8-r1', available: '1.3.9-r1', upgradable: true }
+		]
+	};
+	m = await mount(checked);
+	m.inst.el.upgradeBtn.click();
+	replies.status = () => Promise.reject(new Error('rpcd reloading'));
+	m.inst.el.confirmBox.all(n => n.tag === 'button').find(b => b.textContent === 'Confirm upgrade').click();
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(pollState.active.length, 1, 'keep polling despite a lost first status reply');
+	assert.equal(m.inst.el.statePill.textContent, 'Upgrading…');
+	assert.equal(m.inst.el.checkBtn.disabled, true);
+	assert.equal(m.inst.el.upgradeBtn.disabled, true);
+	replies.status = { ...checked, action: 'upgrade', upgraded: [ 'luci-app-vantage-updater' ],
+		packages: [ { ...checked.packages[0], installed: '1.3.9-r1', upgradable: false } ] };
+	await pollState.active[0].fn();
+	assert.equal(pollState.active.length, 0);
+	assert.equal(m.inst.el.statePill.textContent, 'Updated');
+	assert.equal(m.inst.el.checkBtn.disabled, false);
+	assert.deepEqual(calls, [ 'status', 'upgrade', 'status', 'status' ].map(method => 'luci.vantage.updater.' + method));
 
 	/* 3. Unavailable rpcd (null status) handled cleanly */
 	m = await mount(null);

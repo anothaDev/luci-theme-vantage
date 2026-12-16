@@ -120,6 +120,26 @@
 .vtu-app .vtu-table tbody tr:last-child td { border-bottom: 0; }
 .vtu-app .vtu-mono { font-family: var(--vtu-mono); font-size: var(--vtu-fs-base); overflow-wrap: anywhere; }
 .vtu-app .vtu-muted { color: var(--vtu-text-3); }
+.vtu-app .vtu-version-label { display: none; }
+
+/* Give the two versions a line of their own on phones. */
+@media (max-width: 720px) {
+	.vtu-app .vtu-table, .vtu-app .vtu-table tbody { display: block; }
+	.vtu-app .vtu-table thead {
+		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+	}
+	.vtu-app .vtu-table tbody tr {
+		display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: .5rem; padding: .875rem 0; border-top: 1px solid var(--vtu-line);
+	}
+	.vtu-app .vtu-table tbody td { padding: 0; border: 0; }
+	.vtu-app .vtu-table td:first-child, .vtu-app .vtu-table td:last-child { grid-column: 1 / -1; }
+	.vtu-app .vtu-table td:first-child { font-weight: 600; }
+	.vtu-app .vtu-version-label {
+		display: block; color: var(--vtu-text-3); font-family: system-ui, sans-serif;
+		font-size: var(--vtu-fs-sm); margin-bottom: .125rem;
+	}
+}
 
 .vtu-app .vtu-log-head {
 	display: flex; align-items: center; justify-content: space-between; gap: .75rem;

@@ -156,11 +156,11 @@ function run_check(mgr, started) {
 	if (!length(names)) {
 		append_log('No installed Vantage packages found.');
 		write_state({
-			v: 1, status: 'done', action: 'check', manager: mgr,
-			started_at: started, finished_at: time(), checked_at: time(),
-			available: {}, feed_warning: false, error: null, exit_code: 0, upgraded: []
+			v: 1, status: 'failed', action: 'check', manager: mgr,
+			started_at: started, finished_at: time(), checked_at: null,
+			available: {}, feed_warning: false, error: 'query_failed', exit_code: null, upgraded: []
 		});
-		return 0;
+		return 1;
 	}
 
 	let update_rc = (mgr == 'apk')
@@ -191,7 +191,7 @@ function run_check(mgr, started) {
 	// An unrelated broken feed can make apk/opkg update exit non-zero even
 	// when Vantage's signed feed refreshed cleanly: keep the check usable
 	// with feed_warning=true if Vantage packages are present in the index.
-	let ok = (update_rc === 0) || (found > 0 && query_rc === 0);
+	let ok = found > 0 && query_rc === 0;
 	let feed_warning = (update_rc !== 0 && ok);
 	let now = time();
 
@@ -205,8 +205,8 @@ function run_check(mgr, started) {
 		checked_at: ok ? now : null,
 		available: ok ? avail : {},
 		feed_warning: feed_warning,
-		error: ok ? null : 'update_failed',
-		exit_code: ok ? 0 : update_rc,
+		error: ok ? null : update_rc !== 0 ? 'update_failed' : 'query_failed',
+		exit_code: ok ? 0 : update_rc !== 0 ? update_rc : query_rc,
 		upgraded: []
 	});
 	return ok ? 0 : 1;
@@ -218,7 +218,7 @@ function run_upgrade(mgr, started) {
 	let checked_at = (type(prev?.checked_at) == 'int') ? prev.checked_at : null;
 	let avail = (type(prev?.available) == 'object') ? prev.available : {};
 
-	if (checked_at == null || now - checked_at > CHECK_MAX_AGE_S) {
+	if (checked_at == null || checked_at > now || now - checked_at > CHECK_MAX_AGE_S) {
 		write_state({
 			v: 1, status: 'failed', action: 'upgrade', manager: mgr,
 			started_at: started, finished_at: now, checked_at: checked_at,
@@ -247,6 +247,18 @@ function run_upgrade(mgr, started) {
 		started_at: started, finished_at: null, checked_at: checked_at,
 		available: avail, feed_warning: false, error: null, exit_code: null, upgraded: []
 	});
+
+	// opkg runs our old postrm while we still hold the lock and need the log.
+	let self = index(targets, 'luci-app-vantage-updater') >= 0;
+	if (self && !put('upgrading', '1\n')) {
+		append_log('Could not protect the running job during self-upgrade.');
+		write_state({
+			v: 1, status: 'failed', action: 'upgrade', manager: mgr,
+			started_at: started, finished_at: time(), checked_at: checked_at,
+			available: avail, feed_warning: false, error: 'state_dir', exit_code: 1, upgraded: []
+		});
+		return 1;
+	}
 
 	let rc = 0;
 	if (mgr == 'apk') {
@@ -277,13 +289,18 @@ function run_upgrade(mgr, started) {
 		rc = run_logged(argv, UPGRADE_TIMEOUT_MS);
 	}
 
+	if (self)
+		unlink(DIR + '/upgrading');
+
 	let after = read_installed(mgr);
 	let upgraded = filter(targets, n => after[n] != null && updater.cmp_ver(after[n], installed[n]) > 0);
 	if (length(upgraded))
 		clear_luci_cache();
 
-	let ok = (rc === 0 && length(upgraded) > 0);
-	let err = (rc !== 0) ? 'upgrade_failed' : (length(upgraded) === 0 ? 'no_change' : null);
+	// A successful exit can still leave a held package at its old version.
+	let reached = filter(upgraded, n => updater.cmp_ver(after[n], avail[n]) >= 0);
+	let ok = rc === 0 && length(reached) == length(targets);
+	let err = (rc !== 0) ? 'upgrade_failed' : !length(upgraded) ? 'no_change' : ok ? null : 'partial_upgrade';
 
 	write_state({
 		v: 1,
@@ -310,7 +327,11 @@ if (!dir_ok())
 	exit(1);
 
 let lock = open(DIR + '/lock', 'a', 0600);
-if (!lock || lock.lock('xn') !== true)
+// A read-only status probe may hold the lock momentarily during handoff.
+if (!lock || lock.lock('x') !== true)
+	exit(1);
+let pending = read_state();
+if (pending?.status != 'running' || pending?.action != action)
 	exit(0);
 
 let mgr = detect_manager();

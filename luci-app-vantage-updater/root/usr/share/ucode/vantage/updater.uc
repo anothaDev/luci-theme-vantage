@@ -112,7 +112,7 @@ function parse_opkg_status(text) {
 
 	let pkg = null, ver = null, st = null;
 	let flush = () => {
-		let ok = (st == null) || (index(st, 'installed') >= 0 && index(st, 'not-installed') < 0);
+		let ok = str(st) && match(st, /^[^ \t]+[ \t]+[^ \t]+[ \t]+installed$/);
 		if (ok && valid_pkg(pkg) && valid_ver(ver))
 			out[pkg] = ver;
 		pkg = null;

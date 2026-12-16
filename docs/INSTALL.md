@@ -997,7 +997,20 @@ How it works:
    background worker (one job at a time under `/var/run/vantage-updater/lock`),
    verifies that the installed versions advanced, clears LuCI's
    `/tmp/luci-indexcache*` and `/tmp/luci-modulecache/*` caches, and
-   prompts you to reload LuCI.
+   prompts you to reload LuCI. A check is valid for 30 minutes. If the
+   router's clock moves back past the check time, check again.
+
+**Incomplete check** means the repository had no version for at least one
+installed package. If the package lists could not be read or returned no
+matches, the check fails and you cannot upgrade. If a feed reported an
+error but the package manager still found Vantage versions, those versions
+may be cached. Review the log and check again after fixing the feed.
+
+**Updated** means the package manager succeeded and every selected package
+reached at least the version shown. If only some packages changed, the page
+reports a failure and shows the installed versions. Reload LuCI and check
+again before retrying. When the updater upgrades itself, it keeps the
+running job's lock and log through the package replacement.
 
 What it installs: `/usr/libexec/rpcd/luci.vantage.updater`,
 `/usr/libexec/vantage/updater-worker`,

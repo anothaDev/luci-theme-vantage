@@ -45,7 +45,9 @@ function errorText(code) {
 	if (code === 'check_required') return _('Check for updates first before upgrading.');
 	if (code === 'up_to_date') return _('All installed Vantage packages are already up to date.');
 	if (code === 'update_failed') return _('Could not refresh package lists. See the log below for details.');
+	if (code === 'query_failed') return _('Could not compare installed packages with the Vantage repository. Check the package lists and try again.');
 	if (code === 'upgrade_failed') return _('The upgrade exited with an error. See the log below for details.');
+	if (code === 'partial_upgrade') return _('Some packages did not reach the versions shown. Reload the page and check for updates again.');
 	if (code === 'no_change') return _('The package manager finished without upgrading the selected packages. See the log below for details.');
 	if (code === 'interrupted') return _('The previous run stopped unexpectedly. Check the log and try again.');
 	if (code === 'launch_failed') return _('Could not start the background worker.');
@@ -148,16 +150,28 @@ return view.extend({
 		poll.remove(this.pollFn);
 	},
 
+	jobStarted: function(action) {
+		/* A self-upgrade can reload rpcd before the first status reply. */
+		this.st = Object.assign({}, this.st, { busy: true, status: 'running', action: action, log: '' });
+		this.paint();
+		this.startPoll();
+		this.refresh();
+	},
+
 	refresh: function() {
 		var self = this;
-		return callStatus().then(function(st) {
+		if (this.refreshing) return this.refreshing;
+		this.refreshing = callStatus().then(function(st) {
 			self.st = st;
 			if (!st || !st.busy) self.stopPoll();
 			self.paint();
-		}).catch(function() {
+		}, function() {
 			/* rpcd may reload briefly during a self-upgrade: keep polling while upgrading */
 			if (!self.st || !self.st.busy) self.stopPoll();
+		}).finally(function() {
+			self.refreshing = null;
 		});
+		return this.refreshing;
 	},
 
 	startCheck: function() {
@@ -172,8 +186,7 @@ return view.extend({
 				self.paint();
 				return;
 			}
-			self.startPoll();
-			self.refresh();
+			self.jobStarted('check');
 		}).catch(function() {
 			self.actionErr = _('Could not start the update check.');
 			self.paint();
@@ -202,8 +215,7 @@ return view.extend({
 				self.paint();
 				return;
 			}
-			self.startPoll();
-			self.refresh();
+			self.jobStarted('upgrade');
 		}).catch(function() {
 			self.actionErr = _('Could not start the upgrade.');
 			self.paint();
@@ -252,6 +264,9 @@ return view.extend({
 			el.statePill.textContent = upgradable.length === 1
 				? _('1 update available')
 				: _('%d updates available').format(upgradable.length);
+		} else if (st.checked_at && Array.isArray(st.packages) && st.packages.some(function(p) { return !p.available; })) {
+			el.statePill.className = 'vtu-pill vtu-pill-warn';
+			el.statePill.textContent = _('Incomplete check');
 		} else if (st.checked_at) {
 			el.statePill.className = 'vtu-pill vtu-pill-ok';
 			el.statePill.textContent = _('Up to date');
@@ -307,7 +322,7 @@ return view.extend({
 			]));
 		} else if (!st.busy && st.feed_warning === true) {
 			out.push(E('div', { 'class': 'vtu-banner vtu-banner-warn' }, [
-				E('span', { 'class': 'vtu-banner-text' }, [ _('One or more other feeds reported errors during index refresh, but the Vantage feed was read. See the command output for details.') ])
+				E('span', { 'class': 'vtu-banner-text' }, [ _('The Vantage feed or other feeds reported errors. Package versions may be cached. Check the log before upgrading.') ])
 			]));
 		}
 
@@ -347,17 +362,22 @@ return view.extend({
 
 	paintTable: function() {
 		var list = this.st && Array.isArray(this.st.packages) ? this.st.packages : [];
+		var checked = this.st && this.st.checked_at;
 		this.el.emptyNote.hidden = list.length > 0;
 		dom.content(this.el.tableBody, list.map(function(p) {
 			var avail = p.available ? p.available : '—';
 			var badge;
 			if (p.upgradable) badge = E('span', { 'class': 'vtu-pill vtu-pill-warn' }, [ _('Update available') ]);
 			else if (p.available) badge = E('span', { 'class': 'vtu-pill vtu-pill-ok' }, [ _('Up to date') ]);
-			else badge = E('span', { 'class': 'vtu-muted' }, [ '—' ]);
+			else badge = E('span', { 'class': 'vtu-muted' }, [ checked ? _('Not in repository') : '—' ]);
 			return E('tr', {}, [
 				E('td', { 'class': 'vtu-mono' }, [ p.name ]),
-				E('td', { 'class': 'vtu-mono' }, [ p.installed ]),
-				E('td', { 'class': 'vtu-mono' + (p.available ? '' : ' vtu-muted') }, [ avail ]),
+				E('td', { 'class': 'vtu-mono' }, [
+					E('span', { 'class': 'vtu-version-label', 'aria-hidden': 'true' }, [ _('Installed') ]), p.installed
+				]),
+				E('td', { 'class': 'vtu-mono' + (p.available ? '' : ' vtu-muted') }, [
+					E('span', { 'class': 'vtu-version-label', 'aria-hidden': 'true' }, [ _('Available') ]), avail
+				]),
 				E('td', {}, [ badge ])
 			]);
 		}));
