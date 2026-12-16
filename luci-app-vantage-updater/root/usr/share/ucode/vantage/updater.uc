@@ -166,7 +166,7 @@ function parse_apk_query(text) {
 
 // Parse opkg list 'luci-*-vantage*' output lines: "<name> - <version>[ - <desc>]".
 // Keeps the highest valid version per Vantage package.
-function parse_opkg_list(text) {
+function parse_opkg_list(text, installed) {
 	let out = {};
 	if (type(text) != 'string')
 		return out;
@@ -182,6 +182,10 @@ function parse_opkg_list(text) {
 		let sep2 = index(rest, ' - ');
 		let ver = trim((sep2 >= 0) ? substr(rest, 0, sep2) : rest);
 		if (!valid_ver(ver))
+			continue;
+		// With no index, opkg still lists the installed version without
+		// the description carried by the Vantage feed.
+		if (sep2 < 0 && installed?.[name] === ver)
 			continue;
 		if (!out[name] || cmp_ver(ver, out[name]) > 0)
 			out[name] = ver;

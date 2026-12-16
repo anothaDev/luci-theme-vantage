@@ -45,6 +45,7 @@ function errorText(code) {
 	if (code === 'check_required') return _('Check for updates first before upgrading.');
 	if (code === 'up_to_date') return _('All installed Vantage packages are already up to date.');
 	if (code === 'update_failed') return _('Could not refresh package lists. See the log below for details.');
+	if (code === 'signature_failed') return _('A package repository failed signature verification. Check the log and repository keys before trying again.');
 	if (code === 'query_failed') return _('Could not compare installed packages with the Vantage repository. Check the package lists and try again.');
 	if (code === 'upgrade_failed') return _('The upgrade exited with an error. See the log below for details.');
 	if (code === 'partial_upgrade') return _('Some packages did not reach the versions shown. Reload the page and check for updates again.');

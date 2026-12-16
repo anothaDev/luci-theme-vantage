@@ -254,6 +254,7 @@ ${delay}
 case "$1" in
 update)
 	echo "fetch https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb"
+	if [ -f "$0.warning" ]; then cat "$0.warning" >&2; fi
 	exit ${updateRc}
 	;;
 query)
@@ -285,6 +286,7 @@ echo "opkg $*" >> ${JSON.stringify(callsLog)}
 case "$1" in
 update)
 	echo "Downloading https://anothadev.github.io/luci-theme-vantage/24.10/Packages.gz"
+	if [ -f "$0.warning" ]; then cat "$0.warning" >&2; fi
 	exit ${updateRc}
 	;;
 list)
@@ -558,8 +560,41 @@ test('updater e2e (opkg / 24.10): partial feed failure sets feed_warning and sti
 	}
 });
 
+test('updater e2e: a rejected signature invalidates a prior check even if update exits zero', { skip: NO_UCODE }, async t => {
+	for (const [ mgr, warning ] of [
+		[ 'opkg', 'Signature check failed.\nRemove wrong Signature file.\n' ],
+		[ 'apk', 'WARNING: opening packages.adb: UNTRUSTED signature\n' ],
+		[ 'apk', 'WARNING: opening packages.adb: BAD signature\n' ]
+	]) {
+		await t.test(mgr + ' ' + warning.split('\n')[0], async () => {
+			const sb = setupSandbox(mgr);
+			try {
+				assert.equal(sb.call('call', 'check').ok, true);
+				assert.equal((await sb.waitDone()).upgradable, 2);
+				const file = path.join(sb.dir, 'bin', mgr + '.warning');
+				fs.writeFileSync(file, warning);
+				assert.equal(sb.call('call', 'check').ok, true);
+				const st = await sb.waitDone();
+				assert.equal(st.status, 'failed');
+				assert.equal(st.error, 'signature_failed');
+				assert.equal(st.checked_at, null);
+				assert.equal(st.upgradable, 0);
+				assert.ok(st.packages.every(p => p.available === null));
+				assert.ok(st.log.includes(warning));
+				assert.deepEqual(sb.call('call', 'upgrade'), { ok: false, error: 'check_required' });
+				fs.unlinkSync(file);
+				assert.equal(sb.call('call', 'check').ok, true);
+				assert.equal((await sb.waitDone()).upgradable, 2);
+			} finally {
+				sb.cleanup();
+			}
+		});
+	}
+});
+
 test('updater e2e: a successful refresh cannot mask a failed query or missing Vantage index', { skip: NO_UCODE }, async t => {
 	for (const [ mgr, opts ] of [
+		[ 'opkg', { feed: false, listOut: 'luci-theme-vantage - 1.3.8-r1\nluci-app-vantage-updater - 1.3.8-r1\n' } ],
 		[ 'apk', { queryRc: 7 } ], [ 'opkg', { queryRc: 8 } ],
 		[ 'apk', { queryJson: '[]' } ], [ 'apk', { queryJson: 'broken' } ],
 		[ 'opkg', { listOut: '' } ]
@@ -579,6 +614,20 @@ test('updater e2e: a successful refresh cannot mask a failed query or missing Va
 				sb.cleanup();
 			}
 		});
+	}
+});
+
+test('updater e2e: opkg installed-only rows do not supply a missing feed version', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('opkg', { listOut: 'luci-theme-vantage - 1.3.8-r1 - Theme\nluci-app-vantage-updater - 1.3.8-r1\n' });
+	try {
+		assert.equal(sb.call('call', 'check').ok, true);
+		const st = await sb.waitDone();
+		assert.equal(st.status, 'done');
+		assert.deepEqual(st.packages.map(p => [ p.name, p.available ]), [
+			[ 'luci-theme-vantage', '1.3.8-r1' ], [ 'luci-app-vantage-updater', null ]
+		]);
+	} finally {
+		sb.cleanup();
 	}
 });
 
@@ -855,6 +904,15 @@ test('updater.js view: renders table, two-step confirmation, polling, reload ban
 	assert.equal(m.inst.el.statePill.textContent, 'Failed');
 	assert.match(m.inst.el.banners.textContent, /Some packages did not reach the versions shown/);
 	assert.doesNotMatch(m.inst.el.banners.textContent, /Vantage packages were upgraded/);
+
+	m = await mount({
+		manager: 'opkg', feed_configured: true, busy: false, status: 'failed', action: 'check',
+		error: 'signature_failed', checked_at: null, packages: [], log: 'Signature check failed.\n'
+	});
+	assert.equal(m.inst.el.statePill.textContent, 'Failed');
+	assert.equal(m.inst.el.upgradeBtn.disabled, true);
+	assert.match(m.inst.el.banners.textContent, /failed signature verification/);
+	assert.equal(m.inst.el.logPre.hidden, false);
 
 	m = await mount({
 		manager: 'apk', feed_configured: true, busy: false, status: 'done', action: 'check',

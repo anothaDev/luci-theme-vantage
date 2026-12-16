@@ -19,6 +19,10 @@ msgid "1 update available"
 msgstr ""
 
 #: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
+msgid "A package repository failed signature verification. Check the log and repository keys before trying again."
+msgstr ""
+
+#: luci-app-vantage-updater/htdocs/luci-static/resources/view/vantage/updater.js
 msgid "All installed Vantage packages are already up to date."
 msgstr ""
 

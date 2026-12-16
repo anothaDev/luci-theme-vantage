@@ -179,7 +179,7 @@ function run_check(mgr, started) {
 	} else {
 		let res = run_capture([ OPKG, 'list', 'luci-*-vantage*' ], CHECK_TIMEOUT_MS);
 		query_rc = res.rc;
-		avail = updater.parse_opkg_list(res.text);
+		avail = updater.parse_opkg_list(res.text, installed);
 	}
 
 	let found = 0;
@@ -188,10 +188,20 @@ function run_check(mgr, started) {
 			found++;
 	}
 
-	// An unrelated broken feed can make apk/opkg update exit non-zero even
-	// when Vantage's signed feed refreshed cleanly: keep the check usable
-	// with feed_warning=true if Vantage packages are present in the index.
-	let ok = found > 0 && query_rc === 0;
+	// Both managers can reject an index and still exit zero. The query
+	// can then return cached versions. Never authorize from that check.
+	let log = readfile(DIR + '/log', MAX_QUERY_BYTES + 1);
+	let error = null;
+	if (type(log) != 'string' || length(log) > MAX_QUERY_BYTES)
+		error = 'update_failed';
+	else if (index(log, 'Signature check failed') >= 0 ||
+	         index(log, 'UNTRUSTED signature') >= 0 || index(log, 'BAD signature') >= 0)
+		error = 'signature_failed';
+	else if (!found || query_rc !== 0)
+		error = update_rc !== 0 ? 'update_failed' : 'query_failed';
+
+	// An unrelated feed outage can leave a usable index with a warning.
+	let ok = error == null;
 	let feed_warning = (update_rc !== 0 && ok);
 	let now = time();
 
@@ -205,7 +215,7 @@ function run_check(mgr, started) {
 		checked_at: ok ? now : null,
 		available: ok ? avail : {},
 		feed_warning: feed_warning,
-		error: ok ? null : update_rc !== 0 ? 'update_failed' : 'query_failed',
+		error: error,
 		exit_code: ok ? 0 : update_rc !== 0 ? update_rc : query_rc,
 		upgraded: []
 	});

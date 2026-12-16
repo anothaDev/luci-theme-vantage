@@ -1006,6 +1006,13 @@ matches, the check fails and you cannot upgrade. If a feed reported an
 error but the package manager still found Vantage versions, those versions
 may be cached. Review the log and check again after fixing the feed.
 
+If the package manager reports a rejected repository signature, the
+updater discards the check even if the command exited successfully.
+Check the feed URL and its public key, then run **Check for updates**
+again. On 24.10, opkg can list installed packages after it rejects an
+index. A bare installed version without the Vantage feed's description
+does not establish that the package is available.
+
 **Updated** means the package manager succeeded and every selected package
 reached at least the version shown. If only some packages changed, the page
 reports a failure and shows the installed versions. Reload LuCI and check
