@@ -5926,6 +5926,31 @@ test('All clients: Seen orders station durations and wired ages together in both
 	assert.deepEqual(self.ui.sorts.wired, { key: 'name', dir: 1 });
 }));
 
+test('All clients: wifi and wired filter by kind even when names and networks contain those words', () => withClientsDom(() => {
+	const m = offModel(OFF_LEFT);
+	Object.assign(m.clients[0], { name: 'wired-printer', ssid: 'wired', network: 'lab' });
+	Object.assign(m.wiredHosts[0], { name: 'wifi-bridge', network: 'wi-fi' });
+	const self = clientsPage(m, { kind: 'all' });
+	const hits = q => {
+		self.ui.filter = q;
+		return self.paint1().el.tbody.children.map(tr => tr.getAttribute('data-mac').slice(-2));
+	};
+	assert.deepEqual(hits('wifi'), [ '02' ]);
+	assert.deepEqual(hits('Wi-Fi'), [ '02' ]);
+	assert.deepEqual(hits('WIRED'), [ '33' ]);
+	assert.deepEqual(hits('wifi wired'), []);
+	assert.deepEqual(hits('wired printer'), []);
+	assert.deepEqual(hits('printer  WiFi'), [ '02' ]);
+	assert.deepEqual(hits('wired 0000.5e00.5333'), [ '33' ]);
+	assert.deepEqual(hits('wifi lab'), [ '02' ]);
+	assert.deepEqual(hits('wifi-bridge'), [ '33' ]);
+	assert.deepEqual(hits('wired-printer'), [ '02' ]);
+	self.ui.kind = 'wifi';
+	assert.deepEqual(hits('wired'), [ '02' ]);
+	self.ui.kind = 'wired';
+	assert.deepEqual(hits('wifi'), [ '33' ]);
+}));
+
 test('All clients: Link orders the displayed downlink alongside wired port speeds', () => withClientsDom(() => {
 	const m = offModel();
 	for (const c of m.clients) {

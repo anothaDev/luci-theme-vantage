@@ -532,8 +532,10 @@ percent smaller than the text around it so it looks the same size.
   kinds, All lists stations and wired hosts together (#287). Link sorts
   the displayed downlink rates and port speeds in the same units. Seen
   sorts the time connected for stations and the time since a wired
-  host was last heard. Search covers both kinds, with `wifi` or `wired`
-  to narrow the list. The Wi-Fi and Wired tabs keep their own quick
+  host was last heard. In All, the whole words `wifi`, `wi-fi` and
+  `wired` filter by connection type, even in a search with other words.
+  A name such as `wifi-bridge` stays searchable as a name.
+  The Wi-Fi and Wired tabs keep their own quick
   filters (bands, active, weak signal, new or per port) in a menu at
   the end of the search box. The active filter appears as a tag.
   Each list starts in name order until a column header is clicked.

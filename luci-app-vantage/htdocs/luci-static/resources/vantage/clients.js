@@ -251,8 +251,7 @@ var METHODS = {
 			hay = [ c.name, c.macLabel, c.mac, c.ssid, c.bandLabel, c.gen, c.vendor, c.wps, c.nameSourceLabel, c.network ].concat(this.apWords(c));
 		}
 		if (!q) return true;
-		/* the list of both can be told which kind to show: "wifi", "wired" */
-		if (this.ui.kind === 'all' && chip !== 'offline') hay.push(typeof c.port === 'string' ? 'wired' : 'wifi wi-fi');
+		var mixed = this.ui.kind === 'all' && chip !== 'offline';
 		hay = hay.concat(c.ips || []).join(' ').toLowerCase();
 		/* an address typed without its colons, or as 00-00-5e or 0000.5e53: found by the digits alone */
 		var digits = String(c.mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
@@ -260,6 +259,9 @@ var METHODS = {
 		var vlan = /^vlan(?:[\s_-]+)?(\d+)$/.exec(q);
 		if (vlan) return c.vlan === +vlan[1] || (hay.match(/vlan(?:[\s_-]+)?\d+/g) || []).some(function(w) { return +w.replace(/\D+/g, '') === +vlan[1]; });
 		return q.split(/\s+/).every(function(w) {
+			/* In All a whole kind word takes precedence over names such as wifi-bridge. */
+			if (mixed && w === 'wired') return typeof c.port === 'string';
+			if (mixed && (w === 'wifi' || w === 'wi-fi')) return typeof c.port !== 'string';
 			if (hay.indexOf(w) >= 0) return true;
 			var d = w.replace(/[:.-]/g, '');
 			return d.length >= 4 && /^[0-9a-f]+$/.test(d) && digits.indexOf(d) >= 0;
