@@ -537,12 +537,18 @@ percent smaller than the text around it so it looks the same size.
   characters at most): `tkip`, `tkip+aes` or `tkip+ccmp` makes an
   otherwise normal protocol weak, and networks are grouped by name,
   protocol label and rating. The
-  Clients tile lists Wi-Fi stations or wired hosts, switched in its head
-  where a device has both, and folds its quick filters (bands, active,
-  weak signal, new; per port for wired hosts) into a menu at the end of
-  the search box, the one in force shown as a tag in the box. Both lists
-  are in name order until a column's header is clicked; that pick is
-  kept per browser (`localStorage`), each list its own (#132: in order
+  Clients tile opens on Wi-Fi when available. Where the device has both
+  kinds, All lists stations and wired hosts together (#287). Link sorts
+  the displayed downlink rates and port speeds in the same units. Seen
+  sorts the time connected for stations and the time since a wired
+  host was last heard. In All, the whole words `wifi`, `wi-fi` and
+  `wired` filter by connection type, even in a search with other words.
+  A name such as `wifi-bridge` stays searchable as a name.
+  The Wi-Fi and Wired tabs keep their own quick
+  filters (bands, active, weak signal, new or per port) in a menu at
+  the end of the search box. The active filter appears as a tag.
+  Each list starts in name order until a column header is clicked.
+  The browser keeps that choice for each list in `localStorage` (#132: in order
   of live traffic the rows changed places at every poll). The cards of
   the narrow layout have no header and keep that order. Sorted by its
   Network column, a list that holds clients of two networks or more is
@@ -990,9 +996,13 @@ percent smaller than the text around it so it looks the same size.
   call and has no tile. LuCI's plugin reads the lease file, runs `nft`
   (and, through a shell, `iptables`) and then reads the host hints, on
   every call and inside rpcd: the view asks with the slow part of the
-  poll, at most every 30 s (maps change when a client asks, and the
-  time left runs on in the browser), and after an answer that took
-  over a second ten times as long, four minutes at most. The call is a
+  poll, normally every 30 s (maps change when a client asks, and the
+  time left runs on in the browser). After a reply that took over a
+  second it waits at least 30 s and ten times the call time, up to
+  four minutes. A quick reply with an error in place of the maps or
+  unreadable rules gets one retry at the next slow poll (#205).
+  Further unreadable replies keep the normal interval until a good
+  read, as does every reply on a low-power router. The call is a
   request of its own, and a poll waits for it 2 s at most, with the
   last answer meanwhile: a slow answer holds up neither the page's
   first paint nor a poll, no second call is made beside one that is
