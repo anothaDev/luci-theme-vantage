@@ -1964,7 +1964,8 @@ test('wired: a router without bridges does not report unavailable when AF_BRIDGE
 });
 
 test('device icons: the picker, replay and rpcd agree on manual appliance icons (#304)', { skip: NO_UCODE }, () => {
-	const ids = [ 'nas', 'vacuum', 'humidifier', 'printer3d', 'mediaserver', 'homeassistant', 'fridge', 'oven' ];
+	const ids = [ 'nas', 'vacuum', 'humidifier', 'printer3d', 'mediaserver', 'homeassistant', 'fridge', 'oven',
+		'netswitch', 'server', 'sbc', 'dish', 'cctv', 'doorbell', 'plug', 'thermostat', 'aircon', 'washer', 'solar', 'car', 'headphones', 'ereader' ];
 	const paths = load('vantage.kit').ICONS;
 	assert.equal(new Set(ids.map(id => JSON.stringify(paths[id]))).size, ids.length);
 	assert.deepEqual(names.ICONS, shim.ICONS);

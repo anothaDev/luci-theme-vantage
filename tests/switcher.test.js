@@ -85,7 +85,7 @@ class El {
 	getClientRects() { let n = this; for (; n && n.tagName; n = n.parentNode) if (n.hidden) return []; return [ 1 ]; }
 }
 
-function setup(dispatchpath, nodespec) {
+function setup(dispatchpath, nodespec, options = {}) {
 	const timers = [];
 	let now = 0, seq = 0, rootPx = 16;
 	/* window events: the palette asks whoever listens (vantage:palette) */
@@ -152,6 +152,15 @@ function setup(dispatchpath, nodespec) {
 		system: page('System', { system: page('System'), flash: page('Backup / Flash Firmware') }),
 		logout: page('Log out')
 	} } } };
+	if (options.dhcp) tree.children.admin.children.network = page('Network', {
+		dhcp: page(options.dhcp), ...(options.dns ? { dns: page('DNS') } : {})
+	});
+	const storage = options.storage || new Map();
+	const local = {
+		getItem: key => storage.get(key) || null,
+		setItem: (key, value) => storage.set(key, value),
+		removeItem: key => storage.delete(key)
+	};
 	const ui = { menu: {
 		load: () => ({ then() {} }),
 		getChildren: node => Object.keys((node && node.children) || {}).map(name => Object.assign({ name }, node.children[name]))
@@ -160,7 +169,7 @@ function setup(dispatchpath, nodespec) {
 	const rpc = { declare: () => () => Promise.resolve({}) };
 	const baseclass = { extend: proto => proto };
 
-	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'document', 'window', SRC)(baseclass, ui, rpc, {}, E, L, s => s, document, window);
+	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'document', 'window', 'localStorage', SRC)(baseclass, ui, rpc, {}, E, L, s => s, document, window, local);
 	const shell = Object.assign(Object.create(proto), {
 		root: new El(document, 'html'),
 		mqMobile: window.matchMedia(), mqNarrow: window.matchMedia(),
@@ -494,4 +503,50 @@ test('palette: no text of a provider entry is handed to E() as markup', () => {
 		assert.ok(s.shell.pal.list.textContent.includes('<b>5 GHz</b>'), q);
 	}
 	s.shell.closePalette();
+});
+
+test('navigation: pins follow the granted menu and survive a reload until explicitly removed', () => {
+	const key = 'vantage.nav.pins', route = 'status/realtime/load';
+	const storage = new Map([ [ key, JSON.stringify([ 'gone/hidden', 'logout', '__proto__' ]) ] ]);
+	const open = () => setup([ 'admin', 'status', 'overview' ], null, { storage });
+	const first = open();
+	assert.equal(first.shell.quick.hidden, true);
+	const star = first.document.querySelector('[data-pin="' + route + '"]');
+	assert.equal(star.getAttribute('aria-label'), 'Pin Load');
+	star.click();
+	assert.equal(star.getAttribute('aria-pressed'), 'true');
+	assert.equal(star.getAttribute('aria-label'), 'Unpin Load');
+	assert.deepEqual(JSON.parse(storage.get(key)), [ route ]);
+	const again = open();
+	assert.equal(again.shell.quick.hidden, false);
+	assert.equal(again.shell.quick.querySelector('a').getAttribute('href'), '/admin/' + route);
+	const remove = again.shell.quick.querySelector('.vt-unpin');
+	assert.equal(remove.getAttribute('aria-label'), 'Unpin Load');
+	remove.click();
+	assert.equal(again.shell.quick.hidden, true);
+	assert.equal(again.document.querySelector('[data-pin="' + route + '"]').getAttribute('aria-pressed'), 'false');
+	assert.deepEqual(JSON.parse(storage.get(key)), []);
+	storage.set(key, '{');
+	assert.equal(open().shell.quick.hidden, true);
+});
+
+test('navigation: combined DHCP and DNS, separate pages and restricted menus use different paths', () => {
+	const open = options => setup([ 'admin', 'network', 'dhcp' ], null, options);
+	const legacy = open({ dhcp: 'DHCP and DNS' });
+	const combined = legacy.document.querySelector('[data-route="network/dhcp"]');
+	assert.ok(combined.querySelector('[data-form-tab="leases"]'));
+	assert.equal(combined.querySelector('[data-form-tab="cache"]').getAttribute('href'), '/admin/network/dhcp#vt-tab=cache');
+	assert.equal(combined.querySelector('[data-form-tab="dnsmasq"]'), null);
+	for (const dns of [ true, false ]) {
+		const current = open({ dhcp: 'DHCP', dns });
+		const list = current.document.querySelector('[data-route="network/dhcp"]');
+		const toggle = list.querySelector('.vt-nav-expand');
+		assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+		toggle.click();
+		assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+		assert.equal(list.querySelector('[data-form-tab="dnsmasq/relay"]').getAttribute('href'), '/admin/network/dhcp#vt-tab=dnsmasq/relay');
+		assert.equal(list.querySelector('[data-form-tab="cache"]'), null);
+		const cache = current.document.querySelector('[data-form-tab="cache"]');
+		assert.equal(cache && cache.getAttribute('href'), dns ? '/admin/network/dns#vt-tab=cache' : null);
+	}
 });

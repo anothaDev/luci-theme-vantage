@@ -25,6 +25,7 @@ const callWirelessDevices = rpc.declare({ object: 'luci-rpc', method: 'getWirele
 
 const THEME_KEY = 'vantage.theme';
 const RAIL_KEY = 'vantage.rail';
+const PINS_KEY = 'vantage.nav.pins';
 const LOGIN_KEY = 'vantage.login';      /* read by the login page's login.js */
 /* the dashboard's network path backdrop (luci-app-vantage view/vantage/overview.js),
    picked here when the dashboard is installed; the dashboard listens for BACKDROP_EVENT */
@@ -150,6 +151,22 @@ const callLookRevert = rpc.declare({ object: 'uci', method: 'revert', params: [ 
 /* 24px stroke icons, drawn for this theme: constant [tag, attributes] lists,
    built with createElementNS (no markup parsing, no user data) */
 const ICONS = {
+	lanports: [ [ 'path', { d: 'M6 4h12v3h3v12H3V7h3zM7 15v4m3-4v4m4-4v4m3-4v4' } ] ],
+	apnode: [ [ 'path', { d: 'M4 10Q12 2 20 10M7 13q5-5 10 0M12 16v5' } ], [ 'circle', { cx: '12', cy: '16', r: '1.5' } ] ],
+	routes: [ [ 'path', { d: 'M6 16V4M3 7l3-3 3 3M6 16c0-6 10-2 10-8V5m-3 3 3-3 3 3' } ], [ 'circle', { cx: '6', cy: '18.5', r: '2.5' } ] ],
+	globe: [ [ 'circle', { cx: '12', cy: '12', r: '9' } ], [ 'path', { d: 'M3 12h18M12 3q8 9 0 18-8-9 0-18Z' } ] ],
+	wall: [ [ 'path', { d: 'M2.5 4.5h19v15h-19zM3 9.5h18M3 14.5h18M8 5v4m8-4v4m-4 1v4m-4 1v4m8-4v4' } ] ],
+	shell: [ [ 'path', { d: 'M3 5h18v14H3zM6.5 9l3 3-3 3m6.5 0h4' } ] ],
+	tune: [ [ 'path', { d: 'M3 7h3m5 0h10M3 17h10m5 0h3' } ], [ 'circle', { cx: '8.5', cy: '7', r: '2.5' } ], [ 'circle', { cx: '15.5', cy: '17', r: '2.5' } ] ],
+	calendar: [ [ 'path', { d: 'M4 6h16v15H4zM8 3v5m8-5v5M4 11h16M8 15h1m4 0h1' } ] ],
+	bulb: [ [ 'path', { d: 'M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8ZM10 21h4' } ] ],
+	backup: [ [ 'path', { d: 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5' } ] ],
+	reboot: [ [ 'path', { d: 'M5 8a8.5 8.5 0 1 1-1 7M4 3v6h6' } ] ],
+
+	unpin: [ [ 'path', { d: 'M6 6l12 12M6 18 18 6' } ] ],
+	star: [ [ 'path', { d: 'm12 2.5 2.9 6.1 6.7.9-4.9 4.7 1.2 6.8-5.9-3.3L6.1 21l1.2-6.8-4.9-4.7 6.7-.9Z' } ] ],
+	wireless: [ [ 'path', { d: 'M2 8q10-9 20 0M5 11.6Q12 5 19 11.6M8.2 15q3.8-3.7 7.6 0M11.5 18.5h1' } ] ],
+	forwarding: [ [ 'path', { d: 'M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4' } ] ],
 	dashboard: [ [ 'rect', { x: '3.5', y: '3.5', width: '7', height: '9', rx: '1.5' } ], [ 'rect', { x: '13.5', y: '3.5', width: '7', height: '5', rx: '1.5' } ], [ 'rect', { x: '13.5', y: '11.5', width: '7', height: '9', rx: '1.5' } ], [ 'rect', { x: '3.5', y: '15.5', width: '7', height: '5', rx: '1.5' } ] ],
 	status: [ [ 'path', { d: 'M3 12h3.5l2.5-6.5 5 13 2.5-6.5H21' } ] ],
 	system: [ [ 'rect', { x: '5.5', y: '5.5', width: '13', height: '13', rx: '2' } ], [ 'rect', { x: '9.5', y: '9.5', width: '5', height: '5', rx: '.8' } ], [ 'path', { d: 'M9.5 2.5v3M14.5 2.5v3M9.5 18.5v3M14.5 18.5v3M2.5 9.5h3M2.5 14.5h3M18.5 9.5h3M18.5 14.5h3' } ] ],
@@ -1213,7 +1230,67 @@ return baseclass.extend({
 			})
 			.filter(c => c.leaf || c.pages.length);
 
+		/* Before a form loads, offer shortcuts for known LuCI views. The
+		   loaded form takes precedence, including its translated labels. */
+		this.branchId = 0;
+		this.pageGlyph = {
+			network: 'lanports', wireless: 'wireless', vantage_aps: 'apnode', routes: 'routes', dhcp: 'forwarding', dns: 'globe',
+			diagnostics: 'status', firewall: 'wall', nftables: 'wall', overview: 'dashboard', processes: 'system', logs: 'page',
+			realtime: 'statistics', channel_analysis: 'wireless', system: 'tune', admin: 'vpn', startup: 'shell',
+			crontab: 'calendar', leds: 'bulb', flash: 'backup', reboot: 'reboot'
+		};
+		const tab = (key, title, subs) => ({ key, title, subs: subs || [] });
+		const section = (key, heading, title) => ({ key, heading: _(heading), title, subs: [] });
+		this.sections = {
+			'status/overview': [ section('system', 'System', _('System', 'vantage-theme')), section('memory', 'Memory', _('Memory', 'vantage-theme')), section('storage', 'Storage', _('Storage', 'vantage-theme')), section('network', 'Network', _('Network', 'vantage-theme')), section('leases', 'DHCP Leases', _('DHCP Leases', 'vantage-theme')), section('wireless', 'Wireless', _('Wireless', 'vantage-theme')) ],
+			'network/wireless': [ section('wireless', 'Wireless Overview', _('Wireless Overview', 'vantage-theme')), section('stations', 'Associated Stations', _('Associated Stations', 'vantage-theme')) ],
+			'network/vantage_aps': [ section('aps', 'Access points on this dashboard', _('Access points on this dashboard', 'vantage-theme')), section('routers', 'Routers that can read this access point', _('Routers that can read this access point', 'vantage-theme')) ],
+			'network/diagnostics': [ section('ping', 'Ping', _('Ping', 'vantage-theme')), section('traceroute', 'Traceroute', _('Traceroute', 'vantage-theme')), section('nslookup', 'Nslookup', _('Nslookup', 'vantage-theme')) ],
+			'network/firewall/overview': [ section('open', 'Open from the internet', _('Open from the internet', 'vantage-theme')), section('zones', 'Zones', _('Zones', 'vantage-theme')) ],
+			'network/firewall/zones': [ section('offload', 'Routing/NAT Offloading', _('Routing/NAT Offloading', 'vantage-theme')), section('zones', 'Zones', _('Zones', 'vantage-theme')) ]
+		};
+		this.tabHints = {
+			...this.sections,
+			'status/routes': [ tab('ipv4routing', _('IPv4 Routing', 'vantage-theme')), tab('ipv6routing', _('IPv6 Routing', 'vantage-theme')) ],
+			'status/nftables': [ tab('flow', _('Flow', 'vantage-theme')), tab('table', _('Rules table', 'vantage-theme')) ],
+			'system/system': [ tab('general', _('General Settings', 'vantage-theme')), tab('logging', _('Logging', 'vantage-theme')), tab('timesync', _('Time Synchronization', 'vantage-theme')), tab('language', _('Language and Style', 'vantage-theme')) ],
+			'network/network': [ tab('interface', _('Interfaces', 'vantage-theme')), tab('device', _('Devices', 'vantage-theme')), tab('globals', _('Global network options', 'vantage-theme')) ],
+			'network/routes': [ tab('route', _('Static IPv4 Routes', 'vantage-theme')), tab('route6', _('Static IPv6 Routes', 'vantage-theme')), tab('rule', _('IPv4 Rules', 'vantage-theme')), tab('rule6', _('IPv6 Rules', 'vantage-theme')) ],
+			'network/dhcp': [
+				tab('__leases__', _('Leases', 'vantage-theme')), tab('dnsmasq', _('dnsmasq', 'vantage-theme'), [
+					tab('dnsmasq/general', _('General', 'vantage-theme')), tab('dnsmasq/devices', _('Devices & Ports', 'vantage-theme')),
+					tab('dnsmasq/logging', _('Log', 'vantage-theme')), tab('dnsmasq/files', _('Files', 'vantage-theme')), tab('dnsmasq/relay', _('Relay', 'vantage-theme')),
+					tab('dnsmasq/tagsparent', _('Tags', 'vantage-theme'), [
+						tab('dnsmasq/tagsparent/matchtags', _('Match Tags', 'vantage-theme')), tab('dnsmasq/tagsparent/settags', _('Set Tags', 'vantage-theme')),
+						tab('dnsmasq/tagsparent/vc', _('VC', 'vantage-theme')), tab('dnsmasq/tagsparent/uc', _('UC', 'vantage-theme'))
+					]), tab('dnsmasq/pxe_tftp', _('PXE/TFTP', 'vantage-theme'))
+				])
+			],
+			'network/dns': [
+				tab('general', _('General', 'vantage-theme')), tab('cache', _('Cache', 'vantage-theme')), tab('devices', _('Devices & Ports', 'vantage-theme')),
+				tab('dnsrecords', _('DNS Records', 'vantage-theme'), [
+					tab('dnsrecords/hosts', _('Hostnames', 'vantage-theme')), tab('dnsrecords/srvhosts', _('SRV', 'vantage-theme')),
+					tab('dnsrecords/mxhosts', _('MX', 'vantage-theme')), tab('dnsrecords/cnamehosts', _('CNAME', 'vantage-theme')), tab('dnsrecords/dnsrr', _('DNS-RR', 'vantage-theme'))
+				]),
+				tab('dnssecopt', _('DNSSEC', 'vantage-theme')), tab('filteropts', _('Filter', 'vantage-theme')), tab('forward', _('Forwards', 'vantage-theme')),
+				tab('limits', _('Limits', 'vantage-theme')), tab('logging', _('Log', 'vantage-theme')), tab('files', _('Resolv & Hosts Files', 'vantage-theme')), tab('ipsets', _('IP Sets', 'vantage-theme'))
+			],
+			'system/startup': [ tab('init', _('Initscripts', 'vantage-theme')), tab('rc', _('Local Startup', 'vantage-theme')) ],
+			'system/flash': [ tab('Actions', _('Actions', 'vantage-theme')), tab('config', _('Configuration', 'vantage-theme')) ]
+		};
+
+		/* 24.10 combines DHCP and DNS. A missing DNS grant alone does
+		   not identify that view on a restricted 25.12 login. */
+		const network = admin.children.network;
+		const dhcp = network && network.children && network.children.dhcp;
+		if (dhcp && dhcp.title === 'DHCP and DNS') {
+			const combined = this.tabHints['network/dns'].slice();
+			combined.splice(combined.findIndex(t => t.key === 'ipsets'), 0, tab('leases', _('Static Leases', 'vantage-theme')));
+			combined.push(tab('relay', _('Relay', 'vantage-theme')), tab('pxe_tftp', _('PXE/TFTP', 'vantage-theme')));
+			this.tabHints['network/dhcp'] = combined;
+		}
 		this.renderRail();
+		this.watchPageTabs();
 		this.renderCrumbs();
 		this.renderTabs();
 		this.buildIndex();
@@ -1224,6 +1301,364 @@ return baseclass.extend({
 		return this.root.getAttribute('data-rail') === 'pinned' && !this.mqNarrow.matches;
 	},
 
+	/* Native tab controls are local to the loaded form. A destination
+	   from another page is checked again once that form exists. */
+	watchPageTabs() {
+		const view = document.getElementById('view');
+		if (!view || this.missing || !window.MutationObserver || this.dp.length < 3) return;
+		const route = this.dp.slice(1, 4).join('/');
+		if (!this.granted.has(route)) return;
+		const sections = this.sections[route];
+		const jumps = () => {
+			const choices = new Map();
+			if (route === 'network/diagnostics') {
+				const inputs = view.querySelectorAll('.cbi-map .td > input[type="text"]');
+				if (inputs.length === 3) sections.forEach((s, i) => choices.set(s.key, inputs[i]));
+			}
+			else {
+				for (const h of view.querySelectorAll('h3')) {
+					if (!h.getClientRects().length || h.closest('.modal, [role=dialog]')) continue;
+					const label = Array.from(h.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || h.textContent.trim();
+					const entry = sections.find(s => s.heading === label || s.title === label);
+					if (entry) choices.set(entry.key, choices.has(entry.key) ? null : h);
+				}
+			}
+			return choices;
+		};
+		let queued = false;
+		const read = () => {
+			queued = false;
+			const menus = Array.from(view.querySelectorAll('ul.cbi-tabmenu')).filter(m =>
+				!m.closest('[role="dialog"],.modal') && !m.hidden);
+			if (!menus.length && !sections && !this.liveTabs && !this.tabHints[route]) return;
+			const groups = new Map(), path = n => {
+				const parts = [];
+				for (let e = n.parentElement; e && e !== view; e = e.parentElement)
+					if (e.hasAttribute('data-tab')) parts.unshift(e.getAttribute('data-tab'));
+				return parts.join('/');
+			};
+			for (const menu of menus) {
+				const key = path(menu);
+				if (!key && !menu.getClientRects().length) continue;
+				groups.set(key, groups.has(key) ? null : menu);
+			}
+			const controls = new Map();
+			const collect = (key, depth) => {
+				const menu = groups.get(key);
+				if (!menu || depth > 3) return [];
+				const tabs = [], seen = new Set();
+				for (const li of menu.children) {
+					const id = li.getAttribute('data-tab') || li.getAttribute('data-mode');
+					const a = li.querySelector('a');
+					if (!a || !id || li.hidden || li.style.display === 'none' || li.classList.contains('hidden') ||
+					    a.getAttribute('aria-disabled') === 'true' || (!key && !a.getClientRects().length)) continue;
+					if (!/^[a-zA-Z0-9_-]+$/.test(id)) continue;
+					if (seen.has(id)) return [];
+					seen.add(id);
+					const sub = key ? key + '/' + id : id;
+					controls.set(sub, a);
+					tabs.push({ key: sub, title: a.textContent.trim(), subs: collect(sub, depth + 1) });
+				}
+				return tabs.length > 1 ? tabs : [];
+			};
+			let tree = collect('', 1);
+			if (sections && !menus.length) {
+				const choices = jumps();
+				if (!choices.size && !this.liveTabs) return;
+				tree = sections.filter(t => choices.get(t.key));
+				for (const t of tree) controls.set(t.key, choices.get(t.key));
+			}
+			const sig = JSON.stringify(tree);
+			const rebuild = !this.liveTabs || this.liveTabs.sig !== sig;
+			this.liveTabs = { controls, sig, tree, route, jump: !!(sections && !menus.length), selected: this.liveTabs?.selected };
+			if (rebuild) {
+				for (const slot of document.querySelectorAll('.vt-form-parent')) {
+					if (slot.dataset.route === route && slot.isConnected) this.formBranch(slot, tree);
+				}
+			}
+			const hash = window.location.hash;
+			if (/^#vt-tab=[a-zA-Z0-9_/-]+$/.test(hash) && tree.length) {
+				const requested = hash.slice(8);
+				window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+				this.selectFormTab(requested, false);
+			}
+			this.syncPageTabs();
+		};
+		const refresh = () => {
+			if (!queued) { queued = true; window.requestAnimationFrame(read); }
+		};
+		const observer = new window.MutationObserver(changes => {
+			if (changes.some(c => c.target.closest('.cbi-tabmenu') || (c.type === 'childList' &&
+			    [...c.addedNodes, ...c.removedNodes].some(n => n.nodeType === 1 && (n.matches('.cbi-tabmenu') || n.querySelector('.cbi-tabmenu') ||
+			        (sections && (n.matches('h3,input') || n.querySelector('h3,input')))))))) refresh();
+		});
+		observer.observe(view, { subtree: true, childList: true, attributes: true, attributeFilter: [ 'class', 'style', 'hidden' ] });
+		window.addEventListener('hashchange', refresh);
+		document.addEventListener('dependency-update', refresh);
+		refresh();
+	},
+
+	selectFormTab(key, fromNav) {
+		const tabs = this.liveTabs;
+		if (!tabs || !tabs.controls.has(key)) return;
+		if (tabs.jump) {
+			const target = tabs.controls.get(key);
+			if (!target.isConnected || !target.getClientRects().length) return;
+			tabs.selected = key;
+			if (fromNav && !this.fly.hidden && !this.switchOpen()) this.closeFlyout(false);
+			if (target.tagName === 'H3') target.tabIndex = -1;
+			target.focus({ preventScroll: true });
+			target.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+			this.syncPageTabs();
+			return;
+		}
+		let path = '';
+		for (const id of key.split('/')) {
+			path = path ? path + '/' + id : id;
+			const a = tabs.controls.get(path);
+			if (!a || !a.isConnected || !a.getClientRects().length) break;
+			if (!a.parentNode.classList.contains('cbi-tab')) a.click();
+		}
+		this.syncPageTabs();
+		if (fromNav && !this.fly.hidden && !this.switchOpen()) this.closeFlyout(true);
+	},
+
+	syncPageTabs() {
+		const live = this.liveTabs;
+		if (!live) return;
+		for (const el of document.querySelectorAll('.vt-form-parent')) {
+			if (el.dataset.route !== live.route) continue;
+			let active = el.firstElementChild.querySelector('a');
+			const previous = el.querySelector('[aria-current]');
+			for (const a of el.querySelectorAll('[data-form-tab]')) {
+				const target = live.controls.get(a.dataset.formTab);
+				if (target && target.getClientRects().length && (live.jump ? live.selected === a.dataset.formTab : target.parentNode.classList.contains('cbi-tab'))) active = a;
+			}
+			if (previous === active) continue;
+			if (previous) previous.removeAttribute('aria-current');
+			active.setAttribute('aria-current', active.dataset.formTab ? 'location' : 'page');
+			if (active.dataset.formTab && (live.jump || active.dataset.formTab !== live.tree[0]?.key)) {
+				for (let parent = active.closest('.vt-nav-tabs'); parent; parent = parent.parentNode.closest('.vt-nav-tabs'))
+					parent.parentNode._reveal(true, false);
+			}
+		}
+	},
+
+	/* A mouse needs to settle over the label. Layout changes and a fast
+	   pass across the rail should never choose another group. */
+	branch(item, row, button, sub, open, rail) {
+		let timer = null, motion = null, transient = false;
+		const cancel = () => { window.clearTimeout(timer); timer = null; };
+		const show = (next, hover, instant) => {
+			cancel();
+			transient = next && !!hover;
+			if (next === item._expanded && !instant) return;
+			item._expanded = next;
+			const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const animate = !instant && !reduced && sub.animate && sub.isConnected && sub.parentNode.getClientRects().length;
+			const start = animate && !sub.hidden ? sub.getBoundingClientRect().height : 0;
+			const opacity = motion ? getComputedStyle(sub).opacity : (start ? 1 : 0);
+			if (motion) { motion.cancel(); motion = null; }
+			item.classList.toggle(rail ? 'is-expanded' : 'vt-open', next);
+			item.classList.toggle('vt-folding', !next && !!animate);
+			button.setAttribute('aria-expanded', String(next));
+			sub.hidden = false;
+			sub.inert = !next;
+			const finish = () => {
+				motion = null;
+				item.classList.remove('vt-folding');
+				sub.hidden = !next;
+				sub.style.removeProperty?.('overflow');
+				if (!next || instant || !sub.isConnected) return;
+				/* Keep the trigger and the first few children visible inside
+				   the navigation, leaving the page behind it stationary. */
+				const list = item.closest('.vt-rail-list, .vt-fly-list');
+				if (list && sub.getClientRects().length) {
+					const box = list.getBoundingClientRect(), r = row.getBoundingClientRect();
+					const room = Math.min(sub.scrollHeight, r.height * 3);
+					const dy = Math.min(r.top - box.top - 6, r.bottom + room - box.bottom + 6);
+					if (dy > 0) list.scrollBy({ top: dy, behavior: reduced ? 'instant' : 'smooth' });
+				}
+			};
+			if (!animate) { finish(); return; }
+			const end = next ? sub.scrollHeight : 0;
+			sub.style.setProperty('overflow', 'clip');
+			motion = sub.animate([
+				{ height: Number(start) + 'px', opacity: Number(opacity) },
+				{ height: Number(end) + 'px', opacity: next ? 1 : 0 }
+			], { duration: next ? 195 : 150, easing: 'cubic-bezier(.22,.78,.26,1)' });
+			motion.onfinish = finish;
+		};
+		item._clear = () => {
+			cancel();
+			if (motion) motion.cancel();
+			row.removeEventListener('pointermove', hover);
+			row.removeEventListener('pointerleave', cancel);
+			row.removeEventListener('pointerdown', cancel);
+		};
+		item._reveal = show;
+		item._dismiss = () => { cancel(); if (transient && !item.contains(document.activeElement)) show(false); };
+		const hover = ev => {
+			if (ev.pointerType !== 'mouse' || this.mqMobile.matches || item._expanded || timer ||
+			    ev.buttons || (rail && !this.isPinned()) || ev.target.closest('.vt-nav-pin')) return;
+			timer = window.setTimeout(() => {
+				timer = null;
+				if (row.isConnected && row.matches(':hover') && (!rail || this.isPinned()) &&
+				    !row.querySelector('.vt-nav-pin:hover')) show(true, true);
+			}, 185);
+		};
+		row.addEventListener('pointermove', hover);
+		row.addEventListener('pointerleave', cancel);
+		row.addEventListener('pointerdown', cancel);
+		if (!rail) button.addEventListener('click', () => show(!item._expanded));
+		show(open, false, true);
+	},
+
+	formBranch(item, tree) {
+		const route = item.getAttribute('data-route'), parent = item.children[0];
+		const wasOpen = item._expanded;
+		if (item._clear) item._clear();
+		item._clear = null;
+		const old = parent.querySelector('.vt-nav-expand');
+		if (old) { old.remove(); item.lastElementChild.remove(); }
+		item.classList.remove('vt-open', 'vt-has-kids');
+		if (!tree.length) {
+			item._reveal = item._dismiss = null;
+			item._expanded = false;
+			return;
+		}
+		const draw = (slot, row, nodes, open) => {
+			const id = 'vt-branch-' + (++this.branchId);
+			const b = E('button', { type: 'button', 'class': 'vt-nav-expand', 'aria-label': _('%s tabs', 'vantage-theme').format(row.querySelector('a').textContent),
+				'aria-controls': id }, [ svg('caret', 14) ]);
+			const ul = E('ul', { 'class': 'vt-nav-tabs', id });
+			for (const node of nodes) {
+				const link = E('a', { 'class': 'vt-nav-page vt-form-tab', 'data-form-tab': node.key,
+					'href': L.url('admin', ...item._segs) + '#vt-tab=' + encodeURIComponent(node.key).replace(/%2F/g, '/') }, [ node.title ]);
+				const child = E('div', { 'class': 'vt-nav-row' }, [ link ]);
+				const li = E('li', {}, [ child ]);
+				link.addEventListener('click', ev => {
+					if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.button) return;
+					if (this.liveTabs?.route !== route) return;
+					ev.preventDefault();
+					if (node.subs.length) li._reveal(true);
+					this.selectFormTab(node.key, true);
+				});
+				if (node.subs.length) draw(li, child, node.subs, false);
+				ul.appendChild(li);
+			}
+			row.appendChild(b);
+			slot.classList.add('vt-has-kids');
+			slot.appendChild(ul);
+			this.branch(slot, row, b, ul, open, false);
+		};
+		draw(item, parent, tree, !!wasOpen);
+	},
+
+	pageList(cat, inline) {
+		const ul = E('ul', { 'class': inline ? 'vt-rail-sub' : 'vt-fly-list', 'role': 'list' });
+		const parentId = 'vt-pages-' + this.cats.indexOf(cat);
+		if (inline) ul.setAttribute('id', parentId);
+		cat.pages.forEach((p, i) => {
+			const cur = !this.missing && this.dp[1] === cat.name && this.dp[2] === p.name;
+			const page = [ cat.name, p.name ];
+			const row = (segs, title, active, isSub) => {
+				const a = E('a', { 'href': L.url('admin', ...segs), 'class': inline || isSub ? 'vt-nav-page' : 'vt-fly-link', 'aria-current': active ? 'page' : null }, isSub ? [ title ] : [ svg(this.pageGlyph[p.name] || 'page', 16), E('span', {}, [ title ]) ]);
+				return E('div', { 'class': 'vt-nav-row' }, [ a, this.bookmark(segs, title) ]);
+			};
+			const connect = (item, head, segs) => {
+				const route = segs.join('/');
+				item.classList.add('vt-form-parent');
+				item.setAttribute('data-route', route);
+				item._segs = segs;
+				head.querySelector('a').addEventListener('click', ev => {
+					const live = this.liveTabs;
+					if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.button || live?.route !== route || !live.tree.length) return;
+					ev.preventDefault();
+					item._reveal(true);
+					this.selectFormTab(live.tree[0].key, true);
+				});
+				const tabs = this.liveTabs?.route === route ? this.liveTabs.tree : this.tabHints[route];
+				if (tabs && tabs.length) this.formBranch(item, tabs);
+			};
+			const top = row(page, p.title, cur && !p.subs.length, false);
+			const item = E('li', { 'data-route': page.join('/') }, [ top ]);
+			if (p.subs.length) {
+				const id = parentId + '-' + i + (inline ? '-inline' : '-float');
+				const sub = E('ul', { 'class': 'vt-nav-tabs', 'id': id });
+				const button = E('button', { type: 'button', 'class': 'vt-nav-expand', 'aria-label': _('%s pages', 'vantage-theme').format(p.title), 'aria-controls': id }, [ svg('caret', 14) ]);
+				p.subs.forEach(s => {
+					const keys = page.concat(s.name), here = cur && s.name === this.dp[3];
+					const line = row(keys, s.title, here, true);
+					const li = E('li', {}, [ line ]);
+					connect(li, line, keys);
+					sub.appendChild(li);
+				});
+				top.appendChild(button);
+				item.classList.add('vt-has-kids');
+				item.appendChild(sub);
+				this.branch(item, top, button, sub, cur, false);
+			}
+			else connect(item, top, page);
+			ul.appendChild(item);
+		});
+		return ul;
+	},
+
+	bookmark(segs, title) {
+		const key = segs.join('/');
+		const b = E('button', { 'class': 'vt-nav-pin', type: 'button', 'data-pin': key }, [ svg('star', 14) ]);
+		b._syncPin = () => {
+			const pinned = this.pins.has(key);
+			const label = (pinned ? _('Unpin %s', 'vantage-theme') : _('Pin %s', 'vantage-theme')).format(title);
+			b.setAttribute('aria-pressed', String(pinned));
+			b.setAttribute('aria-label', label);
+			b.setAttribute('title', label);
+		};
+		b._syncPin();
+		b.addEventListener('click', () => {
+			if (this.pins.has(key)) this.pins.delete(key);
+			else this.pins.add(key);
+			storageSet(PINS_KEY, JSON.stringify(Array.from(this.pins)));
+			this.renderQuick();
+			document.querySelectorAll('.vt-nav-pin').forEach(el => el._syncPin());
+		});
+		return b;
+	},
+
+	renderQuick() {
+		const slot = this.quick;
+		slot.textContent = '';
+		slot.hidden = !this.pins.size;
+		if (slot.hidden) return;
+		slot.appendChild(E('span', { 'class': 'vt-quick-heading' }, [ _('Pinned', 'vantage-theme') ]));
+		for (const key of this.pins) {
+			const entry = this.granted.get(key);
+			if (!entry) continue;
+			const icon = key === 'network/firewall/forwards' ? 'forwarding' : this.pageGlyph[entry.segs[1]] || 'page';
+			const link = E('a', { href: L.url('admin', ...entry.segs), 'aria-label': entry.label }, [ svg(icon, 16), E('span', {}, [ entry.title ]) ]);
+			const remove = E('button', { type: 'button', 'class': 'vt-unpin', 'aria-label': _('Unpin %s', 'vantage-theme').format(entry.title), title: _('Unpin %s', 'vantage-theme').format(entry.title) }, [ svg('unpin', 16) ]);
+			remove.addEventListener('click', () => {
+				const next = remove.parentNode.nextElementSibling || remove.parentNode.previousElementSibling;
+				const focus = next && next.querySelector('a');
+				this.pins.delete(key);
+				storageSet(PINS_KEY, JSON.stringify(Array.from(this.pins)));
+				document.querySelectorAll('.vt-nav-pin').forEach(el => el._syncPin());
+				remove.parentNode.remove();
+				slot.hidden = !this.pins.size;
+				(focus || document.querySelector('.vt-rail-link')).focus();
+			});
+			slot.appendChild(E('div', { 'class': 'vt-nav-row' }, [ link, remove ]));
+		}
+	},
+
+	placeMenu() {
+		if (!this.openLink || this.fly.hidden || this.switchOpen() || this.mqMobile.matches) return;
+		const top = this.openLink.getBoundingClientRect().top;
+		const height = this.fly.querySelector('.vt-fly-head').offsetHeight + this.fly.querySelector('.vt-fly-list').scrollHeight + 2;
+		this.fly.style.setProperty('--vt-menu-y', Math.max(8, Math.min(top - 3, window.innerHeight - height - 8)) + 'px');
+	},
+
 	renderRail() {
 		const list = document.getElementById('vt-rail-list');
 		const fly = document.getElementById('vt-flyout');
@@ -1232,6 +1667,21 @@ return baseclass.extend({
 		this.fly = fly;
 		this.scrim = document.getElementById('vt-scrim');
 		list.textContent = '';
+		this.granted = new Map();
+		for (const cat of this.cats) for (const p of cat.pages) {
+			const segs = [ cat.name, p.name ];
+			this.granted.set(segs.join('/'), { segs, title: p.title, label: cat.title + ' / ' + p.title });
+			for (const tab of p.subs) {
+				const keys = segs.concat(tab.name);
+				this.granted.set(keys.join('/'), { segs: keys, title: tab.title, label: p.title + ' / ' + tab.title });
+			}
+		}
+		const read = storageGet(PINS_KEY);
+		let saved;
+		try { saved = JSON.parse(read || '[]'); } catch (e) {}
+		this.pins = new Set((Array.isArray(saved) ? saved : []).filter(key => this.granted.has(key)));
+		this.quick = E('li', { 'class': 'vt-quick' });
+		this.renderQuick();
 
 		for (const cat of this.cats) {
 			const active = this.dp[1] === cat.name;
@@ -1239,14 +1689,14 @@ return baseclass.extend({
 			let link;
 
 			if (cat.leaf) {
-				link = E('a', { 'class': 'vt-rail-link', 'href': L.url('admin', cat.name), 'aria-current': active ? 'page' : null, 'title': cat.title }, [
+				link = E('a', { 'class': 'vt-rail-link', 'href': L.url('admin', cat.name), 'aria-current': active ? 'page' : null, 'aria-label': cat.title }, [
 					svg(cat.icon), E('span', { 'class': 'vt-rail-label' }, [ cat.title ])
 				]);
 			}
 			else {
 				link = E('button', {
 					'type': 'button', 'class': 'vt-rail-link', 'aria-expanded': 'false', 'aria-controls': 'vt-flyout',
-					'aria-current': active ? 'true' : null, 'title': cat.title
+					'aria-current': active ? 'true' : null, 'aria-label': cat.title
 				}, [ svg(cat.icon), E('span', { 'class': 'vt-rail-label' }, [ cat.title ]), svg('caret', 14) ]);
 				link.lastChild.setAttribute('class', 'vt-rail-caret');
 
@@ -1267,12 +1717,8 @@ return baseclass.extend({
 					this.scheduleClose();
 				});
 
-				/* pinned rail: inline pages */
-				const sub = E('ul', { 'class': 'vt-rail-sub' });
-				for (const p of cat.pages) {
-					const cur = this.dp[1] === cat.name && this.dp[2] === p.name;
-					sub.appendChild(E('li', {}, E('a', { 'href': L.url('admin', cat.name, p.name), 'aria-current': cur ? 'page' : null }, [ p.title ])));
-				}
+				const sub = this.pageList(cat, true);
+				this.branch(li, link, link, sub, active, true);
 				li.appendChild(link);
 				li.appendChild(sub);
 				list.appendChild(li);
@@ -1283,6 +1729,36 @@ return baseclass.extend({
 			list.appendChild(li);
 		}
 
+		list.insertBefore(this.quick, list.children[1] || null);
+		let leave;
+		list.addEventListener('pointerenter', () => window.clearTimeout(leave));
+		list.addEventListener('pointerleave', ev => {
+			if (ev.pointerType !== 'mouse') return;
+			leave = window.setTimeout(() => {
+				list.querySelectorAll('li').forEach(li => { if (li._dismiss) li._dismiss(); });
+			}, 275);
+		});
+		const navKeys = ev => {
+			const row = ev.target.closest('.vt-nav-row');
+			if (!row) return;
+			const li = row.parentNode;
+			if (ev.key === 'ArrowRight' && li._reveal) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				li._reveal(true);
+				li.lastElementChild.querySelector('a')?.focus();
+			}
+			else if (ev.key === 'ArrowLeft' || ev.key === 'Escape') {
+				const branch = li._expanded ? li : row.closest('.vt-nav-tabs')?.parentNode;
+				if (!branch || !branch._reveal) return;
+				ev.preventDefault();
+				ev.stopPropagation();
+				branch._reveal(false);
+				branch.firstElementChild.querySelector('.vt-nav-expand')?.focus();
+			}
+		};
+		list.addEventListener('keydown', navKeys);
+		fly.addEventListener('keydown', navKeys);
 		list.addEventListener('keydown', ev => this.handleRailKeys(ev, list));
 
 		fly.addEventListener('pointerenter', () => this.cancelClose());
@@ -1300,24 +1776,48 @@ return baseclass.extend({
 		});
 
 		const pin = document.getElementById('vt-rail-pin');
-		if (pin) {
-			const sync = () => {
-				const pinned = this.root.getAttribute('data-rail') === 'pinned';
-				pin.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+		let pref = storageGet(RAIL_KEY);
+		const caption = E('span', { 'class': 'vt-rail-label' });
+		const sync = () => {
+			window.clearTimeout(this.openTimer);
+			this.closeFlyout(false);
+			const pinned = !this.mqNarrow.matches && pref === 'pinned';
+			if (pinned) this.root.setAttribute('data-rail', 'pinned');
+			else if (this.root.getAttribute('data-rail') === 'pinned') this.root.removeAttribute('data-rail');
+			for (const li of list.querySelectorAll('.vt-rail-item')) {
+				const button = li.querySelector('button.vt-rail-link');
+				if (!button) continue;
+				if (li._expanded !== undefined) li._reveal(li._expanded, false, true);
+				button.setAttribute('aria-controls', pinned ? li.querySelector('.vt-rail-sub').id : 'vt-flyout');
+				button.setAttribute('aria-expanded', String(pinned && li.classList.contains('is-expanded')));
+			}
+			if (pin) {
 				const label = pinned ? _('Collapse navigation') : _('Expand navigation');
+				caption.textContent = label;
+				pin.setAttribute('aria-pressed', String(pinned));
 				pin.setAttribute('aria-label', label);
 				pin.setAttribute('title', label);
-			};
+			}
+		};
+		if (pin) {
+			pin.appendChild(caption);
 			pin.addEventListener('click', () => {
-				const pinned = this.root.getAttribute('data-rail') === 'pinned';
-				if (pinned) this.root.removeAttribute('data-rail');
-				else this.root.setAttribute('data-rail', 'pinned');
-				storageSet(RAIL_KEY, pinned ? null : 'pinned');
-				this.closeFlyout(false);
+				pref = this.isPinned() ? null : 'pinned';
+				storageSet(RAIL_KEY, pref);
 				sync();
 			});
-			sync();
 		}
+		sync();
+		this.mqNarrow.addEventListener('change', sync);
+		this.mqMobile.addEventListener('change', sync);
+		window.addEventListener('resize', () => this.placeMenu());
+		if (this.isPinned()) window.requestAnimationFrame(() => {
+			const active = list.querySelector('a[aria-current="page"]');
+			if (active) {
+				const r = active.getBoundingClientRect(), l = list.getBoundingClientRect();
+				if (r.bottom > l.bottom) list.scrollTop += r.bottom - l.bottom + 8;
+			}
+		});
 
 		/* phones: the bar scrolls sideways, and each page load (or switch to
 		   the bottom bar) starts it at its first entry */
@@ -1340,8 +1840,7 @@ return baseclass.extend({
 
 	handleRailClick(ev, cat, li, link) {
 		if (this.isPinned()) {
-			li.classList.toggle('is-expanded');
-			link.setAttribute('aria-expanded', li.classList.contains('is-expanded') ? 'true' : 'false');
+			li._reveal(!li._expanded);
 			return;
 		}
 		if (!this.fly.hidden && this.fly.getAttribute('data-cat') === cat.name && ev.detail !== 0 && !this.mqMobile.matches && ev.pointerType !== 'touch') {
@@ -1358,7 +1857,22 @@ return baseclass.extend({
 	handleRailKeys(ev, list) {
 		const links = Array.prototype.slice.call(list.querySelectorAll('.vt-rail-link'));
 		const i = links.indexOf(document.activeElement);
+		if (ev.defaultPrevented) return;
+		if (this.isPinned() && ['ArrowDown', 'ArrowUp'].includes(ev.key)) {
+			const targets = Array.from(list.querySelectorAll('.vt-rail-link, .vt-nav-row > a')).filter(n => n.getClientRects().length && !n.closest('[inert]'));
+			const from = targets.indexOf(document.activeElement);
+			if (from >= 0) {
+				ev.preventDefault();
+				targets[(from + (ev.key === 'ArrowUp' ? -1 : 1) + targets.length) % targets.length].focus();
+				return;
+			}
+		}
 		if (i < 0) return;
+		if (this.isPinned() && links[i].tagName === 'BUTTON' && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+			ev.preventDefault();
+			links[i].parentNode._reveal(ev.key === 'ArrowRight');
+			return;
+		}
 		const vertical = !this.mqMobile.matches;
 		const next = vertical ? 'ArrowDown' : 'ArrowRight';
 		const prev = vertical ? 'ArrowUp' : 'ArrowLeft';
@@ -1381,7 +1895,8 @@ return baseclass.extend({
 	},
 
 	handleFlyKeys(ev) {
-		const links = Array.prototype.slice.call(this.fly.querySelectorAll('a'));
+		if (ev.defaultPrevented) return;
+		const links = Array.prototype.slice.call(this.fly.querySelectorAll('a,button')).filter(el => el.getClientRects().length);
 		const i = links.indexOf(document.activeElement);
 		const isSwitch = this.switchOpen();
 		if (ev.key === 'Escape' || (ev.key === 'ArrowLeft' && !isSwitch && !this.mqMobile.matches)) {
@@ -1450,22 +1965,7 @@ return baseclass.extend({
 			fly.appendChild(E('div', { 'class': 'vt-fly-head' }, [
 				E('span', { 'class': 'vt-fly-title', 'id': 'vt-fly-title' }, [ cat.title ])
 			]));
-			const ul = E('ul', { 'class': 'vt-fly-list', 'role': 'list' });
-			for (const p of cat.pages) {
-				const cur = this.dp[1] === cat.name && this.dp[2] === p.name;
-				const item = E('li', {}, E('a', { 'class': 'vt-fly-link', 'href': L.url('admin', cat.name, p.name), 'aria-current': cur ? 'page' : null }, [
-					E('span', {}, [ p.title ])
-				]));
-				if (p.subs.length > 1) {
-					const sub = E('ul', { 'class': 'vt-fly-sub' });
-					for (const s of p.subs) {
-						const scur = cur && this.dp[3] === s.name;
-						sub.appendChild(E('li', {}, E('a', { 'href': L.url('admin', cat.name, p.name, s.name), 'aria-current': scur ? 'page' : null }, [ s.title ])));
-					}
-					item.appendChild(sub);
-				}
-				ul.appendChild(item);
-			}
+			const ul = this.pageList(cat, false);
 			fly.appendChild(ul);
 			fly.setAttribute('data-cat', cat.name);
 			fly.setAttribute('role', 'region');
@@ -1484,8 +1984,21 @@ return baseclass.extend({
 		fly.hidden = false;
 		if (this.scrim) this.scrim.hidden = !this.mqMobile.matches;
 
+		this.syncPageTabs();
+		this.placeMenu();
+		const here = fly.querySelector('[aria-current]');
+		if (here) for (let n = here.closest('.vt-nav-tabs'); n; n = n.parentNode.closest('.vt-nav-tabs')) n.parentNode._reveal(true, false, true);
+		if (here && this.mqMobile.matches) {
+			const panel = fly.querySelector('.vt-fly-list');
+			const show = () => {
+				if (!panel.isConnected) return;
+				const dy = here.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom;
+				if (dy > 0) panel.scrollTop += dy + 6;
+			};
+			window.requestAnimationFrame(show);
+		}
 		if (focusFirst) {
-			const first = fly.querySelector('a[aria-current]') || fly.querySelector('a');
+			const first = here || fly.querySelector('a');
 			if (first) first.focus();
 		}
 	},

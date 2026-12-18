@@ -1880,6 +1880,8 @@ html[data-darkmode="true"] .vt-app {
 	color: var(--vt-text); font: inherit; font-size: var(--vt-fs-md); font-weight: var(--vt-fw-regular); box-shadow: none;   /* the label around it is semibold */
 }
 .vt-app .vt-rename .vt-rename-input:focus { outline: none; border-color: var(--vt-focus); box-shadow: var(--vt-focus-ring); }
+.vt-app .vt-icon-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; justify-content: space-between; color: var(--vt-text-2); font-weight: var(--vt-fw-semibold); font-size: var(--vt-fs-sm); }
+.vt-app .vt-icon-name { color: var(--vt-text); font-weight: var(--vt-fw-medium); overflow-wrap: anywhere; }
 .vt-app .vt-icon-picks { display: flex; flex-wrap: wrap; gap: .25rem; }
 .vt-app .vt-icon-pick {
 	display: inline-flex; align-items: center; justify-content: center; width: var(--vt-ctl); height: var(--vt-ctl); padding: 0; margin: 0;

@@ -482,15 +482,35 @@ var METHODS = {
 			'placeholder': o.placeholder, 'aria-label': o.label });
 		input.value = o.value;
 		var labels = {
+			ap: _('ap', 'vantage-icon'), phone: _('phone', 'vantage-icon'), laptop: _('laptop', 'vantage-icon'),
+			tablet: _('tablet', 'vantage-icon'), desktop: _('desktop', 'vantage-icon'), tv: _('tv', 'vantage-icon'),
+			speaker: _('speaker', 'vantage-icon'), printer: _('printer', 'vantage-icon'), camera: _('camera', 'vantage-icon'),
+			console: _('console', 'vantage-icon'), watch: _('watch', 'vantage-icon'), iot: _('iot', 'vantage-icon'),
+			router: _('router', 'vantage-icon'), device: _('device', 'vantage-icon'),
 			nas: _('NAS'), vacuum: _('Robot vacuum'), humidifier: _('Humidifier'), printer3d: _('3D printer'),
-			mediaserver: _('Media server'), homeassistant: _('Home Assistant'), fridge: _('Refrigerator'), oven: _('Oven')
+			mediaserver: _('Media server'), homeassistant: _('Home Assistant'), fridge: _('Refrigerator'), oven: _('Oven'),
+			netswitch: _('Network switch'), server: _('Rack server'), sbc: _('Single-board computer'),
+			dish: _('Satellite dish'), cctv: _('Security camera'), doorbell: _('Video doorbell'),
+			plug: _('Smart plug'), thermostat: _('Thermostat'), aircon: _('Air conditioner'),
+			washer: _('Washing machine'), solar: _('Solar panel'), car: _('Car'),
+			headphones: _('Headphones'), ereader: _('E-reader')
 		};
+		var iconName = E('span', { 'class': 'vt-icon-name' });
+		function showIcon(id) {
+			txt(iconName, id ? (labels[id] || id) : _('Automatic'));
+		}
+		showIcon(chosen.icon);
 		var iconBtns = o.icons.map(function(ic) {
 			var label = labels[ic] || ic;
 			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'data-icon': ic,
 				'title': label, 'aria-label': label, 'aria-pressed': String(chosen.icon === ic),
+				'mouseenter': function() { showIcon(ic); },
+				'mouseleave': function() { showIcon(chosen.icon); },
+				'focus': function() { showIcon(ic); },
+				'blur': function() { showIcon(chosen.icon); },
 				'click': function(ev) {
 					chosen.icon = chosen.icon === ic ? null : ic;
+					showIcon(chosen.icon);
 					iconBtns.forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-icon') === chosen.icon)); });
 				} }, [ icon(ic) ]);
 		});
@@ -527,6 +547,7 @@ var METHODS = {
 			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); }
 		} }, [
 			E('label', { 'class': 'vt-rename-label' }, [ _('Name'), input ]),
+			E('div', { 'class': 'vt-icon-caption' }, [ E('span', {}, [ _('Icon') ]), iconName ]),
 			E('div', { 'class': 'vt-icon-picks', 'role': 'group', 'aria-label': o.group }, iconBtns),
 			err,
 			E('div', { 'class': 'vt-rename-actions' }, [

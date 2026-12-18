@@ -58,6 +58,18 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
 - **Icon rail** (left, 56 px) with the top-level categories from
   `ui.menu`; hover/click opens a **flyout** of that category's pages;
   the rail can be pinned open with labels (remembered per browser).
+  A category or page with children expands after a short mouse hover
+  or with its arrow button. On touch screens use the button. Right and
+  left arrow keys open and close a branch. Reduced motion skips the
+  animation. The star pins a page to the expanded rail and the × beside
+  it removes it. Only paths still present in the current login's menu
+  are eligible. The browser stores route keys, never page labels.
+  Shortcuts to common LuCI tabs use the combined DHCP and DNS page on
+  24.10 and the separate views on 25.12. On the loaded page, the actual
+  tab controls and translated headings decide which targets are available.
+  Ambiguous groups have no shortcuts. Selecting a tab on the same form
+  preserves changes in progress. Diagnostics shortcuts focus an input
+  without submitting it.
 - **Top bar**: breadcrumb (Category › Page › Tab; a crumb that only
   repeats the one before it, "System › System", is shown once, with the
   deeper link), **command palette**
