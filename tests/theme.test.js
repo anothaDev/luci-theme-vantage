@@ -2277,3 +2277,28 @@ test('Low-power router settles only Vantage navigation and leaves saved selectio
 	shell.applyPower();
 	assert.deepEqual(calls, [ 'finish', 'vantage:power', 'low', 'low', 'vantage:power', 'normal' ]);
 });
+
+test('page transitions: skip logout, unknown destinations, other origins and Low-power router', () => {
+	const start = src.indexOf('function leaveShell(ev)');
+	const end = src.indexOf('function setupTabGlide()', start);
+	assert.ok(start > 0 && end > start);
+	const host = 'https://router.example';
+	let power = 'normal';
+	const leave = new Function('L', 'window', 'document', src.slice(start, end) + '\nreturn leaveShell;')(
+		{ url: name => '/luci/' + name },
+		{ location: { href: host + '/luci/admin/network/dhcp' } },
+		{ documentElement: { getAttribute: key => key === 'data-vt-power' ? power : null } }
+	);
+	leave({});
+	const skipped = url => {
+		let count = 0;
+		leave({ activation: url ? { entry: { url } } : null, viewTransition: { skipTransition() { count++; } } });
+		return count;
+	};
+	for (const url of [ undefined, host + '/luci/', host + '/luci/admin/logout?from=menu', host + '/luci/admin/logout/', host + '/luci/administrator', 'https://other.example/luci/admin/system' ])
+		assert.equal(skipped(url), 1);
+	assert.equal(skipped(host + '/luci/admin'), 0);
+	assert.equal(skipped(host + '/luci/admin/status/overview'), 0);
+	power = 'low';
+	assert.equal(skipped(host + '/luci/admin/status/overview'), 1);
+});

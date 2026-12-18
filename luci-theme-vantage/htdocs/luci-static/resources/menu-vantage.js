@@ -1163,6 +1163,21 @@ function setupNftFlow() {
 	L.require('vantage-theme.nftflow').then((m) => m.attach(view)).catch((e) => { if (window.console) console.warn('vantage: firewall flow', e); });
 }
 
+/* A logout can redirect straight to the login form. Stop the browser
+   transition on the outgoing page, before the anonymous page loads. */
+function leaveShell(ev) {
+	if (!ev.viewTransition) return;
+	const target = ev.activation?.entry?.url;
+	const admin = new URL(L.url('admin'), window.location.href);
+	if (target && document.documentElement.getAttribute('data-vt-power') !== 'low') {
+		const next = new URL(target);
+		const path = admin.pathname + '/';
+		if (next.origin === admin.origin && (next.pathname === admin.pathname ||
+		    (next.pathname.startsWith(path) && next.pathname.slice(path.length).split('/')[0] !== 'logout'))) return;
+	}
+	ev.viewTransition.skipTransition();
+}
+
 /* Move the painted selection only. LuCI owns the links, active panes
    and page loads. No prefetch, navigation delay or copies of a form. */
 function setupTabGlide() {
@@ -1280,6 +1295,7 @@ return baseclass.extend({
 		this.setupIndicators();
 		this.setupNumerals();
 		this.setupForms();
+		window.addEventListener('pageswap', leaveShell);
 		this.glide = setupTabGlide();
 		this.setupTooltips();
 		setupStockEnhancers();
