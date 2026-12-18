@@ -2098,6 +2098,17 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 /* the selected segment carries the signal (text and ring): white on the
    grey track alone was hard to pick out; hover keeps it */
 .cbi-tabmenu > li.cbi-tab > a, .cbi-tabmenu > li.cbi-tab > a:hover, .vt-pagetabs > .vt-tab[aria-current] { background-color: var(--seg-on); color: var(--accent-text); font-weight: 600; box-shadow: var(--seg-on-ring); }
+/* Keep the moving ring below every label. The native active styles
+   take over again on finish or a change to reduced motion. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	.cbi-tabmenu.vt-tab-moving { position: relative; isolation: isolate; }
+	.cbi-tabmenu.vt-tab-moving::before {
+		content: ""; position: absolute; z-index: -1; pointer-events: none;
+		background-color: var(--seg-on); box-shadow: var(--seg-on-ring); border-radius: var(--r);
+	}
+	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a,
+	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a:hover { background-color: transparent; box-shadow: none; }
+}
 .cbi-tabmenu > li[data-errors] > a::after {
 	content: attr(data-errors);
 	display: inline-flex; align-items: center; justify-content: center;

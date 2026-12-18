@@ -2086,3 +2086,91 @@ test('technical(): a cell of addresses, counters, rates or durations, units and 
 	for (const no of [ 'eth0', 'phy0-ap0', 'Harbor 5', '5 dBmx', 'ms', '', 'abc', 'Channel 36', 'WPA3', '5 seconds', 'x'.repeat(121) + '1' ])
 		assert.equal(technical(no), false, no);
 });
+
+test('form tabs: move just the highlight after LuCI selects the target, including an interrupted glide', () => {
+	const start = src.indexOf('function setupTabGlide()');
+	const end = src.indexOf('return baseclass.extend({', start);
+	assert.ok(start > 0 && end > start);
+	const init = new Function('document', 'window', 'getComputedStyle', src.slice(start, end) + '\nsetupTabGlide();');
+	const frames = [], motions = [], classes = new Set();
+	let handle, active, fail = false;
+	const document = {
+		documentElement: { animate() {} },
+		addEventListener(type, fn, capture) { assert.equal(type, 'click'); assert.equal(capture, true); handle = fn; }
+	};
+	const query = { matches: false };
+	const window = {
+		matchMedia: media => {
+			assert.match(media, /prefers-reduced-motion: reduce/);
+			assert.match(media, /forced-colors: active/);
+			return query;
+		},
+		requestAnimationFrame: fn => frames.push(fn)
+	};
+	const menu = {
+		getBoundingClientRect: () => ({ left: 80, top: 100 }),
+		querySelector: () => active,
+		classList: { add: c => classes.add(c), remove: c => classes.delete(c) },
+		animate(steps, options) {
+			if (fail) throw new Error('unsupported pseudo-element');
+			const motion = { steps, options, cancel() { this.cancelled = true; } };
+			motions.push(motion);
+			return motion;
+		}
+	};
+	const tab = (x, y, w) => ({
+		isConnected: true, clientLeft: 3, clientTop: 3, clientWidth: w, clientHeight: 30,
+		closest() { return this; },
+		parentNode: { parentNode: menu, classList: {} },
+		getBoundingClientRect: () => ({ left: 80 + x, top: 100 + y, width: w + 6, height: 36 })
+	});
+	const a = tab(0, 0, 130), b = tab(136, 0, 70), c = tab(0, 36, 110);
+	for (const link of [ a, b, c ])
+		link.parentNode.classList.contains = name => name === 'cbi-tab' && link === active;
+	const midway = { left: '50px', top: '3px', width: '97px', height: '30px' };
+	const click = target => handle({ target, button: 0 });
+	init(document, window);
+	assert.equal(handle, undefined, 'unsupported browsers keep the static selection');
+	window.KeyframeEffect = class {};
+	init(document, window);
+	assert.equal(handle, undefined, 'an engine ignoring pseudoElement must not animate the menu');
+	window.KeyframeEffect = class {
+		constructor(target, frames, options) { this.pseudoElement = options.pseudoElement; }
+	};
+	init(document, window, (node, pseudo) => {
+		assert.equal(node, menu);
+		assert.equal(pseudo, '::before');
+		return midway;
+	});
+	active = a;
+	query.matches = true;
+	click(b);
+	query.matches = false;
+	click(a);
+	assert.equal(frames.length, 0, 'reduced motion and redundant clicks');
+	click(b);
+	frames.shift()();
+	assert.equal(motions.length, 0, 'LuCI did not switch');
+	click(b);
+	active = b;
+	frames.shift()();
+	assert.equal(motions[0].options.pseudoElement, '::before');
+	assert.deepEqual(motions[0].steps, [
+		{ left: '3px', top: '3px', width: '130px', height: '30px' },
+		{ left: '139px', top: '3px', width: '70px', height: '30px' }
+	]);
+	click(c);
+	active = c;
+	frames.shift()();
+	assert.ok(motions[0].cancelled);
+	motions[0].oncancel();
+	assert.ok(classes.has('vt-tab-moving'), 'late cancellation leaves the new motion alone');
+	assert.deepEqual(motions[1].steps, [ midway, { left: '3px', top: '39px', width: '110px', height: '30px' } ]);
+	motions[1].onfinish();
+	assert.equal(classes.size, 0);
+	fail = true;
+	click(a);
+	active = a;
+	frames.shift()();
+	assert.equal(classes.size, 0, 'an unavailable animation never hides the selected tab');
+});

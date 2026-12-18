@@ -1163,6 +1163,71 @@ function setupNftFlow() {
 	L.require('vantage-theme.nftflow').then((m) => m.attach(view)).catch((e) => { if (window.console) console.warn('vantage: firewall flow', e); });
 }
 
+/* Capture the old box before LuCI switches panes. Animate just the
+   selection behind the links, including across wrapped rows. */
+function setupTabGlide() {
+	if (!window.KeyframeEffect || !document.documentElement.animate) return;
+	/* Older engines ignore pseudoElement and would move the entire menu. */
+	try {
+		const effect = new window.KeyframeEffect(null, [], { pseudoElement: '::before' });
+		if (effect.pseudoElement !== '::before') return;
+	} catch (e) { return; }
+	const still = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+	const running = new WeakMap();
+	const box = (menu, link) => {
+		const r = link.getBoundingClientRect(), track = menu.getBoundingClientRect();
+		if (!r.width || !r.height) return null;
+		return {
+			left: r.left - track.left + link.clientLeft,
+			top: r.top - track.top + link.clientTop,
+			width: link.clientWidth, height: link.clientHeight
+		};
+	};
+	document.addEventListener('click', ev => {
+		if (still.matches || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+		const link = ev.target.closest && ev.target.closest('.cbi-tabmenu > li > a');
+		if (!link) return;
+		const menu = link.parentNode.parentNode;
+		const old = menu.querySelector(':scope > li.cbi-tab > a');
+		if (!old || old === link) return;
+		let from = box(menu, old);
+		if (!from) return;
+		/* A second click can arrive halfway through a glide. */
+		if (running.has(menu)) {
+			const { left, top, width, height } = getComputedStyle(menu, '::before');
+			const values = [ left, top, width, height ].map(v => parseFloat(v));
+			if (values.every(Number.isFinite))
+				from = { left: values[0], top: values[1], width: values[2], height: values[3] };
+		}
+		window.requestAnimationFrame(() => {
+			if (!link.isConnected || !link.parentNode.classList.contains('cbi-tab') || still.matches) return;
+			const to = box(menu, link);
+			if (!to) return;
+			if (running.has(menu)) running.get(menu).cancel();
+			menu.classList.add('vt-tab-moving');
+			let motion;
+			try {
+				motion = menu.animate([
+					{ left: Number(from.left) + 'px', top: Number(from.top) + 'px', width: Number(from.width) + 'px', height: Number(from.height) + 'px' },
+					{ left: Number(to.left) + 'px', top: Number(to.top) + 'px', width: Number(to.width) + 'px', height: Number(to.height) + 'px' }
+				], {
+					pseudoElement: '::before', duration: 210, easing: 'cubic-bezier(.22,.78,.26,1)'
+				});
+			} catch (e) {
+				running.delete(menu);
+				menu.classList.remove('vt-tab-moving');
+				return;
+			}
+			running.set(menu, motion);
+			motion.onfinish = motion.oncancel = () => {
+				if (running.get(menu) !== motion) return;
+				running.delete(menu);
+				menu.classList.remove('vt-tab-moving');
+			};
+		});
+	}, true);
+}
+
 return baseclass.extend({
 	__init__() {
 		this.root = document.documentElement;
@@ -1177,6 +1242,7 @@ return baseclass.extend({
 		this.setupIndicators();
 		this.setupNumerals();
 		this.setupForms();
+		setupTabGlide();
 		this.setupTooltips();
 		setupStockEnhancers();
 		setupCharts();
