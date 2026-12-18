@@ -1173,6 +1173,7 @@ function setupTabGlide() {
 		if (effect.pseudoElement !== '::before') return;
 	} catch (e) { return; }
 	const still = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+	const paused = () => still.matches || document.documentElement.getAttribute('data-vt-power') === 'low';
 	const running = new WeakMap(), checked = new WeakMap();
 	const box = (menu, link) => {
 		const r = link.getBoundingClientRect(), track = menu.getBoundingClientRect();
@@ -1197,7 +1198,7 @@ function setupTabGlide() {
 		return box(menu, old);
 	};
 	const move = (menu, from, link) => {
-		if (!from || !link || !link.isConnected || still.matches) return;
+		if (!from || !link || !link.isConnected || paused()) return;
 		const to = box(menu, link);
 		if (!to) return;
 		if (running.has(menu)) running.get(menu).cancel();
@@ -1209,7 +1210,7 @@ function setupTabGlide() {
 				{ left: Number(from.left) + 'px', top: Number(from.top) + 'px', width: Number(from.width) + 'px', height: Number(from.height) + 'px' },
 				{ left: Number(to.left) + 'px', top: Number(to.top) + 'px', width: Number(to.width) + 'px', height: Number(to.height) + 'px' }
 			], {
-				pseudoElement: '::before', duration: 210, fill: 'both', easing: 'cubic-bezier(.22,.78,.26,1)'
+				id: 'vt-navigation', pseudoElement: '::before', duration: 210, fill: 'both', easing: 'cubic-bezier(.22,.78,.26,1)'
 			});
 		} catch (e) {
 			running.delete(menu);
@@ -1226,7 +1227,7 @@ function setupTabGlide() {
 		};
 	};
 	document.addEventListener('click', ev => {
-		if (still.matches || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+		if (paused() || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
 		const link = ev.target.closest && ev.target.closest('.cbi-tabmenu > li > a, [data-vt-segments] > button[aria-pressed]');
 		if (!link) return;
 		const buttons = link.tagName === 'BUTTON';
@@ -1248,7 +1249,7 @@ function setupTabGlide() {
 		/* On a new document only match a sibling LuCI actually granted.
 		   Never store the URL or follow it. */
 		pages(menu) {
-			if (still.matches) return;
+			if (paused()) return;
 			const previous = window.navigation?.activation?.from?.url || document.referrer;
 			if (!previous || window.performance?.getEntriesByType('navigation')[0]?.type === 'reload') return;
 			const url = previous.split(/[?#]/)[0];
@@ -1260,7 +1261,7 @@ function setupTabGlide() {
 			const label = input.parentNode, menu = label.parentNode;
 			const old = checked.get(menu);
 			checked.set(menu, label);
-			if (old && old !== label && !still.matches) move(menu, start(menu, old), label);
+			if (old && old !== label && !paused()) move(menu, start(menu, old), label);
 		}
 	};
 }
@@ -1509,7 +1510,7 @@ return baseclass.extend({
 			if (fromNav && !this.fly.hidden && !this.switchOpen()) this.closeFlyout(false);
 			if (target.tagName === 'H3') target.tabIndex = -1;
 			target.focus({ preventScroll: true });
-			target.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+			target.scrollIntoView({ block: 'center', behavior: this.stillNavigation() ? 'instant' : 'smooth' });
 			this.syncPageTabs();
 			return;
 		}
@@ -1545,6 +1546,10 @@ return baseclass.extend({
 		}
 	},
 
+	stillNavigation() {
+		return this.root.getAttribute('data-vt-power') === 'low' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	},
+
 	/* The category button controls its own row. On pages the chevron
 	   toggles children independently of the link and the pin. */
 	branch(item, row, button, sub, open, rail) {
@@ -1552,8 +1557,7 @@ return baseclass.extend({
 		const show = (next, instant) => {
 			if (next === item._expanded && !instant) return;
 			item._expanded = next;
-			const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const animate = !instant && !reduced && sub.animate && sub.isConnected && sub.parentNode.getClientRects().length;
+			const animate = !instant && !this.stillNavigation() && sub.animate && sub.isConnected && sub.parentNode.getClientRects().length;
 			const start = animate && !sub.hidden ? sub.getBoundingClientRect().height : 0;
 			const opacity = motion ? getComputedStyle(sub).opacity : (start ? 1 : 0);
 			if (motion) { motion.cancel(); motion = null; }
@@ -1575,7 +1579,7 @@ return baseclass.extend({
 					const box = list.getBoundingClientRect(), r = row.getBoundingClientRect();
 					const room = Math.min(sub.scrollHeight, r.height * 3);
 					const dy = Math.min(r.top - box.top - 6, r.bottom + room - box.bottom + 6);
-					if (dy > 0) list.scrollBy({ top: dy, behavior: reduced ? 'instant' : 'smooth' });
+					if (dy > 0) list.scrollBy({ top: dy, behavior: this.stillNavigation() ? 'instant' : 'smooth' });
 				}
 			};
 			if (!animate) { finish(); return; }
@@ -1584,7 +1588,7 @@ return baseclass.extend({
 			motion = sub.animate([
 				{ height: Number(start) + 'px', opacity: Number(opacity) },
 				{ height: Number(end) + 'px', opacity: next ? 1 : 0 }
-			], { duration: next ? 195 : 150, easing: 'cubic-bezier(.22,.78,.26,1)' });
+			], { id: 'vt-navigation', duration: next ? 195 : 150, easing: 'cubic-bezier(.22,.78,.26,1)' });
 			motion.onfinish = finish;
 		};
 		item._clear = () => { if (motion) motion.cancel(); };
@@ -2566,6 +2570,12 @@ return baseclass.extend({
 		const v = this.powerPref();
 		if (this.root.getAttribute('data-vt-power') !== v) {
 			this.root.setAttribute('data-vt-power', v);
+			/* Settle open branches and rings at their chosen state. Leave
+			   LuCI's own animations and pending operations alone. */
+			if (v === 'low') {
+				for (const motion of document.getAnimations?.() || [])
+					if (motion.id === 'vt-navigation') motion.finish();
+			}
 			window.dispatchEvent(new CustomEvent(POWER_EVENT));
 		}
 		this.syncAppearance();

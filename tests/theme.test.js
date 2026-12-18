@@ -2095,7 +2095,7 @@ test('form tabs: move just the highlight after LuCI selects the target, includin
 	const frames = [], motions = [], classes = new Set();
 	let handle, active, fail = false;
 	const document = {
-		documentElement: { animate() {} },
+		documentElement: { animate() {}, getAttribute: () => 'normal' },
 		addEventListener(type, fn, capture) { assert.equal(type, 'click'); assert.equal(capture, true); handle = fn; }
 	};
 	const query = { matches: false };
@@ -2156,6 +2156,7 @@ test('form tabs: move just the highlight after LuCI selects the target, includin
 	click(b);
 	active = b;
 	frames.shift()();
+	assert.equal(motions[0].options.id, 'vt-navigation');
 	assert.equal(motions[0].options.pseudoElement, '::before');
 	assert.deepEqual(motions[0].steps, [
 		{ left: '3px', top: '3px', width: '130px', height: '30px' },
@@ -2182,9 +2183,9 @@ test('tab strips: page siblings, fractional zoom, radio changes and replaced but
 	const end = src.indexOf('return baseclass.extend({', start);
 	const init = new Function('document', 'window', src.slice(start, end) + '\nreturn setupTabGlide();');
 	const frames = [], motions = [], classes = new Set();
-	let click, active;
+	let click, active, power = 'normal';
 	const document = {
-		documentElement: { animate() {} },
+		documentElement: { animate() {}, getAttribute: k => k === 'data-vt-power' ? power : null },
 		addEventListener(type, fn) { if (type === 'click') click = fn; }
 	};
 	const query = { matches: false };
@@ -2214,6 +2215,14 @@ test('tab strips: page siblings, fractional zoom, radio changes and replaced but
 	}
 	assert.equal(motions.length, 0, 'only a different sibling can start a page transition');
 	document.referrer = a.href + '?query#fragment';
+	power = 'low';
+	glide.pages(menu);
+	glide.radio({ parentNode: a });
+	glide.radio({ parentNode: b });
+	glide.radio({ parentNode: a });
+	click({ target: { closest() { assert.fail('low power does not measure a click'); } } });
+	assert.equal(motions.length, 0);
+	power = 'normal';
 	query.matches = true;
 	glide.pages(menu);
 	query.matches = false;
@@ -2244,4 +2253,27 @@ test('tab strips: page siblings, fractional zoom, radio changes and replaced but
 	assert.deepEqual(motions[2].steps, motions[0].steps);
 	motions[2].onfinish();
 	assert.equal(classes.size, 0);
+});
+
+test('Low-power router settles only Vantage navigation and leaves saved selections and LuCI operations alone', () => {
+	const start = src.indexOf('\n\tapplyPower() {');
+	const end = src.indexOf('\n\tunfocusedPref()', start);
+	assert.ok(start > 0 && end > start);
+	const root = new Map([ [ 'data-vt-power', 'normal' ] ]);
+	const calls = [];
+	const document = { getAnimations: () => [
+		{ id: 'vt-navigation', finish: () => calls.push('finish') },
+		{ id: 'other', finish: () => assert.fail('unrelated effect') }
+	] };
+	const window = { dispatchEvent: event => calls.push(event.type) };
+	const shell = new Function('document', 'window', 'CustomEvent', 'POWER_EVENT',
+		'return ({' + src.slice(start, end) + '});')(document, window, class { constructor(type) { this.type = type; } }, 'vantage:power');
+	shell.root = { getAttribute: name => root.get(name), setAttribute: (name, value) => root.set(name, value) };
+	shell.syncAppearance = () => calls.push(root.get('data-vt-power'));
+	shell.powerPref = () => 'low';
+	shell.applyPower();
+	shell.applyPower();
+	shell.powerPref = () => 'normal';
+	shell.applyPower();
+	assert.deepEqual(calls, [ 'finish', 'vantage:power', 'low', 'low', 'vantage:power', 'normal' ]);
 });

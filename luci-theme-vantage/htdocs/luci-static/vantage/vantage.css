@@ -3978,6 +3978,18 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
 #modal_overlay ul.deps li > span { white-space: normal; overflow-wrap: anywhere; }
 #modal_overlay ul.deps li > span > .label { white-space: nowrap; }
 
+/* Low power leaves LuCI's working indicators and transition events alone. */
+html[data-vt-power="low"] :is(.vt-rail, .vt-flyout) *,
+html[data-vt-power="low"] .vt-nav-tabs .vt-nav-row::before,
+html[data-vt-power="low"] .vt-crumb-switch > svg { transition: none; }
+html[data-vt-power="low"] .vt-flyout,
+html[data-vt-power="low"] #vt-tabs + .vt-main #view,
+html[data-vt-power="low"] .cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
+	animation: none;
+}
+/* Keep the short wait for a slow response, skip the fade. */
+html[data-vt-power="low"] #view > .spinning:first-child { animation-duration: 0s; }
+
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after {
 		animation-duration: .001ms !important;

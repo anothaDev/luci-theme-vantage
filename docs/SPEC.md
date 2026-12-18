@@ -1419,7 +1419,8 @@ percent smaller than the text around it so it looks the same size.
   between. Nothing moves, and nothing stands still mid-move: no backdrop
   (the dot grid stays; the pick is kept for when it is off), no flow dots
   (busy wires as the still dotted line of reduced motion), no particles on
-  the login page, no pulse on the theme's refresh dot. After 5 minutes
+  the login page, no pulse on the theme's refresh dot. Navigation branches,
+  tab selections and panels switch immediately. After 5 minutes
   without input (a page left open on a screen nobody touches) the full
   poll runs every 30 s and the 2 s lane waits; the next input (pointer,
   key, wheel, touch, the window's focus) is live at once. Saved like the

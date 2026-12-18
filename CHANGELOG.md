@@ -16,7 +16,8 @@ packages are listed at
   line up at the edge.
 - **Tabs.** The selection glides between page and form tabs, Appearance
   options and client filters. New panels fade in, and quick page loads
-  skip the spinner. Reduced motion keeps the switch instant.
+  skip the spinner. Reduced motion and Low-power router keep the switch
+  instant.
 - **More device icons** (#304). Pick from 35 device icons and 36 port
   icons, including NAS, smart plugs, network switches and appliances.
   The picker shows each icon's name. Automatic guesses are unchanged.
