@@ -2100,6 +2100,7 @@ test('form tabs: move just the highlight after LuCI selects the target, includin
 	};
 	const query = { matches: false };
 	const window = {
+		getComputedStyle: () => ({ borderLeftWidth: '3px', borderRightWidth: '3px', borderTopWidth: '3px', borderBottomWidth: '3px' }),
 		matchMedia: media => {
 			assert.match(media, /prefers-reduced-motion: reduce/);
 			assert.match(media, /forced-colors: active/);
@@ -2108,6 +2109,7 @@ test('form tabs: move just the highlight after LuCI selects the target, includin
 		requestAnimationFrame: fn => frames.push(fn)
 	};
 	const menu = {
+		hasAttribute: () => false,
 		getBoundingClientRect: () => ({ left: 80, top: 100 }),
 		querySelector: () => active,
 		classList: { add: c => classes.add(c), remove: c => classes.delete(c) },
@@ -2173,4 +2175,73 @@ test('form tabs: move just the highlight after LuCI selects the target, includin
 	active = a;
 	frames.shift()();
 	assert.equal(classes.size, 0, 'an unavailable animation never hides the selected tab');
+});
+
+test('tab strips: page siblings, fractional zoom, radio changes and replaced buttons', () => {
+	const start = src.indexOf('function setupTabGlide()');
+	const end = src.indexOf('return baseclass.extend({', start);
+	const init = new Function('document', 'window', src.slice(start, end) + '\nreturn setupTabGlide();');
+	const frames = [], motions = [], classes = new Set();
+	let click, active;
+	const document = {
+		documentElement: { animate() {} },
+		addEventListener(type, fn) { if (type === 'click') click = fn; }
+	};
+	const query = { matches: false };
+	const window = {
+		KeyframeEffect: class { constructor(t, f, opts) { this.pseudoElement = opts.pseudoElement; } },
+		matchMedia: () => query,
+		requestAnimationFrame: fn => frames.push(fn),
+		getComputedStyle: () => ({ borderLeftWidth: '2.4px', borderRightWidth: '2.4px', borderTopWidth: '2.4px', borderBottomWidth: '2.4px' })
+	};
+	const menu = {
+		currentCSSZoom: 1.25, getBoundingClientRect: () => ({ left: 20, top: 50 }),
+		querySelector: () => active, hasAttribute: name => name === 'data-vt-segments' && active.tagName === 'BUTTON',
+		classList: { add: c => classes.add(c), remove: c => classes.delete(c) },
+		animate(steps) { const motion = { steps }; motions.push(motion); return motion; }
+	};
+	const item = (name, x) => ({
+		isConnected: true, href: 'https://router.example/' + name, parentNode: menu,
+		getBoundingClientRect: () => ({ left: 20 + x, top: 50, width: 125, height: 45 })
+	});
+	const a = item('one', 0), b = item('two', 125);
+	menu.children = [ a, b ];
+	const glide = init(document, window);
+	active = b;
+	for (const url of [ '', b.href, a.href + '/other', 'https://other.example/one' ]) {
+		document.referrer = url;
+		glide.pages(menu);
+	}
+	assert.equal(motions.length, 0, 'only a different sibling can start a page transition');
+	document.referrer = a.href + '?query#fragment';
+	query.matches = true;
+	glide.pages(menu);
+	query.matches = false;
+	assert.equal(motions.length, 0);
+	glide.pages(menu);
+	assert.deepEqual(motions[0].steps, [
+		{ left: '2.4px', top: '2.4px', width: '95.2px', height: '31.2px' },
+		{ left: '102.4px', top: '2.4px', width: '95.2px', height: '31.2px' }
+	]);
+	motions[0].onfinish();
+	glide.radio({ parentNode: a });
+	glide.radio({ parentNode: a });
+	assert.equal(motions.length, 1, 'opening or syncing Appearance leaves the selection still');
+	glide.radio({ parentNode: b });
+	assert.deepEqual(motions[1].steps, motions[0].steps);
+	motions[1].onfinish();
+
+	active = a;
+	for (const button of menu.children) button.tagName = 'BUTTON';
+	b.closest = () => b;
+	click({ target: b, ctrlKey: true });
+	assert.equal(frames.length, 0);
+	click({ target: b });
+	b.isConnected = false;
+	active = menu.children[1] = { ...item('two', 125), tagName: 'BUTTON', getAttribute: name => name === 'aria-pressed' ? 'true' : null };
+	frames.shift()();
+	assert.ok(classes.has('is-gliding'));
+	assert.deepEqual(motions[2].steps, motions[0].steps);
+	motions[2].onfinish();
+	assert.equal(classes.size, 0);
 });

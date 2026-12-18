@@ -79,7 +79,7 @@ var METHODS = {
 		el.filterMenu = E('div', { 'class': 'vt-fmenu', 'role': 'menu', 'aria-label': _('Quick filters'), 'hidden': 'hidden',
 			'keydown': function(ev) { self.filterMenuKey(ev); } });
 		/* Wi-Fi or wired clients, on a device that has both */
-		el.kinds = E('div', { 'class': 'vt-kinds', 'role': 'group', 'aria-label': _('Kind of client'), 'hidden': 'hidden' });
+		el.kinds = E('div', { 'class': 'vt-kinds', 'data-vt-segments': '', 'role': 'group', 'aria-label': _('Kind of client'), 'hidden': 'hidden' });
 		el.count = E('span', { 'class': 'vt-count vt-tn' });
 		el.thead = E('thead');
 		el.tbody = E('tbody');

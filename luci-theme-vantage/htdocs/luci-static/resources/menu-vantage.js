@@ -1163,8 +1163,8 @@ function setupNftFlow() {
 	L.require('vantage-theme.nftflow').then((m) => m.attach(view)).catch((e) => { if (window.console) console.warn('vantage: firewall flow', e); });
 }
 
-/* Capture the old box before LuCI switches panes. Animate just the
-   selection behind the links, including across wrapped rows. */
+/* Move the painted selection only. LuCI owns the links, active panes
+   and page loads. No prefetch, navigation delay or copies of a form. */
 function setupTabGlide() {
 	if (!window.KeyframeEffect || !document.documentElement.animate) return;
 	/* Older engines ignore pseudoElement and would move the entire menu. */
@@ -1173,59 +1173,96 @@ function setupTabGlide() {
 		if (effect.pseudoElement !== '::before') return;
 	} catch (e) { return; }
 	const still = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-	const running = new WeakMap();
+	const running = new WeakMap(), checked = new WeakMap();
 	const box = (menu, link) => {
 		const r = link.getBoundingClientRect(), track = menu.getBoundingClientRect();
 		if (!r.width || !r.height) return null;
+		/* clientTop and clientHeight round independently. Use the actual
+		   padding edge in local CSS pixels, even at fractional zoom. */
+		const css = window.getComputedStyle(link), zoom = menu.currentCSSZoom || 1;
+		const x = parseFloat(css.borderLeftWidth), y = parseFloat(css.borderTopWidth);
 		return {
-			left: r.left - track.left + link.clientLeft,
-			top: r.top - track.top + link.clientTop,
-			width: link.clientWidth, height: link.clientHeight
+			left: (r.left - track.left) / zoom + x, top: (r.top - track.top) / zoom + y,
+			width: r.width / zoom - (x + parseFloat(css.borderRightWidth)),
+			height: r.height / zoom - (y + parseFloat(css.borderBottomWidth))
 		};
 	};
-	document.addEventListener('click', ev => {
-		if (still.matches || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
-		const link = ev.target.closest && ev.target.closest('.cbi-tabmenu > li > a');
-		if (!link) return;
-		const menu = link.parentNode.parentNode;
-		const old = menu.querySelector(':scope > li.cbi-tab > a');
-		if (!old || old === link) return;
-		let from = box(menu, old);
-		if (!from) return;
-		/* A second click can arrive halfway through a glide. */
+	const start = (menu, old) => {
 		if (running.has(menu)) {
 			const { left, top, width, height } = getComputedStyle(menu, '::before');
 			const values = [ left, top, width, height ].map(v => parseFloat(v));
 			if (values.every(Number.isFinite))
-				from = { left: values[0], top: values[1], width: values[2], height: values[3] };
+				return { left: values[0], top: values[1], width: values[2], height: values[3] };
 		}
+		return box(menu, old);
+	};
+	const move = (menu, from, link) => {
+		if (!from || !link || !link.isConnected || still.matches) return;
+		const to = box(menu, link);
+		if (!to) return;
+		if (running.has(menu)) running.get(menu).cancel();
+		const marker = menu.hasAttribute('data-vt-segments') ? 'is-gliding' : 'vt-tab-moving';
+		menu.classList.add(marker);
+		let motion;
+		try {
+			motion = menu.animate([
+				{ left: Number(from.left) + 'px', top: Number(from.top) + 'px', width: Number(from.width) + 'px', height: Number(from.height) + 'px' },
+				{ left: Number(to.left) + 'px', top: Number(to.top) + 'px', width: Number(to.width) + 'px', height: Number(to.height) + 'px' }
+			], {
+				pseudoElement: '::before', duration: 210, fill: 'both', easing: 'cubic-bezier(.22,.78,.26,1)'
+			});
+		} catch (e) {
+			running.delete(menu);
+			menu.classList.remove(marker);
+			return;
+		}
+		running.set(menu, motion);
+		motion.onfinish = motion.oncancel = () => {
+			if (running.get(menu) !== motion) return;
+			running.delete(menu);
+			menu.classList.remove(marker);
+			/* Keep the last frame until the static ring has taken over. */
+			if (motion.playState === 'finished') motion.cancel();
+		};
+	};
+	document.addEventListener('click', ev => {
+		if (still.matches || ev.button || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+		const link = ev.target.closest && ev.target.closest('.cbi-tabmenu > li > a, [data-vt-segments] > button[aria-pressed]');
+		if (!link) return;
+		const buttons = link.tagName === 'BUTTON';
+		const menu = buttons ? link.parentNode : link.parentNode.parentNode;
+		const old = menu.querySelector(buttons ? ':scope > button[aria-pressed="true"]' : ':scope > li.cbi-tab > a');
+		if (!old || old === link) return;
+		const from = start(menu, old);
+		/* A filter can rebuild its buttons while handling the click. */
+		const index = buttons && Array.prototype.indexOf.call(menu.children, link);
 		window.requestAnimationFrame(() => {
-			if (!link.isConnected || !link.parentNode.classList.contains('cbi-tab') || still.matches) return;
-			const to = box(menu, link);
-			if (!to) return;
-			if (running.has(menu)) running.get(menu).cancel();
-			menu.classList.add('vt-tab-moving');
-			let motion;
-			try {
-				motion = menu.animate([
-					{ left: Number(from.left) + 'px', top: Number(from.top) + 'px', width: Number(from.width) + 'px', height: Number(from.height) + 'px' },
-					{ left: Number(to.left) + 'px', top: Number(to.top) + 'px', width: Number(to.width) + 'px', height: Number(to.height) + 'px' }
-				], {
-					pseudoElement: '::before', duration: 210, easing: 'cubic-bezier(.22,.78,.26,1)'
-				});
-			} catch (e) {
-				running.delete(menu);
-				menu.classList.remove('vt-tab-moving');
-				return;
+			if (buttons) {
+				const next = menu.children[index];
+				if (next?.getAttribute('aria-pressed') === 'true') move(menu, from, next);
 			}
-			running.set(menu, motion);
-			motion.onfinish = motion.oncancel = () => {
-				if (running.get(menu) !== motion) return;
-				running.delete(menu);
-				menu.classList.remove('vt-tab-moving');
-			};
+			else if (link.parentNode?.classList.contains('cbi-tab')) move(menu, from, link);
 		});
 	}, true);
+	return {
+		/* On a new document only match a sibling LuCI actually granted.
+		   Never store the URL or follow it. */
+		pages(menu) {
+			if (still.matches) return;
+			const previous = window.navigation?.activation?.from?.url || document.referrer;
+			if (!previous || window.performance?.getEntriesByType('navigation')[0]?.type === 'reload') return;
+			const url = previous.split(/[?#]/)[0];
+			const old = Array.from(menu.children).find(a => a.href === url);
+			const current = menu.querySelector('[aria-current="page"]');
+			if (old && current && old !== current) move(menu, box(menu, old), current);
+		},
+		radio(input) {
+			const label = input.parentNode, menu = label.parentNode;
+			const old = checked.get(menu);
+			checked.set(menu, label);
+			if (old && old !== label && !still.matches) move(menu, start(menu, old), label);
+		}
+	};
 }
 
 return baseclass.extend({
@@ -1242,7 +1279,7 @@ return baseclass.extend({
 		this.setupIndicators();
 		this.setupNumerals();
 		this.setupForms();
-		setupTabGlide();
+		this.glide = setupTabGlide();
 		this.setupTooltips();
 		setupStockEnhancers();
 		setupCharts();
@@ -2144,6 +2181,7 @@ return baseclass.extend({
 		bar.textContent = '';
 		bar.appendChild(seg);
 		bar.hidden = false;
+		this.glide?.pages(seg);
 	},
 
 	/* ------------------------------------------------------ palette */
@@ -3021,7 +3059,10 @@ return baseclass.extend({
 	syncAppearance() {
 		if (!this.appear) return;
 		const now = { 'vt-colour': this.themePref(), 'vt-text': this.textPref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
-		Array.prototype.forEach.call(this.appear.querySelectorAll('input[type="radio"]'), r => { r.checked = (now[r.name] === r.value); });
+		Array.prototype.forEach.call(this.appear.querySelectorAll('input[type="radio"]'), r => {
+			r.checked = (now[r.name] === r.value);
+			if (r.checked) this.glide?.radio(r);
+		});
 		this.syncTextNote();
 		const state = this.lookState();
 		const note = state === 'relogin' ? _('Log in again to save Appearance for every browser.')

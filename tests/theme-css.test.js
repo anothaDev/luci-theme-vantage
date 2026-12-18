@@ -776,3 +776,37 @@ test('iStoreOS QuickStart and Network Guide (#203): their palettes follow the th
 	/* !important only against the apps' inline styles */
 	assert.deepEqual(mine.filter((r) => /!important/.test(r.body)).map((r) => /(\.item\[style\*="background-color"\]|\.device_container|\.custom-table thead|\.custom-table tbody tr|\.custom-table td span\[style\*="rgb\(85"\])$/.test(r.sel)), [ true, true, true, true, true ]);
 });
+
+test('navigation: submenus share the page height and the pin and chevron share one column', () => {
+	const rows = themeRules.filter(r => r.sel.some(s => s.endsWith('.vt-nav-row')) && /(?:^|;)\s*(?:min-)?height:/.test(r.body));
+	assert.deepEqual(rows.map(r => r.sel), [ [ '.vt-nav-row' ] ], 'no smaller rows at deeper levels');
+	assert.match(rows[0].body, /min-height:\s*var\(--ctl-h\)/);
+	const paint = themeRules.find(r => r.sel.includes('.vt-nav-tabs .vt-nav-row::before') && r.body.includes('inset-block'));
+	assert.match(paint.body, /inset-block:\s*0;/);
+	assert.match(paint.body, /inset-inline:\s*\.3125rem 0;/, 'space beside the guide only');
+	const action = themeRules.find(r => r.sel.includes('.vt-nav-row button') && !r.media);
+	assert.match(action.body, /width:\s*var\(--nav-action\)/);
+	for (const r of themeRules.filter(r => r.sel.some(s => /\.vt-(nav-pin|nav-expand|unpin)$/.test(s))))
+		assert.doesNotMatch(r.body, /(?:^|;)\s*width:|translateX\(/, 'no independent size or slide on the pin or chevron');
+	const touch = themeRules.find(r => r.media.includes('pointer: coarse') && r.sel.includes('.vt-rail') && r.body.includes('--nav-action:'));
+	assert.match(touch.body, /--nav-action:\s*max\(44px, 2\.75rem\)/);
+});
+
+test('tabs: only the selection moves, the loading cue waits and panel fades never translate content', () => {
+	const motion = themeRules.filter(r => r.media.includes('prefers-reduced-motion: no-preference') && r.media.includes('forced-colors: none'));
+	const marker = motion.find(r => r.sel.some(s => s.includes('vt-tab-moving::before')));
+	assert.match(marker.body, /pointer-events:\s*none/);
+	assert.match(marker.body, /position:\s*absolute/);
+	const selected = motion.find(r => r.sel.includes('.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a'));
+	assert.ok(selected.sel.includes('.vt-pagetabs.vt-tab-moving > .vt-tab[aria-current]'));
+	assert.ok(selected.sel.includes('.vt-appear-track.vt-tab-moving > .vt-appear-opt:has(> input:checked)'));
+	assert.match(selected.body, /background-color:\s*transparent/);
+	const loader = motion.find(r => r.sel.includes('#view > .spinning:first-child'));
+	assert.match(loader.body, /animation:\s*vt-load-in .* \.18s backwards/);
+	const panels = motion.find(r => r.body.includes('vt-pane-in'));
+	assert.ok(panels.sel.some(s => s.includes('.vt-tabs:not([hidden])')));
+	assert.ok(panels.sel.some(s => s.includes('[data-tab-active="true"]')));
+	const fade = themeCss.match(/@keyframes vt-pane-in \{([^\n]+)\}/);
+	assert.match(fade[1], /opacity:\s*1;/);
+	assert.doesNotMatch(fade[1], /transform|translate|scale|top:/);
+});

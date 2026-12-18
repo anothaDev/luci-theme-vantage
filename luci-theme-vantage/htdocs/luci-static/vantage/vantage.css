@@ -522,6 +522,8 @@ html[data-rail="pinned"] .vt-rail-pin svg { transform: scaleX(-1); }
 html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 
 /* Desktop navigation */
+/* Every page, pin and nested tab ends on the same action column. */
+.vt-rail, .vt-fly-list { --nav-action: 2rem; }
 .vt-quick { display: none; }
 @media (width > 900px) {
 	html[data-rail=pinned] .vt-quick:not([hidden]) { display: block; }
@@ -534,6 +536,8 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	html[data-rail=pinned] .vt-rail-item.is-active > a.vt-rail-link { color: var(--accent-text); }
 	html[data-rail=pinned] .vt-rail-pin { justify-content: flex-start; gap: .75rem; padding-inline-start: .75rem; }
 	.vt-rail-list .vt-rail-label { font-size: var(--fs-md); }
+	html[data-rail=pinned] .vt-rail-item > .vt-rail-link:lang(fa) { direction: rtl; text-align: start; }
+	html[data-rail=pinned] .vt-rail-item:not(.is-expanded) .vt-rail-caret:lang(fa) { transform: scaleX(-1); }
 }
 .vt-rail-sub:lang(fa), .vt-fly-list:lang(fa), .vt-quick:lang(fa) { direction: rtl; text-align: start; }
 .vt-nav-expand:lang(fa)[aria-expanded=false] svg { transform: scaleX(-1); }
@@ -546,26 +550,25 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-rail-sub { padding: 0; margin: 0; }
 .vt-rail-sub li, .vt-nav-tabs { list-style: none; }
 .vt-rail-sub, .vt-nav-tabs { box-sizing: border-box; }
-.vt-nav-row { position: relative; display: flex; align-items: stretch; min-height: 2.125rem; border-radius: var(--r); }
+.vt-nav-row { position: relative; display: flex; align-items: stretch; min-height: var(--ctl-h); border-radius: var(--r); }
 .vt-nav-row > a, .vt-rail-sub .vt-nav-row > a {
 	display: flex; align-items: center; gap: .625rem; flex: 1 1 auto; min-width: 0;
 	font-size: var(--fs-base); line-height: 1.35; color: var(--text-2); white-space: normal; overflow-wrap: anywhere;
 	text-decoration: none !important; padding: .375rem .625rem; border: 0; border-radius: var(--r); background: transparent;
 }
 .vt-nav-row button {
-	display: grid; place-items: center; flex: none; width: 1.75rem; align-self: stretch; border: none; padding: 0;
+	display: grid; place-items: center; flex: none; width: var(--nav-action); align-self: stretch; border: none; padding: 0;
 	cursor: pointer; border-radius: var(--r); color: var(--text-3); background: transparent;
-	transition: color .14s, opacity .12s, transform .16s ease;
+	transition: color .14s, opacity .12s;
 }
 .vt-nav-row svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.vt-nav-row > .vt-nav-expand { width: 2rem; }
 .vt-nav-expand svg, .vt-rail-caret { transition: transform .19s cubic-bezier(.22,.78,.26,1); }
 .vt-nav-expand[aria-expanded=true] svg { transform: rotate(90deg); }
 .vt-nav-row:hover, .vt-nav-row:has(:focus-visible) { background: var(--s3); }
 .vt-nav-row:is(:hover,:focus-within) > a, .vt-open > .vt-nav-row > a { color: var(--text); }
 .vt-nav-row > button:hover { color: var(--text); }
-.vt-nav-row .vt-nav-pin { opacity: 0; transform: translateX(-.125rem); }
-.vt-nav-row:is(:hover,:focus-within) > .vt-nav-pin, .vt-nav-row .vt-nav-pin[aria-pressed=true] { opacity: 1; transform: none; }
+.vt-nav-row .vt-nav-pin { opacity: 0; }
+.vt-nav-row:is(:hover,:focus-within) > .vt-nav-pin, .vt-nav-row .vt-nav-pin[aria-pressed=true] { opacity: 1; }
 .vt-nav-row .vt-nav-pin[aria-pressed=true] { color: var(--accent-text); }
 .vt-nav-pin[aria-pressed=true] svg { fill: var(--accent-soft); }
 .vt-nav-row .vt-nav-pin:hover svg { fill: var(--accent-line); }
@@ -574,7 +577,6 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-nav-row > a:focus-visible, .vt-nav-row > button:focus-visible { outline-offset: -.125rem; }
 .vt-nav-tabs { position: relative; margin: 0; padding: .125rem 0 .25rem; padding-inline-start: 1rem; }
 .vt-nav-tabs::before { content: ''; position: absolute; inset-inline-start: .625rem; top: .125rem; bottom: .25rem; width: 1px; background: var(--line-2); }
-.vt-nav-tabs .vt-nav-row { min-height: 1.9375rem; }
 .vt-nav-tabs .vt-nav-row > a { padding-inline-start: .875rem; }
 .vt-nav-tabs .vt-nav-row:has(> a[aria-current])::after {
 	content: ''; position: absolute; inset-inline-start: calc(-.375rem + .03rem); top: 50%; width: .375rem; height: .375rem;
@@ -583,8 +585,7 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-fly-list .vt-nav-tabs .vt-nav-row::after { box-shadow: 0 0 0 .1875rem var(--s1); }
 .vt-quick { padding: .375rem .5rem .75rem; margin-bottom: .375rem; border-bottom: 1px solid var(--line); }
 .vt-quick-heading { display: block; color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); margin: 0 .75rem .4rem; }
-.vt-quick .vt-nav-row a { padding-inline: .75rem; gap: .875rem; min-height: 2.1875rem; }
-.vt-quick .vt-unpin { width: 2rem; }
+.vt-quick .vt-nav-row a { padding-inline: .75rem; gap: .875rem; }
 .vt-quick .vt-unpin:is(:hover,:focus-visible) { color: var(--err-text); }
 @media (width > 720px) {
 	.vt-flyout:not(.is-switch) { top: var(--vt-menu-y,.5rem); bottom: auto; max-height: calc(100dvh - var(--vt-menu-y,.5rem) - .5rem); width: 16rem; border: 1px solid var(--line-2); border-radius: var(--r-lg); overflow: hidden; }
@@ -592,7 +593,9 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	.vt-flyout:not(.is-switch) .vt-fly-list { flex: 0 1 auto; padding: .5rem; }
 }
 @media (max-width: 720px), (pointer: coarse) {
-	.vt-nav-row > button, .vt-quick .vt-nav-row > button { opacity: 1; transform: none; width: max(44px, 2.75rem); min-height: max(44px, 2.75rem); }
+	.vt-rail, .vt-fly-list { --nav-action: max(44px, 2.75rem); }
+	.vt-nav-row .vt-nav-pin { opacity: 1; }
+	.vt-nav-row > button { min-height: var(--nav-action); }
 	.vt-nav-row > a, .vt-fly-list .vt-nav-row > a, .vt-rail-sub .vt-nav-row > a { min-height: max(44px, 2.75rem); font-size: var(--fs-md); }
 }
 @media (max-width: 720px) {
@@ -607,9 +610,8 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	:root { --rail-w-pinned: calc(15rem + env(safe-area-inset-left, 0px)); }
 	.vt-rail-sub { padding-inline-start: .625rem; }
 	.vt-rail-list .vt-rail-link { gap: .75rem; }
-	html[data-rail=pinned] .vt-rail-link { padding-inline: .75rem .625rem; }
+	html[data-rail=pinned] .vt-rail-link { padding-inline: .75rem calc((var(--nav-action) - .875rem) / 2); }
 }
-.vt-rail-sub > li > .vt-nav-row, .vt-fly-list > li > .vt-nav-row { min-height: 2.25rem; }
 .vt-rail-sub > li > .vt-nav-row > a, .vt-fly-list > li > .vt-nav-row > a { gap: .75rem; padding-inline-start: .75rem; }
 .vt-nav-row > a > svg { color: var(--text-3); transition: color .14s; }
 .vt-nav-row:hover > a > svg, .vt-open > .vt-nav-row > a > svg { color: var(--text-2); }
@@ -628,12 +630,12 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-rail-list > .vt-rail-item.is-active:not(.is-expanded) > .vt-rail-link { background: var(--accent-soft); }
 .vt-nav-row:hover .vt-nav-expand { color: var(--text); }
 .vt-nav-row:has(>a[aria-current]):hover { background: var(--s3); }
-/* Inset the paint while keeping the entire submenu row clickable. */
+/* Leave a gap beside the guide without shrinking the hover height. */
 .vt-nav-tabs .vt-nav-row { isolation: isolate; }
 .vt-nav-tabs .vt-nav-row:hover, .vt-nav-tabs .vt-nav-row:has(>a[aria-current]):hover { background: transparent; }
 .vt-nav-tabs .vt-nav-row::before {
 	content: ""; position: absolute; z-index: -1; pointer-events: none;
-	inset-block: .125rem; inset-inline: .3125rem .25rem; border-radius: var(--r);
+	inset-block: 0; inset-inline: .3125rem 0; border-radius: var(--r);
 	background: var(--s3); opacity: 0;
 }
 .vt-nav-tabs .vt-nav-row:hover::before { opacity: 1; }
@@ -2101,14 +2103,26 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 /* Keep the moving ring below every label. The native active styles
    take over again on finish or a change to reduced motion. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-	.cbi-tabmenu.vt-tab-moving { position: relative; isolation: isolate; }
-	.cbi-tabmenu.vt-tab-moving::before {
+	:is(.cbi-tabmenu, .vt-pagetabs, .vt-appear-track).vt-tab-moving { position: relative; isolation: isolate; }
+	:is(.cbi-tabmenu, .vt-pagetabs, .vt-appear-track).vt-tab-moving::before {
 		content: ""; position: absolute; z-index: -1; pointer-events: none;
 		background-color: var(--seg-on); box-shadow: var(--seg-on-ring); border-radius: var(--r);
 	}
 	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a,
-	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a:hover { background-color: transparent; box-shadow: none; }
+	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a:hover,
+	.vt-pagetabs.vt-tab-moving > .vt-tab[aria-current],
+	.vt-appear-track.vt-tab-moving > .vt-appear-opt:has(> input:checked) { background-color: transparent; box-shadow: none; }
+
+	/* LuCI can replace the initial spinner in a single frame. Keep it
+	   accessible throughout, and let slower requests show progress. */
+	#view > .spinning:first-child { animation: vt-load-in .1s ease-out .18s backwards; }
+	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
+	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
+		animation: vt-pane-in .2s ease-out;
+	}
 }
+@keyframes vt-load-in { from { opacity: 0; } }
+@keyframes vt-pane-in { from { opacity: .18; } 30% { opacity: .32; } to { opacity: 1; } }
 .cbi-tabmenu > li[data-errors] > a::after {
 	content: attr(data-errors);
 	display: inline-flex; align-items: center; justify-content: center;

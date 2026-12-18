@@ -12,8 +12,11 @@ packages are listed at
 - **Navigation.** Click a category to open or close it. Click the arrow
   beside a page for its subpages and LuCI tabs. In the expanded sidebar,
   use the star to pin a page and × to remove it. Pins stay in this browser.
-- **Form tabs.** The selection glides to the chosen tab and fits its
-  label. Reduced motion keeps the switch instant.
+  Submenus have the same row height as their parents. Stars and arrows
+  line up at the edge.
+- **Tabs.** The selection glides between page and form tabs, Appearance
+  options and client filters. New panels fade in, and quick page loads
+  skip the spinner. Reduced motion keeps the switch instant.
 - **More device icons** (#304). Pick from 35 device icons and 36 port
   icons, including NAS, smart plugs, network switches and appliances.
   The picker shows each icon's name. Automatic guesses are unchanged.

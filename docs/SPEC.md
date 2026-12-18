@@ -222,10 +222,14 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   segment is a whole control high to click or tap (the gap between the
   track's edge and the drawn segment is part of the segment), so a
   one-row track is one control high too. The page tabs carry their own
-  class (`vt-pagetabs`). Within a LuCI form the selection moves and
-  resizes behind the labels, including across rows. Reduced motion,
-  forced colours and browsers without pseudo-element animation keep
-  the instant selection. LuCI still switches the content immediately.
+  class (`vt-pagetabs`). The selection moves and resizes behind the labels,
+  including across rows. Page links still navigate normally. The new
+  page moves the selection from the previous page when the browser
+  identifies it as a sibling in the same menu. Panels fade in without
+  delaying LuCI. Short loads finish before the spinner appears.
+  Appearance and the dashboard's client filter use the same motion.
+  Reduced motion and forced colours keep the instant switch. Browsers
+  without pseudo-element animation keep the static selection.
 - **Page switcher**: page tabs scroll with the page; on such a page the
   current crumb in the top bar is a switcher that lists them (a dropdown
   under the crumb, a bottom sheet on phones). It is a disclosure
