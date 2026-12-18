@@ -17,6 +17,13 @@ test('version: what the dashboard and the theme show is their Makefile\'s', () =
 		pkgVersion('luci-theme-vantage'), 'menu-vantage.js');
 });
 
+test('version: the opt-in build has its own version and links to the non-stable tag', () => {
+	assert.equal(pkgVersion('luci-app-vantage'), '1.3.9.1');
+	const src = read('luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js');
+	assert.equal(/^var NEWS_URL = '([^']+)';/m.exec(src)[1],
+		'https://github.com/anothaDev/luci-theme-vantage/blob/1.3.10-test.1/CHANGELOG.md');
+});
+
 test('version: the packages of a release carry one version', () => {
 	for (const pkg of [ 'luci-theme-vantage', 'luci-app-vantage-aps', 'luci-app-vantage-traffic', 'luci-app-vantage-tailscale', 'luci-app-vantage-updater' ])
 		assert.equal(pkgVersion(pkg), pkgVersion('luci-app-vantage'), pkg);

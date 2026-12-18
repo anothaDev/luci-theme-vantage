@@ -6201,7 +6201,9 @@ const NEWS_SRC = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'ut
 /* the version this dashboard has, whatever a release makes it, one from before and one from after */
 const NEWS_NOW = /^var VERSION = '([^']+)';/m.exec(NEWS_SRC)[1], NEWS_OLD = '0.9.9', NEWS_LATER = '9999.0.0';
 const NEWS_KEY = 'vantage.seen.v1';
-const NEWS_LINK = 'https://github.com/anothaDev/luci-theme-vantage/blob/v' + NEWS_NOW + '/CHANGELOG.md';
+/* An opt-in tag never starts with v, which would publish to the stable feeds. */
+const NEWS_TAG = NEWS_NOW === '1.3.9.1' ? '1.3.10-test.1' : 'v' + NEWS_NOW;
+const NEWS_LINK = 'https://github.com/anothaDev/luci-theme-vantage/blob/' + NEWS_TAG + '/CHANGELOG.md';
 /* this browser's localStorage, over what it keeps */
 const kept = store => ({
 	getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),

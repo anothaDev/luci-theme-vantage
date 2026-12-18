@@ -90,6 +90,8 @@ test('updater.uc: cmp_ver compares numeric parts and release numbers', { skip: N
 			eq_pad: u.cmp_ver('1.4', '1.4.0'),
 			lt_down: u.cmp_ver('1.3.7-r9', '1.3.8-r1'),
 			gt_fourth: u.cmp_ver('1.3.8.1-r1', '1.3.8-r1'),
+			test_after_stable: u.cmp_ver('1.3.9.1-r1', '1.3.9-r1'),
+			test_before_next: u.cmp_ver('1.3.9.1-r1', '1.3.10-r1'),
 			bad: u.cmp_ver('1.3.8-r1', 'bad')
 		});
 	`);
@@ -100,6 +102,8 @@ test('updater.uc: cmp_ver compares numeric parts and release numbers', { skip: N
 	assert.equal(out.eq_pad, 0);
 	assert.equal(out.lt_down, -1);
 	assert.equal(out.gt_fourth, 1);
+	assert.equal(out.test_after_stable, 1);
+	assert.equal(out.test_before_next, -1);
 	assert.equal(out.bad, null);
 });
 
