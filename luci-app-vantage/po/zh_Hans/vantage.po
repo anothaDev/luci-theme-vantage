@@ -536,6 +536,10 @@ msgctxt "vantage"
 msgid "2.4 GHz"
 msgstr "2.4 GHz"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "3D printer"
+msgstr "3D 打印机"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "5 GHz"
@@ -1184,9 +1188,17 @@ msgstr ""
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Home Assistant"
+msgstr "Home Assistant"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Host key changed: pair again"
 msgstr "主机密钥已更改：请重新配对"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Humidifier"
+msgstr "加湿器"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
@@ -1447,6 +1459,10 @@ msgstr "下次轮询中测量"
 msgid "Measuring…"
 msgstr "测量中…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Media server"
+msgstr "媒体服务器"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Memory"
@@ -1500,6 +1516,10 @@ msgstr "上移 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Move %s: drag, or use the arrow keys"
 msgstr "移动 %s：拖动或使用方向键"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "NAS"
+msgstr "NAS"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Name"
@@ -1867,6 +1887,10 @@ msgstr "基本设置中的选项 %s 的值被 firewall4 拒绝，因此不会加
 msgid "Other access points"
 msgstr "其他接入点"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Oven"
+msgstr "烤箱"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Overlaid"
 msgstr "叠加"
@@ -2033,6 +2057,10 @@ msgctxt "vantage"
 msgid "Reconnecting…"
 msgstr "重新连接中…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Refrigerator"
+msgstr "冰箱"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Refused this device's key"
 msgstr "拒绝了此设备的密钥"
@@ -2065,6 +2093,10 @@ msgstr ""
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "其地址的反向 DNS"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Robot vacuum"
+msgstr "扫地机器人"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "Root (overlay)"

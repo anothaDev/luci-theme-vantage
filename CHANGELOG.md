@@ -9,6 +9,9 @@ packages are listed at
 
 ## Unreleased
 
+- **More device icons** (#304). When naming a device or port you can
+  choose a NAS, robot vacuum, humidifier, 3D printer, media server,
+  Home Assistant, refrigerator or oven. Automatic guesses are unchanged.
 - **Multi-WAN route weights** (#270, #292). WAN cards show the kernel's
   relative IPv4 weights when each next hop matches one active uplink.
   A failed lookup or an ambiguous match hides the weights. Vendor

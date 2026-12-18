@@ -553,6 +553,10 @@ msgctxt "vantage"
 msgid "2.4 GHz"
 msgstr "2.4 GHz"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "3D printer"
+msgstr "چاپگر سه‌بعدی"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "5 GHz"
@@ -1202,9 +1206,17 @@ msgstr ""
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr ""
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Home Assistant"
+msgstr "Home Assistant"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Host key changed: pair again"
 msgstr "کلید میزبان عوض شد: دوباره جفت کنید"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Humidifier"
+msgstr "دستگاه بخور"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
@@ -1467,6 +1479,10 @@ msgstr "سنجش در نوبت خواندن بعدی"
 msgid "Measuring…"
 msgstr "در حال سنجش…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Media server"
+msgstr "سرور رسانه"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Memory"
@@ -1520,6 +1536,10 @@ msgstr "جابه‌جایی %s به بالا"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Move %s: drag, or use the arrow keys"
 msgstr "جابه‌جایی %s: بکشید، یا از کلیدهای جهت استفاده کنید"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "NAS"
+msgstr "NAS"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Name"
@@ -1888,6 +1908,10 @@ msgstr "گزینه‌ی %s در تنظیمات عمومی مقداری دارد 
 msgid "Other access points"
 msgstr "نقاط دسترسی دیگر"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Oven"
+msgstr "فر"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Overlaid"
 msgstr "روی‌هم‌افتاده"
@@ -2054,6 +2078,10 @@ msgctxt "vantage"
 msgid "Reconnecting…"
 msgstr "در حال اتصال دوباره…"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Refrigerator"
+msgstr "یخچال"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Refused this device's key"
 msgstr "کلید این دستگاه را رد کرد"
@@ -2086,6 +2114,10 @@ msgstr ""
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "DNS معکوس نشانی‌اش"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Robot vacuum"
+msgstr "جاروبرقی رباتیک"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgid "Root (overlay)"
