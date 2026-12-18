@@ -297,6 +297,14 @@ function makeFixtures(state, opts) {
 		});
 		devs.wg0 = { devtype: 'wireguard', up: true, carrier: true, statistics: { rx_bytes: rx(2500000, 12000), tx_bytes: rx(1800000, 9000) } };
 	}
+	if (opts.scenario === 'apstats') {
+		const report = aps[0].report;
+		report.ssids[0].htmode = 'HE80';
+		Object.assign(report.stations[0], {
+			rxPhy: { ht: true, mhz: 20 }, txPhy: { ht: true, mhz: 20 }, rxRate: 72200, txRate: 144400,
+			txPackets: 800, txRetries: 400, txFailed: 200
+		});
+	}
 	if (sibling) {
 		/* Third AP with no local port -> wired from gateway on its own root lane */
 		aps.push({

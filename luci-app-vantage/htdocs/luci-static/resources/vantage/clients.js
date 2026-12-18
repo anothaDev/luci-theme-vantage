@@ -813,7 +813,8 @@ var METHODS = {
 		var tags = [];
 		if (c.gone) tags.push([ _('Left %s').format(fmt.ago(Date.now() - c.goneAt)), 'muted', null, false ]);
 		else if (c.isNew) tags.push([ _('New', 'vantage'), 'accent', _('Connected after you opened this page'), false ]);
-		if (c.legacyOnRadio && !c.gone) tags.push([ c.gen === 'legacy' ? _('Legacy', 'vantage') : c.gen, 'warn', _('Older Wi-Fi generation than the radio; uses more airtime'), false ]);
+		if (c.legacyOnRadio && !c.gone) tags.push([ c.gen === 'legacy' ? _('Legacy', 'vantage') : c.gen, 'warn',
+			c.ap ? kit.observedLink(c) : _('Older Wi-Fi generation than the radio; uses more airtime'), false ]);
 		if (c.peer) tags.push([ _('Mesh peer'), 'muted', _('Another node of this mesh, not a client'), false ]);
 		this.updateWho(h.who, c, tags);
 		if (!h.gone) {
