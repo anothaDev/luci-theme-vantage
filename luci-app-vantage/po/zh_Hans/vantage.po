@@ -547,6 +547,10 @@ msgid "A device leaves this list about five minutes after it was last heard"
 msgstr "设备在最后活动约五分钟后，会从此列表中消失"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "A station: how long it has been connected. A wired device: when it was last heard."
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
 msgstr "接入点"
@@ -1003,6 +1007,10 @@ msgid "Fair signal %s; lower rates at range"
 msgstr "信号一般 %s；远距离速率较低"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "Filter by name, address, SSID, port…"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Filter by name, address, SSID…"
 msgstr "按名称、地址、SSID…筛选"
 
@@ -1182,7 +1190,7 @@ msgstr "IPv4"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "IPv4 weight %d"
-msgstr ""
+msgstr "IPv4 权重 %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IPv6"
@@ -2069,6 +2077,11 @@ msgstr "SSH（端口 22）"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Save"
 msgstr "保存"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Seen"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Seen since"

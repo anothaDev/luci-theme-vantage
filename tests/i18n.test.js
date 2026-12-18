@@ -14,7 +14,7 @@ const { findings } = require('../security-tests/check_private_addresses.js');
 const { parseLuciLanguages } = require('../security-tests/verify_built_apk.js');
 
 /* package directory -> catalogue name (dev/i18n/update.sh CATALOGS) */
-const CATALOGS = { 'luci-app-vantage': 'vantage', 'luci-app-vantage-aps': 'vantage-aps', 'luci-app-vantage-traffic': 'vantage-traffic', 'luci-app-vantage-tailscale': 'vantage-tailscale', 'luci-theme-vantage': 'vantage-theme' };
+const CATALOGS = { 'luci-app-vantage': 'vantage', 'luci-app-vantage-aps': 'vantage-aps', 'luci-app-vantage-traffic': 'vantage-traffic', 'luci-app-vantage-tailscale': 'vantage-tailscale', 'luci-app-vantage-updater': 'vantage-updater', 'luci-theme-vantage': 'vantage-theme' };
 const LANGS = parseLuciLanguages(fs.readFileSync(path.join(ROOT, 'dev/i18n/luci-languages.mk'), 'utf8'), 'luci-languages.mk');
 
 /* every .pot and .po: [ repository-relative path, package, language or null ] */
@@ -234,4 +234,12 @@ test('i18n: parsePo reads what gettext reads', () => {
 	assert.deepEqual(by('Fuzzy').flags, [ 'fuzzy' ]);
 	assert.ok(e.find(x => x.id === 'Old').obsolete);
 	assert.throws(() => C.parsePo('msgid "x"\nmsgstr "\\q"\n', 'bad.po'), /unsupported escape/);
+});
+
+test('i18n: the multipath WAN weight reaches the German LuCI catalogue (#270)', () => {
+	const po = fs.readFileSync(path.join(ROOT, 'luci-app-vantage/po/de/vantage.po'), 'utf8');
+	const messages = new Map(C.lmoEntries(po));
+	const format = messages.get(C.sfh('IPv4 weight %d'));
+	assert.ok(format, 'missing IPv4 weight label');
+	assert.equal(format.replace('%d', '2'), 'IPv4-Gewicht 2');
 });
