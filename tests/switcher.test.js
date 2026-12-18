@@ -1,7 +1,7 @@
 'use strict';
 /* The page switcher in the top bar (menu-vantage.js), run against a small
-   fake DOM: its button is a disclosure (no aria-haspopup), a rail timer
-   left pending does not close it, passing over the rail leaves it open,
+   fake DOM: its button is a disclosure (no aria-haspopup), moving
+   the pointer over or away from the rail leaves it open,
    and the keyboard can open it, walk into it and leave it. Also what the
    shell lists: crumbs (a repeated one merged, a 404), flyouts and the
    palette's rows, a provider's among them. */
@@ -173,7 +173,7 @@ function setup(dispatchpath, nodespec, options = {}) {
 	const shell = Object.assign(Object.create(proto), {
 		root: new El(document, 'html'),
 		mqMobile: window.matchMedia(), mqNarrow: window.matchMedia(),
-		closeTimer: null, openTimer: null, entries: [], trail: { all: new Set(), page: new Set() }
+		entries: [], trail: { all: new Set(), page: new Set() }
 	});
 	shell.render(tree);
 	const fly = document.getElementById('vt-flyout');
@@ -206,19 +206,20 @@ test('switcher: the dropdown stays inside the window: 20rem at its widest, at an
 	assert.equal(at(), '8px', 'never off the left edge');
 });
 
-test('switcher: a rail timer left pending does not close it', () => {
-	/* close timer: the pointer left a category just before the click */
+test('switcher: a click takes over from an open category or a pointer crossing', () => {
+	/* The pointer leaves an open category just before the click. */
 	let s = setup([ 'admin', 'status', 'realtime', 'load' ]);
 	s.rail.dispatch('pointerenter', { pointerType: 'mouse' });
-	s.advance(120);                                    /* the category opened */
+	s.advance(120);
+	assert.equal(s.fly.hidden, true);
+	s.rail.querySelector('button').click();
+	assert.equal(s.fly.hidden, false);
 	s.rail.dispatch('pointerleave', { pointerType: 'mouse' });
 	s.btn.click();
 	s.advance(400);
-	assert.ok(isOpen(s.fly, s.btn), 'still open after the close delay');
+	assert.ok(isOpen(s.fly, s.btn), 'still open after the pointer left');
 
-	/* close timer with the panel still hidden: a category crossed too
-	   briefly to open, then the crumb clicked (closeFlyout() returned early
-	   on a hidden panel and never cancelled it) */
+	/* A quick pass over the rail, then a click on the crumb. */
 	s = setup([ 'admin', 'status', 'realtime', 'load' ]);
 	s.rail.dispatch('pointerenter', { pointerType: 'mouse' });
 	s.advance(30);
@@ -226,9 +227,9 @@ test('switcher: a rail timer left pending does not close it', () => {
 	s.advance(20);
 	s.btn.click();
 	s.advance(400);
-	assert.ok(isOpen(s.fly, s.btn), 'not closed by the pending timer');
+	assert.ok(isOpen(s.fly, s.btn), 'still open after a quick crossing');
 
-	/* open timer: the pointer crossed a category on its way to the crumb */
+	/* The pointer crossed a category on its way to the crumb. */
 	s = setup([ 'admin', 'status', 'realtime', 'load' ]);
 	s.rail.dispatch('pointerenter', { pointerType: 'mouse' });
 	s.btn.click();
@@ -549,4 +550,54 @@ test('navigation: combined DHCP and DNS, separate pages and restricted menus use
 		const cache = current.document.querySelector('[data-form-tab="cache"]');
 		assert.equal(cache && cache.getAttribute('href'), dns ? '/admin/network/dns#vt-tab=cache' : null);
 	}
+});
+
+test('navigation: only a click opens, switches or toggles a compact category', () => {
+	const { document, rail, fly, advance } = setup([ 'admin', 'status', 'overview' ]);
+	const other = document.querySelector('[data-cat="system"]');
+	const mouse = { pointerType: 'mouse' };
+	rail.dispatch('pointerenter', mouse);
+	advance(500);
+	assert.equal(fly.hidden, true, 'resting on an icon must not open it');
+	rail.querySelector('button').click();
+	assert.equal(fly.getAttribute('data-cat'), 'status');
+	assert.equal(fly.hidden, false);
+	rail.dispatch('pointerleave', mouse);
+	fly.dispatch('pointerleave', mouse);
+	advance(500);
+	assert.equal(fly.hidden, false, 'moving away cannot close a menu');
+	other.dispatch('pointerenter', mouse);
+	advance(500);
+	assert.equal(fly.getAttribute('data-cat'), 'status', 'passing another icon keeps the chosen category');
+	other.querySelector('button').click();
+	assert.equal(fly.getAttribute('data-cat'), 'system');
+	assert.equal(fly.hidden, false);
+	other.querySelector('button').click();
+	assert.equal(fly.hidden, true, 'a second click closes it');
+});
+
+test('navigation: resting over a pinned category or a nested row leaves it closed until clicked', () => {
+	const storage = new Map([ [ 'vantage.rail', 'pinned' ] ]);
+	const { document, advance } = setup([ 'admin', 'status', 'overview' ], null, { storage, dhcp: 'DHCP', dns: true });
+	const category = document.querySelector('[data-cat="network"]');
+	const dhcp = category.querySelector('[data-route="network/dhcp"]');
+	const dnsmasq = dhcp.querySelector('[data-form-tab="dnsmasq"]').parentNode;
+	for (const row of [ category.firstChild, dhcp.firstChild, dnsmasq ]) {
+		const toggle = row.tagName === 'BUTTON' ? row : row.querySelector('.vt-nav-expand');
+		row.isConnected = true;
+		row.matches = sel => sel === ':hover';
+		row.dispatch('pointermove', { pointerType: 'mouse', buttons: 0 });
+		advance(500);
+		assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+		toggle.click();
+		assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+		row.dispatch('pointerleave', { pointerType: 'mouse' });
+		document.getElementById('vt-rail-list').dispatch('pointerleave', { pointerType: 'mouse' });
+		advance(500);
+		assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+	}
+	const toggle = dnsmasq.querySelector('.vt-nav-expand');
+	toggle.click();
+	assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+	assert.equal(dhcp.firstChild.querySelector('.vt-nav-expand').getAttribute('aria-expanded'), 'true');
 });

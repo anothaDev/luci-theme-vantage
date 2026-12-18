@@ -56,10 +56,10 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
 ### Shell
 
 - **Icon rail** (left, 56 px) with the top-level categories from
-  `ui.menu`; hover/click opens a **flyout** of that category's pages;
-  the rail can be pinned open with labels (remembered per browser).
-  A category or page with children expands after a short mouse hover
-  or with its arrow button. On touch screens use the button. Right and
+  `ui.menu`. Click a category to toggle its **flyout**, or pin the rail
+  open to expand categories inline. The browser remembers that choice.
+  Click a page's arrow to expand or collapse its children. The page name
+  stays a link. Moving the pointer leaves menus as they are. Right and
   left arrow keys open and close a branch. Reduced motion skips the
   animation. The star pins a page to the expanded rail and the × beside
   it removes it. Only paths still present in the current login's menu
@@ -232,8 +232,7 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   last link closes it and goes on to the next top-bar control, Shift+Tab
   from its first link returns to the crumb, Escape closes it, and focus
   moving anywhere else closes it. It shares the panel with the rail's
-  flyouts: hovering the rail while it is open leaves it open (a click on
-  a category replaces it), and rail hover timers never close it.
+  flyouts. Clicking a category replaces the switcher with its flyout.
 - **Hit targets**: everything clickable in the shell is at least the
   control height (36 px with a mouse, 44 px on touch): tab segments, the
   crumb switch and its links, crumb links, and on touch the top bar's

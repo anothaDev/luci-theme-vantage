@@ -1169,8 +1169,6 @@ return baseclass.extend({
 		/* the stylesheet's widths, which count in the Text size (text.js) */
 		this.mqMobile = window.vantageText.media('(max-width: 720px)');
 		this.mqNarrow = window.vantageText.media('(max-width: 900px)');
-		this.closeTimer = null;
-		this.openTimer = null;
 		this.entries = [];
 		this.trail = { all: new Set(), page: new Set() };
 
@@ -1439,19 +1437,16 @@ return baseclass.extend({
 			active.setAttribute('aria-current', active.dataset.formTab ? 'location' : 'page');
 			if (active.dataset.formTab && (live.jump || active.dataset.formTab !== live.tree[0]?.key)) {
 				for (let parent = active.closest('.vt-nav-tabs'); parent; parent = parent.parentNode.closest('.vt-nav-tabs'))
-					parent.parentNode._reveal(true, false);
+					parent.parentNode._reveal(true);
 			}
 		}
 	},
 
-	/* A mouse needs to settle over the label. Layout changes and a fast
-	   pass across the rail should never choose another group. */
+	/* The category button controls its own row. On pages the chevron
+	   toggles children independently of the link and the pin. */
 	branch(item, row, button, sub, open, rail) {
-		let timer = null, motion = null, transient = false;
-		const cancel = () => { window.clearTimeout(timer); timer = null; };
-		const show = (next, hover, instant) => {
-			cancel();
-			transient = next && !!hover;
+		let motion = null;
+		const show = (next, instant) => {
 			if (next === item._expanded && !instant) return;
 			item._expanded = next;
 			const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1489,29 +1484,10 @@ return baseclass.extend({
 			], { duration: next ? 195 : 150, easing: 'cubic-bezier(.22,.78,.26,1)' });
 			motion.onfinish = finish;
 		};
-		item._clear = () => {
-			cancel();
-			if (motion) motion.cancel();
-			row.removeEventListener('pointermove', hover);
-			row.removeEventListener('pointerleave', cancel);
-			row.removeEventListener('pointerdown', cancel);
-		};
+		item._clear = () => { if (motion) motion.cancel(); };
 		item._reveal = show;
-		item._dismiss = () => { cancel(); if (transient && !item.contains(document.activeElement)) show(false); };
-		const hover = ev => {
-			if (ev.pointerType !== 'mouse' || this.mqMobile.matches || item._expanded || timer ||
-			    ev.buttons || (rail && !this.isPinned()) || ev.target.closest('.vt-nav-pin')) return;
-			timer = window.setTimeout(() => {
-				timer = null;
-				if (row.isConnected && row.matches(':hover') && (!rail || this.isPinned()) &&
-				    !row.querySelector('.vt-nav-pin:hover')) show(true, true);
-			}, 185);
-		};
-		row.addEventListener('pointermove', hover);
-		row.addEventListener('pointerleave', cancel);
-		row.addEventListener('pointerdown', cancel);
 		if (!rail) button.addEventListener('click', () => show(!item._expanded));
-		show(open, false, true);
+		show(open, true);
 	},
 
 	formBranch(item, tree) {
@@ -1523,7 +1499,7 @@ return baseclass.extend({
 		if (old) { old.remove(); item.lastElementChild.remove(); }
 		item.classList.remove('vt-open', 'vt-has-kids');
 		if (!tree.length) {
-			item._reveal = item._dismiss = null;
+			item._reveal = null;
 			item._expanded = false;
 			return;
 		}
@@ -1701,22 +1677,6 @@ return baseclass.extend({
 				link.lastChild.setAttribute('class', 'vt-rail-caret');
 
 				link.addEventListener('click', ev => this.handleRailClick(ev, cat, li, link));
-				/* hover opens a category; an open page switcher was opened on
-				   purpose, so passing over the rail leaves it be (a click on a
-				   category still swaps it) */
-				li.addEventListener('pointerenter', ev => {
-					if (ev.pointerType !== 'mouse' || this.isPinned() || this.mqMobile.matches || this.switchOpen()) return;
-					this.cancelClose();
-					window.clearTimeout(this.openTimer);
-					this.openTimer = window.setTimeout(() => this.openFlyout(cat, li, link, false), this.fly.hidden ? 90 : 0);
-				});
-				li.addEventListener('pointerleave', ev => {
-					if (ev.pointerType !== 'mouse') return;
-					window.clearTimeout(this.openTimer);
-					if (this.isPinned() || this.switchOpen()) return;
-					this.scheduleClose();
-				});
-
 				const sub = this.pageList(cat, true);
 				this.branch(li, link, link, sub, active, true);
 				li.appendChild(link);
@@ -1730,14 +1690,6 @@ return baseclass.extend({
 		}
 
 		list.insertBefore(this.quick, list.children[1] || null);
-		let leave;
-		list.addEventListener('pointerenter', () => window.clearTimeout(leave));
-		list.addEventListener('pointerleave', ev => {
-			if (ev.pointerType !== 'mouse') return;
-			leave = window.setTimeout(() => {
-				list.querySelectorAll('li').forEach(li => { if (li._dismiss) li._dismiss(); });
-			}, 275);
-		});
 		const navKeys = ev => {
 			const row = ev.target.closest('.vt-nav-row');
 			if (!row) return;
@@ -1761,8 +1713,6 @@ return baseclass.extend({
 		fly.addEventListener('keydown', navKeys);
 		list.addEventListener('keydown', ev => this.handleRailKeys(ev, list));
 
-		fly.addEventListener('pointerenter', () => this.cancelClose());
-		fly.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !fly.classList.contains('is-switch')) this.scheduleClose(); });
 		fly.addEventListener('keydown', ev => this.handleFlyKeys(ev));
 		/* the switcher closes once focus moves on past it (a null target is
 		   a click on nothing focusable, which the document click handles) */
@@ -1779,7 +1729,6 @@ return baseclass.extend({
 		let pref = storageGet(RAIL_KEY);
 		const caption = E('span', { 'class': 'vt-rail-label' });
 		const sync = () => {
-			window.clearTimeout(this.openTimer);
 			this.closeFlyout(false);
 			const pinned = !this.mqNarrow.matches && pref === 'pinned';
 			if (pinned) this.root.setAttribute('data-rail', 'pinned');
@@ -1787,7 +1736,7 @@ return baseclass.extend({
 			for (const li of list.querySelectorAll('.vt-rail-item')) {
 				const button = li.querySelector('button.vt-rail-link');
 				if (!button) continue;
-				if (li._expanded !== undefined) li._reveal(li._expanded, false, true);
+				if (li._expanded !== undefined) li._reveal(li._expanded, true);
 				button.setAttribute('aria-controls', pinned ? li.querySelector('.vt-rail-sub').id : 'vt-flyout');
 				button.setAttribute('aria-expanded', String(pinned && li.classList.contains('is-expanded')));
 			}
@@ -1841,10 +1790,6 @@ return baseclass.extend({
 	handleRailClick(ev, cat, li, link) {
 		if (this.isPinned()) {
 			li._reveal(!li._expanded);
-			return;
-		}
-		if (!this.fly.hidden && this.fly.getAttribute('data-cat') === cat.name && ev.detail !== 0 && !this.mqMobile.matches && ev.pointerType !== 'touch') {
-			/* mouse click on an already hovered category: keep it open */
 			return;
 		}
 		if (!this.fly.hidden && this.fly.getAttribute('data-cat') === cat.name) {
@@ -1958,7 +1903,6 @@ return baseclass.extend({
 
 	openFlyout(cat, li, link, focusFirst) {
 		const fly = this.fly;
-		this.cancelClose();
 		this.endSwitch();
 		if (fly.getAttribute('data-cat') !== cat.name || fly.hidden) {
 			fly.textContent = '';
@@ -1987,7 +1931,7 @@ return baseclass.extend({
 		this.syncPageTabs();
 		this.placeMenu();
 		const here = fly.querySelector('[aria-current]');
-		if (here) for (let n = here.closest('.vt-nav-tabs'); n; n = n.parentNode.closest('.vt-nav-tabs')) n.parentNode._reveal(true, false, true);
+		if (here) for (let n = here.closest('.vt-nav-tabs'); n; n = n.parentNode.closest('.vt-nav-tabs')) n.parentNode._reveal(true, true);
 		if (here && this.mqMobile.matches) {
 			const panel = fly.querySelector('.vt-fly-list');
 			const show = () => {
@@ -2005,7 +1949,6 @@ return baseclass.extend({
 
 	closeFlyout(refocus) {
 		if (!this.fly || this.fly.hidden) return;
-		this.cancelClose();
 		this.fly.hidden = true;
 		if (this.scrim) this.scrim.hidden = true;
 		this.endSwitch();
@@ -2022,11 +1965,6 @@ return baseclass.extend({
 	openSwitch(cat, page, btn, focusFirst) {
 		const fly = this.fly;
 		if (!fly) return;
-		/* a rail hover may have left a timer behind; closeFlyout() skips
-		   cancelling it when the panel is hidden, so cancel both here */
-		this.cancelClose();
-		window.clearTimeout(this.openTimer);
-		this.openTimer = null;
 		this.closeFlyout(false);
 		fly.textContent = '';
 		fly.appendChild(E('div', { 'class': 'vt-fly-head' }, [
@@ -2062,16 +2000,6 @@ return baseclass.extend({
 	endSwitch() {
 		if (this.fly) this.fly.classList.remove('is-switch');
 		if (this.switchBtn) this.switchBtn.setAttribute('aria-expanded', 'false');
-	},
-
-	scheduleClose() {
-		this.cancelClose();
-		this.closeTimer = window.setTimeout(() => this.closeFlyout(false), 220);
-	},
-
-	cancelClose() {
-		if (this.closeTimer) window.clearTimeout(this.closeTimer);
-		this.closeTimer = null;
 	},
 
 	/* ------------------------------------------------- crumbs + tabs */

@@ -564,8 +564,8 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-nav-row:hover, .vt-nav-row:has(:focus-visible) { background: var(--s3); }
 .vt-nav-row:is(:hover,:focus-within) > a, .vt-open > .vt-nav-row > a { color: var(--text); }
 .vt-nav-row > button:hover { color: var(--text); }
-.vt-nav-row .vt-nav-pin, .vt-nav-row .vt-nav-expand { opacity: 0; transform: translateX(-.125rem); }
-.vt-nav-row:is(:hover,:focus-within) > button, .vt-nav-row .vt-nav-expand[aria-expanded=true], .vt-nav-row .vt-nav-pin[aria-pressed=true] { opacity: 1; transform: none; }
+.vt-nav-row .vt-nav-pin { opacity: 0; transform: translateX(-.125rem); }
+.vt-nav-row:is(:hover,:focus-within) > .vt-nav-pin, .vt-nav-row .vt-nav-pin[aria-pressed=true] { opacity: 1; transform: none; }
 .vt-nav-row .vt-nav-pin[aria-pressed=true] { color: var(--accent-text); }
 .vt-nav-pin[aria-pressed=true] svg { fill: var(--accent-soft); }
 .vt-nav-row .vt-nav-pin:hover svg { fill: var(--accent-line); }
@@ -626,7 +626,6 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-has-kids:not(.vt-open):has([aria-current]) > .vt-nav-row > a { color: var(--accent-text); font-weight: 600; }
 .vt-nav-tabs .vt-nav-row:has(>a[aria-current]):not(:hover) { background: transparent; }
 .vt-rail-list > .vt-rail-item.is-active:not(.is-expanded) > .vt-rail-link { background: var(--accent-soft); }
-@media (hover: hover) and (pointer: fine) and (width > 720px) { .vt-nav-row:not(:hover,:focus-within) .vt-nav-expand[aria-expanded=false] { opacity: 0; transform: translateX(-.125rem); } }
 .vt-nav-row:hover .vt-nav-expand { color: var(--text); }
 .vt-nav-row:has(>a[aria-current]):hover { background: var(--s3); }
 /* Inset the paint while keeping the entire submenu row clickable. */
