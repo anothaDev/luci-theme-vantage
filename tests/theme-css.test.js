@@ -827,3 +827,19 @@ test('navigation: keep focus inside the row, leave room for loading, and reveal 
 	]);
 	for (const r of snapshots) assert.match(r.media, /prefers-reduced-motion: no-preference/);
 });
+
+test('page loader: one delayed status spans both LuCI startup frames and leaves small spinners alone', () => {
+	const ring = themeRules.find(r => r.sel.includes('.vt-view-loading > .spinning::before'));
+	assert.ok(ring);
+	assert.match(ring.body, /width:\s*2rem;\s*height:\s*2rem;/);
+	assert.match(ring.body, /border-width:\s*\.25rem;/);
+	const base = themeRules.find(r => r.sel.includes('.vt-view-loading') && !r.media);
+	assert.match(base.body, /display:\s*none/);
+	const reveal = themeRules.find(r => r.sel.some(s => s.endsWith('~ .vt-view-loading')) && r.body.includes('display: flex'));
+	assert.match(reveal.sel.join(','), /:only-child/);
+	assert.match(reveal.sel.join(','), /\+ script:last-child/);
+	const delay = themeRules.find(r => r.sel.includes('.vt-view-loading') && /vt-load-in/.test(r.body));
+	assert.match(delay.body, /\.18s backwards/);
+	assert.match(delay.media, /prefers-reduced-motion: no-preference/);
+	assert.match(themeCss, /@keyframes vt-pane-in \{ from \{ opacity: \.6[0-9]?; /, 'rendered panes stay legible during a switch');
+});

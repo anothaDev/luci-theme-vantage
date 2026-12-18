@@ -676,3 +676,19 @@ test('page transitions: only authenticated shells opt in and the document is nev
 		}
 	}
 });
+
+test('page loader: one escaped status on authenticated views only, outside the content LuCI replaces', () => {
+	for (const authed of [ false, true ]) for (const blank of [ false, true ]) for (const missing of [ false, true ]) {
+		const { html } = renderPage({ authed, path: ADMIN, blank, missing });
+		assert.equal((html.match(/class="vt-view-loading"/g) || []).length, Number(authed && !blank && !missing));
+		if (authed && !blank && !missing)
+			assert.match(html, /<div id="view"><\/div>\s*<div class="vt-view-loading" role="status">.*Loading<\/div>/);
+	}
+	const { env } = environment({ authed: true, path: ADMIN });
+	env._ = text => text === 'Loading' ? '<i>wait</i>' : text;
+	const footer = () => engine.render(THEME + '/footer', env, { blank_page: false });
+	assert.match(footer(), /&#60;i&#62;wait&#60;\/i&#62;/);
+	assert.doesNotMatch(footer(), /<i>wait<\/i>/);
+	env.dispatched.action.type = 'template';
+	assert.doesNotMatch(footer(), /vt-view-loading/);
+});

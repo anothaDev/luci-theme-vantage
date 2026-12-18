@@ -516,6 +516,11 @@ msgctxt "vantage-theme"
 msgid "Limits"
 msgstr "Grenzen"
 
+#: luci-theme-vantage/ucode/template/themes/vantage/footer.ut
+msgctxt "vantage-theme"
+msgid "Loading"
+msgstr "Laden"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Local Startup"

@@ -18,9 +18,10 @@ packages are listed at
   A spinner holds the arrow's place while LuCI loads the page's tabs.
   On supporting browsers the rail and top bar stay visible between pages.
 - **Tabs.** The selection glides between page and form tabs, Appearance
-  options and client filters. New panels fade in, and quick page loads
-  skip the spinner. Reduced motion and Low-power router keep the switch
-  instant.
+  options and client filters. Panels stay legible while switching.
+  Quick page loads skip the spinner. Longer loads show a larger ring
+  and a single Loading label while LuCI starts the page. Reduced motion
+  and Low-power router keep the switch instant.
 - **More device icons** (#304). Pick from 35 device icons and 36 port
   icons, including NAS, smart plugs, network switches and appliances.
   The picker shows each icon's name. Automatic guesses are unchanged.

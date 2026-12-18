@@ -234,7 +234,11 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   including across rows. Page links still navigate normally. The new
   page moves the selection from the previous page when the browser
   identifies it as a sibling in the same menu. Panels fade in without
-  delaying LuCI. Short loads finish before the spinner appears.
+  delaying LuCI. The selected pane starts at 65% opacity and reaches
+  full contrast in 140 ms. Short loads finish before the spinner appears.
+  A single translated Loading status and a 32 px ring with a 4 px stroke
+  at the default text size span both stages of a view load. Other
+  progress indicators retain their own sizes and messages.
   Appearance and the dashboard's client filter use the same motion.
   Reduced motion and forced colours keep the instant switch. Browsers
   without pseudo-element animation keep the static selection.

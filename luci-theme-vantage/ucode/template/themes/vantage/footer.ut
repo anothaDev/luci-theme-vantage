@@ -10,6 +10,9 @@
 {% if (blank_page): %}
 </div>
 {% else %}
+{% if (ctx.authsession && dispatched?.action?.type == 'view'): %}
+			<div class="vt-view-loading" role="status"><span class="spinning" aria-hidden="true"></span>{{ entityencode(_('Loading', 'vantage-theme'), true) }}</div>
+{% endif %}
 		</main>
 {%
 	const dist_ver = match(version.distversion ?? '', /^[0-9A-Za-z][0-9A-Za-z.+-]*/);

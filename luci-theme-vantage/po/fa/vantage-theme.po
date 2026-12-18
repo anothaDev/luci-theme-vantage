@@ -518,6 +518,11 @@ msgctxt "vantage-theme"
 msgid "Limits"
 msgstr "محدودیت‌ها"
 
+#: luci-theme-vantage/ucode/template/themes/vantage/footer.ut
+msgctxt "vantage-theme"
+msgid "Loading"
+msgstr "در حال بارگذاری"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Local Startup"

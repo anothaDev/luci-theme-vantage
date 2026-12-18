@@ -1077,6 +1077,17 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	color: var(--text-3);
 }
 
+/* LuCI replaces view.ut's spinner and script with a second spinner.
+   Keep the same status, delay and rotation through both stages. */
+.vt-view-loading {
+	display: none; align-items: center; justify-content: center; gap: var(--sp-3);
+	min-height: 40vh; color: var(--text-2); font-size: var(--fs-lg); font-weight: 500;
+}
+#view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-view-loading { display: flex; }
+#view:has(~ .vt-view-loading) > div[class="spinning"]:first-child:is(:only-child, :has(+ script:last-child)) { display: none; }
+.vt-view-loading > .spinning { display: flex; }
+.vt-view-loading > .spinning::before { width: 2rem; height: 2rem; border-width: .25rem; margin: 0; }
+
 /* page = title block + a stack of cards. Cards carry a full-bleed header
    row (h3) and full-bleed tables; nested sections lose their chrome. */
 :root { --card-px: 1.25rem; --card-py: 1rem; --stick-top: var(--top-h); }
@@ -2122,15 +2133,15 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 
 	/* LuCI can replace the initial spinner in a single frame. Keep it
 	   accessible throughout, and let slower requests show progress. */
-	#view > .spinning:first-child { animation: vt-load-in .1s ease-out .18s backwards; }
+	#view > .spinning:first-child, .vt-view-loading { animation: vt-load-in .1s ease-out .18s backwards; }
 	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: vt-load-in .18s ease-out; }
 	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
 	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
-		animation: vt-pane-in .2s ease-out;
+		animation: vt-pane-in .14s ease-out;
 	}
 }
 @keyframes vt-load-in { from { opacity: 0; } }
-@keyframes vt-pane-in { from { opacity: .18; } 30% { opacity: .32; } to { opacity: 1; } }
+@keyframes vt-pane-in { from { opacity: .65; } to { opacity: 1; } }
 .cbi-tabmenu > li[data-errors] > a::after {
 	content: attr(data-errors);
 	display: inline-flex; align-items: center; justify-content: center;
@@ -4012,7 +4023,8 @@ html[data-vt-power="low"] .cbi-tabmenu.vt-tab-moving + [data-initialized] > [dat
 	animation: none;
 }
 /* Keep the short wait for a slow response, skip the fade. */
-html[data-vt-power="low"] #view > .spinning:first-child { animation-duration: 0s; }
+html[data-vt-power="low"] #view > .spinning:first-child,
+html[data-vt-power="low"] .vt-view-loading { animation-duration: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after {

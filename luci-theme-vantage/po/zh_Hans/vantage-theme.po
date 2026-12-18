@@ -513,6 +513,11 @@ msgctxt "vantage-theme"
 msgid "Limits"
 msgstr "限制"
 
+#: luci-theme-vantage/ucode/template/themes/vantage/footer.ut
+msgctxt "vantage-theme"
+msgid "Loading"
+msgstr "加载中"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Local Startup"
