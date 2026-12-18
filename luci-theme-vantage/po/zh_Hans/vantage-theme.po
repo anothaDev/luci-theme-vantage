@@ -823,8 +823,12 @@ msgstr "SRV"
 msgid "Saved in this browser only."
 msgstr "仅保存在此浏览器中。"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
+msgctxt "vantage-theme"
+msgid "Search"
+msgstr "搜索"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Search pages"
 msgstr "搜索页面"
 

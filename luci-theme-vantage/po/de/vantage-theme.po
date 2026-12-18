@@ -826,8 +826,12 @@ msgstr "SRV"
 msgid "Saved in this browser only."
 msgstr "Nur in diesem Browser gespeichert."
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
+msgctxt "vantage-theme"
+msgid "Search"
+msgstr "Suche"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Search pages"
 msgstr "Seiten durchsuchen"
 

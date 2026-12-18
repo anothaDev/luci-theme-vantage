@@ -188,9 +188,9 @@
 				<div id="indicators" class="vt-indicators" aria-live="polite"></div>
 {% if (authed): %}
 				<a class="vt-host" id="vt-host" href="{{ dispatcher.build_url('admin/status/overview') }}" hidden></a>
-				<button type="button" class="vt-search" id="vt-search-btn" aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="{{ entityencode(_('Search pages'), true) }}">
+				<button type="button" class="vt-search" id="vt-search-btn" aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="{{ entityencode(_('Search', 'vantage-theme'), true) }}">
 					<svg class="vt-svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-					<span class="vt-search-label">{{ entityencode(_('Search pages'), true) }}</span>
+					<span class="vt-search-label">{{ entityencode(_('Search', 'vantage-theme'), true) }}</span>
 					<kbd class="vt-kbd">Ctrl K</kbd>
 				</button>
 				<button type="button" class="vt-icon-btn" id="vt-theme" aria-label="{{ entityencode(_('Colour theme'), true) }}" title="{{ entityencode(_('Colour theme'), true) }}">
