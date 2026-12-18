@@ -64,7 +64,11 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   animation. The star pins a page to the expanded rail and the × beside
   it removes it. The × appears on hover or keyboard focus and stays
   visible on touch. While a known form loads, a spinner takes the place
-  of the arrow so the star stays put. The rail and pinned list use
+  of the arrow so the star stays put. An open destination stays open
+  in the pinned rail while LuCI loads its tabs. The browser tab carries
+  open route keys and the scroll offset to the next page, which consumes
+  them and restores only the destination. A known tab link also opens
+  its ancestors when browser storage is unavailable. The rail and pinned list use
   Backup/Firmware. The palette keeps LuCI's full title.
   Only paths still present in the current login's menu
   are eligible. The browser stores route keys, never page labels.
@@ -236,9 +240,13 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   identifies it as a sibling in the same menu. Panels fade in without
   delaying LuCI. The selected pane starts at 65% opacity and reaches
   full contrast in 140 ms. Short loads finish before the spinner appears.
-  A single translated Loading status and a 32 px ring with a 4 px stroke
-  at the default text size span both stages of a view load. Other
-  progress indicators retain their own sizes and messages.
+  A single translated Loading status spans both stages of a view load.
+  The 32 px ring with a 4 px stroke at the default text size sits in the
+  centre of the available content area. Dashboard and Status Overview
+  show neutral placeholders shaped like the default cards and rows.
+  These make no requests, carry no data and have no focus targets.
+  Screen readers get the same status. Forced colours keep the ring.
+  Other progress indicators retain their own sizes and messages.
   Appearance and the dashboard's client filter use the same motion.
   Reduced motion and forced colours keep the instant switch. Browsers
   without pseudo-element animation keep the static selection.

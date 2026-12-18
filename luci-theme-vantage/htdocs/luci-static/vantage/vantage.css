@@ -558,6 +558,7 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 }
 .vt-nav-loading { display: grid; place-items: center; flex: none; width: var(--nav-action); }
 .vt-nav-row .vt-nav-loading::before { margin: 0; }
+.vt-nav-loading > svg { display: none; }
 html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 .vt-nav-row button {
 	display: grid; place-items: center; flex: none; width: var(--nav-action); align-self: stretch; border: none; padding: 0;
@@ -1077,16 +1078,96 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	color: var(--text-3);
 }
 
-/* LuCI replaces view.ut's spinner and script with a second spinner.
-   Keep the same status, delay and rotation through both stages. */
+/* Let the frame account for the header, tabs, phone bar and footer.
+   LuCI swaps its spinner at startup, so the status lives beside #view. */
+.vt-frame:has(> .vt-main > #view > .spinning:first-child) { min-height: 100dvh; }
+.vt-main:has(> #view > .spinning:first-child):has(> .vt-view-loading) {
+	display: flex; flex-direction: column;
+}
 .vt-view-loading {
-	display: none; align-items: center; justify-content: center; gap: var(--sp-3);
-	min-height: 40vh; color: var(--text-2); font-size: var(--fs-lg); font-weight: 500;
+	display: none; flex: 1 0 auto; align-items: center; justify-content: center; gap: var(--sp-3);
+	color: var(--text-2); font-size: var(--fs-lg); font-weight: 500;
 }
 #view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-view-loading { display: flex; }
 #view:has(~ .vt-view-loading) > div[class="spinning"]:first-child:is(:only-child, :has(+ script:last-child)) { display: none; }
 .vt-view-loading > .spinning { display: flex; }
 .vt-view-loading > .spinning::before { width: 2rem; height: 2rem; border-width: .25rem; margin: 0; }
+
+/* Keep one accessible loading message. The shapes occupy the remaining
+   space without adding a scrollbar or presenting invented readings. */
+.vt-skeleton { display: none; }
+@media (forced-colors: none) {
+	.vt-view-loading:has(+ .vt-skeleton) {
+		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+	}
+	.vt-view-loading:has(+ .vt-skeleton) > .spinning { display: none; }
+	#view:has(> div[class="spinning"]:only-child, > div[class="spinning"]:first-child + script:last-child) ~ .vt-skeleton {
+		display: flex; flex-direction: column; flex: 1 1 0; gap: var(--sp-4);
+		container-type: size; overflow: hidden; pointer-events: none;
+		--sk-fill: color-mix(in srgb, var(--text-3) 16%, var(--s1));
+		mask-image: linear-gradient(black calc(100% - 2rem), transparent);
+	}
+}
+.vt-skeleton > * { flex: none; }
+.vt-sk-card {
+	background: var(--s1); border: 1px solid var(--line); border-radius: var(--r-lg);
+	box-shadow: var(--v-shadow);
+}
+:where(.vt-skeleton) :is(.vt-sk-title, .vt-sk-row, .vt-sk-meter, .vt-sk-heading, span)::before,
+:where(.vt-skeleton) :is(.vt-sk-title, .vt-sk-row, .vt-sk-meter, .vt-sk-heading, span)::after {
+	content: ""; display: block; height: .625rem; background: var(--sk-fill); border-radius: var(--r-sm);
+}
+.vt-sk-title, .vt-sk-row {
+	display: flex; align-items: center; justify-content: space-between;
+	padding-inline: var(--card-px); height: 3.5rem;
+}
+.vt-sk-title::before { width: 5.25rem; height: .875rem; }
+.vt-sk-title::after { width: 3rem; height: 1.375rem; }
+.vt-sk-row {
+	display: grid; grid-template-columns: 1fr 2fr; height: max(44px, 2.75rem); border-top: 1px solid var(--line);
+}
+.vt-sk-row::before { width: min(60%, 5rem); }
+.vt-sk-row::after { width: min(76%, 11rem); }
+.vt-sk-row:nth-child(3n)::after { width: min(92%, 18rem); }
+.vt-sk-row:nth-child(3n+1)::after { width: min(58%, 7rem); }
+.vt-sk-meter { border-top: 1px solid var(--line); padding: 1.375rem var(--card-px); height: 7rem; }
+.vt-sk-meter::before { width: 24%; height: 1rem; margin-bottom: 1rem; }
+.vt-sk-meter::after { width: 100%; height: .875rem; }
+.vt-sk-heading { display: flex; align-items: center; gap: .875rem; height: 2.875rem; }
+.vt-sk-heading::before { flex: none; width: 2.375rem; height: 2.375rem; border-radius: 50%; }
+.vt-sk-heading span { width: min(60%, 14rem); }
+.vt-sk-heading span::before { width: 82%; height: 1rem; margin-bottom: .5rem; }
+.vt-sk-heading::after { width: min(20%, 5rem); height: 1.5rem; margin-inline-start: auto; }
+.vt-sk-metrics, .vt-sk-tiles {
+	display: grid; gap: .625rem; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vt-sk-metrics .vt-sk-card { height: 6.5rem; padding: .75rem; }
+.vt-sk-metrics span::before { width: 40%; margin-bottom: .625rem; }
+.vt-sk-metrics span::after { width: 72%; height: 1rem; }
+.vt-sk-metrics .vt-sk-card:nth-child(even) span::after { width: 55%; }
+.vt-sk-map { height: 18rem; }
+.vt-sk-map .vt-sk-title::after { display: none; }
+.vt-sk-path {
+	display: flex; align-items: center; justify-content: space-between; margin: 3.5rem auto 0;
+	width: 90%; background: linear-gradient(var(--line),var(--line)) center / 100% 1px no-repeat;
+}
+.vt-sk-path span {
+	width: 26%; padding: 1rem .75rem; border-radius: var(--r); border: 1px solid var(--line);
+	background: var(--s2);
+}
+.vt-sk-path span::before { width: 50%; margin-bottom: .625rem; }
+.vt-sk-path span::after { width: 85%; }
+.vt-sk-tiles { gap: var(--sp-4); grid-template-columns: 2fr 1fr; }
+@container (width >= 43.75rem) { .vt-sk-metrics { grid-template-columns: repeat(3, 1fr); } }
+@container (width >= 68.75rem) { .vt-sk-metrics { grid-template-columns: repeat(6, 1fr); } }
+@container (width < 32rem) {
+	.vt-sk-metrics .vt-sk-card { height: 5.75rem; }
+	.vt-sk-tiles { grid-template-columns: 1fr; }
+	.vt-sk-path span { width: 30%; padding: .75rem .5rem; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	html:not([data-vt-power="low"]) .vt-skeleton { animation: vt-load-in .14s ease-out .18s backwards; }
+}
 
 /* page = title block + a stack of cards. Cards carry a full-bleed header
    row (h3) and full-bleed tables; nested sections lose their chrome. */
@@ -2135,6 +2216,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	   accessible throughout, and let slower requests show progress. */
 	#view > .spinning:first-child, .vt-view-loading { animation: vt-load-in .1s ease-out .18s backwards; }
 	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: vt-load-in .18s ease-out; }
+	html:not([data-vt-power="low"]) #vt-tabs + .vt-main:has(> .vt-skeleton) #view:not(:has(> .spinning:first-child)),
 	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
 	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
 		animation: vt-pane-in .14s ease-out;

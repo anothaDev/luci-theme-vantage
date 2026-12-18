@@ -843,3 +843,20 @@ test('page loader: one delayed status spans both LuCI startup frames and leaves 
 	assert.match(delay.media, /prefers-reduced-motion: no-preference/);
 	assert.match(themeCss, /@keyframes vt-pane-in \{ from \{ opacity: \.6[0-9]?; /, 'rendered panes stay legible during a switch');
 });
+
+test('loading: use the space left by the bars and footer, with still placeholders in low power', () => {
+	const load = themeRules.find(r => r.sel.includes('.vt-view-loading') && !r.media);
+	assert.match(load.body, /flex:\s*1 0 auto/);
+	assert.match(load.body, /align-items:\s*center;\s*justify-content:\s*center/);
+	assert.doesNotMatch(load.body, /\d+vh/);
+	const layout = themeRules.find(r => r.sel.some(s => s.startsWith('.vt-main:has(') && s.includes('.spinning')) && r.body.includes('flex-direction: column'));
+	assert.ok(layout);
+	const motion = themeRules.filter(r => r.sel.some(s => s.includes('vt-skeleton')) && r.body.includes('animation:'));
+	assert.ok(motion.length);
+	for (const r of motion) {
+		assert.match(r.media, /prefers-reduced-motion: no-preference/);
+		assert.match(r.media, /forced-colors: none/);
+		assert.doesNotMatch(r.body, /infinite/);
+		assert.ok(r.sel.some(s => s.includes(':not([data-vt-power="low"])')));
+	}
+});

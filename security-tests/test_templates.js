@@ -692,3 +692,26 @@ test('page loader: one escaped status on authenticated views only, outside the c
 	env.dispatched.action.type = 'template';
 	assert.doesNotMatch(footer(), /vt-view-loading/);
 });
+
+test('skeletons: only the dashboard and status views, with no device data or controls', () => {
+	for (const [ type, path, shape ] of [
+		[ 'view', 'vantage/overview', 'dashboard' ],
+		[ 'template', 'admin_status/index', 'status' ],
+		[ 'view', 'status/index', 'status' ],
+		[ 'view', 'network/dhcp', null ],
+		[ 'view', 'dashboard/index', null ],
+		[ 'template', 'unrelated/index', null ]
+	]) for (const authed of [ false, true ]) for (const blank of [ false, true ]) {
+		const { env } = environment({ authed, path: ADMIN });
+		env.dispatched.action = { type, path };
+		const html = engine.render(THEME + '/footer', env, { blank_page: blank });
+		const show = !!(shape && authed && !blank);
+		assert.equal(html.includes('vt-skeleton'), show, [ type, path, authed, blank ].join(' '));
+		if (!show) continue;
+		assert.ok(html.includes('class="vt-skeleton vt-skeleton-' + shape + '" aria-hidden="true"'));
+		assert.equal(html.split('role="status"').length, 2);
+		const section = html.slice(html.indexOf('class="vt-skeleton'), html.indexOf('</main>'));
+		assert.doesNotMatch(section, /<(?:a|button|input|img|script|svg)\b|\btabindex=/);
+		assertNoSecrets(section, 'loading');
+	}
+});

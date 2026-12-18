@@ -15,13 +15,15 @@ packages are listed at
   Submenus have the same row height as their parents. Stars and arrows
   line up at the edge. The × appears on hover or keyboard focus and stays
   visible on touch. Backup/Firmware has a shorter sidebar label.
-  A spinner holds the arrow's place while LuCI loads the page's tabs.
+  An expanded destination stays open when you follow a link. A spinner
+  holds the arrow's place until LuCI confirms the available tabs.
   On supporting browsers the rail and top bar stay visible between pages.
 - **Tabs.** The selection glides between page and form tabs, Appearance
   options and client filters. Panels stay legible while switching.
-  Quick page loads skip the spinner. Longer loads show a larger ring
-  and a single Loading label while LuCI starts the page. Reduced motion
-  and Low-power router keep the switch instant.
+  Quick page loads skip the spinner. On slower loads, Dashboard and
+  Status Overview show placeholders for their cards and rows. Other
+  views show a larger ring and Loading centred in the content area.
+  Reduced motion and Low-power router keep the switch instant.
 - **More device icons** (#304). Pick from 35 device icons and 36 port
   icons, including NAS, smart plugs, network switches and appliances.
   The picker shows each icon's name. Automatic guesses are unchanged.

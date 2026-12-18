@@ -91,6 +91,8 @@ function setup(dispatchpath, nodespec, options = {}) {
 	/* window events: the palette asks whoever listens (vantage:palette) */
 	const heard = {};
 	const window = {
+		location: { hash: options.hash || '' },
+		sessionStorage: options.session,
 		innerWidth: 1440,
 		getComputedStyle: () => ({ fontSize: rootPx + 'px' }),
 		setTimeout: (fn, ms) => { timers.push({ id: ++seq, at: now + (ms || 0), fn }); return seq; },
@@ -663,4 +665,52 @@ test('navigation: a loading form reserves the arrow column until LuCI supplies i
 		assert.equal(!!li.querySelector('[data-form-tab="b"]'), populated);
 		assert.equal(li.querySelector('[data-form-tab="dnsmasq"]'), null, 'hints cannot override the loaded form');
 	}
+});
+
+test('navigation: restore the destination only, including a nested tab before its view arrives', () => {
+	const values = new Map(), storage = new Map([ [ 'vantage.rail', 'pinned' ] ]);
+	const session = {
+		getItem: k => values.get(k), setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k)
+	};
+	const load = (name, hash, extra) => setup([ 'admin', 'network', name ], null, { dhcp: 'DHCP', dns: true, hash, session, storage, ...extra });
+	const first = load('dhcp');
+	const item = (page, name) => page.document.querySelector('[data-route="network/' + name + '"]');
+	for (const name of [ 'dhcp', 'dns' ]) item(first, name).firstChild.querySelector('.vt-nav-expand').click();
+	first.window.dispatchEvent({ type: 'pagehide' });
+	const next = load('dns');
+	assert.equal(item(next, 'dns')._expanded, true);
+	assert.equal(item(next, 'dhcp')._expanded, false);
+	assert.equal(values.size, 0, 'the handoff is consumed on the next page');
+	assert.equal(storage.size, 1, 'no persistent navigation history');
+	const blocked = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+	const deep = load('dhcp', '#vt-tab=dnsmasq/tagsparent/settags', { session: blocked });
+	const parent = item(deep, 'dhcp');
+	assert.equal(parent._expanded, true);
+	for (const key of [ 'dnsmasq', 'dnsmasq/tagsparent' ])
+		assert.equal(parent.querySelector('[data-form-tab="' + key + '"]').parentNode.parentNode._expanded, true);
+	assert.equal(parent.querySelector('[data-form-tab="dnsmasq/tagsparent/settags"]').getAttribute('aria-current'), 'location');
+	deep.window.dispatchEvent({ type: 'pagehide' });
+	const group = load('dhcp', '#vt-tab=dnsmasq');
+	assert.equal(item(group, 'dhcp').querySelector('[data-form-tab="dnsmasq"]').parentNode.parentNode._expanded, true);
+	const other = load('dhcp', '#vt-tab=dnsmasq/unknown');
+	assert.equal(item(other, 'dhcp')._expanded, false, 'a made-up fragment does not open a branch');
+});
+
+test('navigation: an expanded destination keeps its links through the spinner and live tab discovery', () => {
+	const { shell, document, window } = setup([ 'admin', 'network', 'dns' ], null, { dhcp: 'DHCP', dns: true, hash: '#vt-tab=cache', storage: new Map([ [ 'vantage.rail', 'pinned' ] ]) });
+	window.MutationObserver = class {};
+	const view = document.body.appendChild(new El(document, 'div'));
+	view.setAttribute('id', 'view');
+	view.firstElementChild = view.appendChild(new El(document, 'div'));
+	view.firstElementChild.classList.add('spinning');
+	const network = shell.cats.find(c => c.name === 'network');
+	const page = shell.pageList(network, true).querySelector('[data-route="network/dns"]');
+	const link = page.querySelector('[data-form-tab="cache"]');
+	assert.ok(link);
+	assert.equal(page._expanded, true);
+	assert.ok(page.firstChild.querySelector('.vt-nav-loading'));
+	shell.formBranch(page, shell.tabHints['network/dns']);
+	assert.equal(page.querySelector('[data-form-tab="cache"]'), link, 'matching tabs keep their elements');
+	assert.equal(page.firstChild.querySelector('.vt-nav-loading'), null);
+	assert.equal(page._expanded, true);
 });

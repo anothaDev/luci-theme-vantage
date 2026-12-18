@@ -26,6 +26,7 @@ const callWirelessDevices = rpc.declare({ object: 'luci-rpc', method: 'getWirele
 const THEME_KEY = 'vantage.theme';
 const RAIL_KEY = 'vantage.rail';
 const PINS_KEY = 'vantage.nav.pins';
+const BRANCH_KEY = 'vantage.nav.branches';
 const LOGIN_KEY = 'vantage.login';      /* read by the login page's login.js */
 /* the dashboard's network path backdrop (luci-app-vantage view/vantage/overview.js),
    picked here when the dashboard is installed; the dashboard listens for BACKDROP_EVENT */
@@ -1618,14 +1619,26 @@ return baseclass.extend({
 		show(open, true);
 	},
 
-	formBranch(item, tree) {
+	formBranch(item, tree, pending) {
 		const route = item.getAttribute('data-route'), parent = item.children[0];
+		/* Keep links, keyboard focus and the disclosure in place when
+		   LuCI confirms the shortcuts we already drew. */
+		const old = parent.querySelector('.vt-nav-expand');
+		const hint = item._preview;
+		item._preview = pending ? JSON.stringify(tree) : null;
+		if (old && hint && hint === JSON.stringify(tree)) {
+			old.classList.remove('vt-nav-loading', 'spinning');
+			return;
+		}
 		const wasOpen = item._expanded;
+		const target = wasOpen === undefined ? item._targetTab : null;
+		const expanded = new Set();
+		for (const link of item.querySelectorAll('[data-form-tab]'))
+			if (link.parentNode.parentNode._expanded) expanded.add(link.getAttribute('data-form-tab'));
 		if (item._clear) item._clear();
 		item._clear = null;
-		parent.querySelector('.vt-nav-loading')?.remove();
-		const old = parent.querySelector('.vt-nav-expand');
 		if (old) { old.remove(); item.lastElementChild.remove(); }
+		else parent.querySelector('.vt-nav-loading')?.remove();
 		item.classList.remove('vt-open', 'vt-has-kids');
 		if (!tree.length) {
 			item._reveal = null;
@@ -1636,10 +1649,15 @@ return baseclass.extend({
 			const id = 'vt-branch-' + (++this.branchId);
 			const b = E('button', { type: 'button', 'class': 'vt-nav-expand', 'aria-label': _('%s tabs', 'vantage-theme').format(row.querySelector('a').textContent),
 				'aria-controls': id }, [ svg('caret', 14) ]);
+			if (pending && slot === item) b.classList.add('vt-nav-loading', 'spinning');
 			const ul = E('ul', { 'class': 'vt-nav-tabs', id });
 			for (const node of nodes) {
 				const link = E('a', { 'class': 'vt-nav-page vt-form-tab', 'data-form-tab': node.key,
 					'href': L.url('admin', ...item._segs) + '#vt-tab=' + encodeURIComponent(node.key).replace(/%2F/g, '/') }, [ node.title ]);
+				if (target === node.key) {
+					parent.querySelector('a').removeAttribute('aria-current');
+					link.setAttribute('aria-current', 'location');
+				}
 				const child = E('div', { 'class': 'vt-nav-row' }, [ link ]);
 				const li = E('li', {}, [ child ]);
 				link.addEventListener('click', ev => {
@@ -1649,7 +1667,8 @@ return baseclass.extend({
 					if (node.subs.length) li._reveal(true);
 					this.selectFormTab(node.key, true);
 				});
-				if (node.subs.length) draw(li, child, node.subs, false);
+				if (node.subs.length) draw(li, child, node.subs, expanded.has(node.key) ||
+					target === node.key || !!target?.startsWith(node.key + '/'));
 				ul.appendChild(li);
 			}
 			row.appendChild(b);
@@ -1657,7 +1676,7 @@ return baseclass.extend({
 			slot.appendChild(ul);
 			this.branch(slot, row, b, ul, open, false);
 		};
-		draw(item, parent, tree, !!wasOpen);
+		draw(item, parent, tree, wasOpen ?? !!item._keepOpen);
 	},
 
 	pageList(cat, inline) {
@@ -1685,12 +1704,16 @@ return baseclass.extend({
 				});
 				const tabs = this.liveTabs?.route === route ? this.liveTabs.tree : this.tabHints[route];
 				if (!tabs || !tabs.length) return;
-				if (!this.liveTabs && !this.missing && window.MutationObserver && route === this.dp.slice(1, 4).join('/') &&
-				    document.getElementById('view')?.firstElementChild?.classList.contains('spinning')) {
-					head.appendChild(E('span', { 'class': 'vt-nav-loading spinning', 'aria-hidden': 'true' }));
-					return;
+				const current = !this.missing && route === this.dp.slice(1, 4).join('/');
+				if (current && inline && this.railArrival) {
+					item._targetTab = this.railArrival.tab;
+					item._keepOpen = true;
 				}
-				this.formBranch(item, tabs);
+				const pending = current && !this.liveTabs && window.MutationObserver &&
+					document.getElementById('view')?.firstElementChild?.classList.contains('spinning');
+				if (pending && !item._keepOpen)
+					head.appendChild(E('span', { 'class': 'vt-nav-loading spinning', 'aria-hidden': 'true' }));
+				else this.formBranch(item, tabs, pending);
 			};
 			const top = row(page, p.navTitle, cur && !p.subs.length, false);
 			const item = E('li', { 'data-route': page.join('/') }, [ top ]);
@@ -1770,6 +1793,33 @@ return baseclass.extend({
 		this.fly.style.setProperty('--vt-menu-y', Math.max(8, Math.min(top - 3, window.innerHeight - height - 8)) + 'px');
 	},
 
+	/* Carry only open route keys and the scroll offset across a document
+	   change in this tab. The new login's menu supplies every link. */
+	railDestination(list) {
+		let saved;
+		try {
+			const raw = window.sessionStorage.getItem(BRANCH_KEY);
+			window.sessionStorage.removeItem(BRANCH_KEY);
+			saved = JSON.parse(raw || 'null');
+		} catch (e) {}
+		window.addEventListener('pagehide', () => {
+			if (!this.isPinned()) return;
+			const routes = Array.from(list.querySelectorAll('.vt-form-parent'))
+				.filter(item => item._expanded && item.getClientRects().length).map(item => item.getAttribute('data-route'));
+			try { window.sessionStorage.setItem(BRANCH_KEY, JSON.stringify({ routes, top: list.scrollTop })); }
+			catch (e) {}
+		});
+		if (this.missing || this.mqNarrow.matches || storageGet(RAIL_KEY) !== 'pinned') return null;
+		const route = this.dp.slice(1, 4).join('/');
+		if (!this.granted.has(route)) return null;
+		const hash = window.location?.hash || '';
+		const key = hash.startsWith('#vt-tab=') ? hash.slice(8) : '';
+		const known = tabs => tabs.some(t => t.key === key || known(t.subs));
+		const tab = key && known(this.tabHints[route] || []) ? key : null;
+		if (!tab && !(Array.isArray(saved?.routes) && saved.routes.includes(route))) return null;
+		return { tab, top: Number.isFinite(saved?.top) ? saved.top : 0 };
+	},
+
 	renderRail() {
 		const list = document.getElementById('vt-rail-list');
 		const fly = document.getElementById('vt-flyout');
@@ -1787,6 +1837,7 @@ return baseclass.extend({
 				this.granted.set(keys.join('/'), { segs: keys, title: tab.title, label: p.title + ' / ' + tab.title });
 			}
 		}
+		this.railArrival = this.railDestination(list);
 		const read = storageGet(PINS_KEY);
 		let saved;
 		try { saved = JSON.parse(read || '[]'); } catch (e) {}
@@ -1895,11 +1946,13 @@ return baseclass.extend({
 		this.mqNarrow.addEventListener('change', sync);
 		this.mqMobile.addEventListener('change', sync);
 		window.addEventListener('resize', () => this.placeMenu());
+		if (this.isPinned() && this.railArrival) list.scrollTop = this.railArrival.top;
 		if (this.isPinned()) window.requestAnimationFrame(() => {
-			const active = list.querySelector('a[aria-current="page"]');
+			const active = list.querySelector('.vt-form-tab[aria-current="location"]') || list.querySelector('a[aria-current="page"]');
 			if (active) {
 				const r = active.getBoundingClientRect(), l = list.getBoundingClientRect();
-				if (r.bottom > l.bottom) list.scrollTop += r.bottom - l.bottom + 8;
+				if (r.top < l.top) list.scrollTop -= l.top - r.top + 8;
+				else if (r.bottom > l.bottom) list.scrollTop += r.bottom - l.bottom + 8;
 			}
 		});
 
