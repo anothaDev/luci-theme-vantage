@@ -347,6 +347,10 @@ msgstr "%s اینترنت را به %s راه می‌دهد"
 msgid "%s link"
 msgstr "پیوند %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "%s link observed on a %s radio"
+msgstr "ارتباط %s روی رادیوی %s مشاهده شد"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s may open the router's admin"
 msgstr "%s شاید پنل مدیریت روتر را بگشاید"
@@ -434,6 +438,10 @@ msgstr "%s این‌ها را نیز نشانی‌های خودش می‌دان�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s sent · %s retried · %s failed"
 msgstr "%s فرستاده · %s دوباره · %s ناکام"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%s sent · %s retries · %s failed"
+msgstr "%s ارسالی · %s تلاش مجدد · %s ناموفق"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s shown"

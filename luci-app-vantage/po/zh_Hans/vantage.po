@@ -333,6 +333,10 @@ msgstr "%s 允许互联网访问 %s"
 msgid "%s link"
 msgstr "%s 链路"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
+msgid "%s link observed on a %s radio"
+msgstr "%s 连接（在 %s 射频上观测到）"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s may open the router's admin"
 msgstr "%s 可能暴露了路由器管理界面"
@@ -417,6 +421,10 @@ msgstr "%s 还报告这些为自己的地址：%s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s sent · %s retried · %s failed"
 msgstr "发送 %s · 重传 %s · 失败 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%s sent · %s retries · %s failed"
+msgstr "发送 %s · 重试 %s · 失败 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%s shown"

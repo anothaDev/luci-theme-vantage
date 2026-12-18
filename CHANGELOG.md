@@ -16,6 +16,12 @@ repositories stay on the stable release.
   relative IPv4 weights when each next hop matches one active uplink.
   A failed lookup or an ambiguous match hides the weights. Vendor
   policy settings and measured traffic shares may differ.
+- **Paired AP diagnostics** (#307, #309). The Clients list and drawer
+  flag a Wi-Fi 4 link observed in both directions on a Wi-Fi 6 or 7
+  radio. The drawer shows sent, retry and failure counts when available.
+  The failure rate contributes to the experience score when both counts
+  are known. Update the dashboard and the access points add-on on the
+  router, and the add-on on each AP you want to test.
 
 ## 1.3.9 - 2026-12-17
 

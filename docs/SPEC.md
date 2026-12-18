@@ -2041,9 +2041,9 @@ dashboard package itself stays read-only.
   text is counted before it is
   parsed (at most 2048 objects and arrays and 8192 commas): `json()`
   builds every value before a check can drop one, and 128 KiB of empty
-  objects took 66 MB. The fullest report has 949 and 6676 since each
-  station carries its link and each port the switch's counters, and its
-  free text can add 639 to either; routers of 1.1.0 and 1.1.1 refuse
+  objects took 66 MB. The fullest report has 950 objects and arrays and
+  7524 commas including the 64 addresses, radio modes and delivery counts.
+  Free text can add 639 to either. Routers of 1.1.0 and 1.1.1 refuse
   more than 1280 and 4096, so an access point with more than about 150
   stations has its reports refused by them. After a pause in looking, the last report stands
   until the next fetch has ended or could not be started; an access
@@ -2056,20 +2056,21 @@ dashboard package itself stays read-only.
   whatever the router asks for (the key's forced command): the
   hostname, model, uptime and LAN MAC, with every other address of its
   own (#167, at most 64); its access-point interfaces
-  (SSID, BSSID, frequency, channel); their stations (MAC, signal, link
-  rates, byte counts, time connected; iwinfo, as the dashboard reads its
-  own, and every station it lists: `authorized: false` leaves none out,
-  since MediaTek's and Qualcomm's vendor drivers say it of each, #214;
-  a MAC two of its interfaces list is listed once, on the one whose row
-  says `authorized: true` where only one does, else on the one it has
-  been connected to for the shorter time where both say how long, else
-  on the first; on an interface where iwinfo has no byte above 0 for any
-  station (Qualcomm's `qcawificfg80211`) the byte counts are the
-  driver's, asked of the access point's own `luci.vantage stations` for
-  at most 128 stations, and `null` for both where it gives none, never
-  iwinfo's 0), those on the interface of a network's VLAN under that network
-  (#164: the one with the interface's BSSID); and the wired hosts behind its ports other than the ones towards
-  its gateway or the router (none when those are not found) and the
+  (SSID, BSSID, frequency, channel and optional iwinfo radio mode).
+  The station report includes MAC, signal, link rates, byte counts,
+  time connected and optional sent, retry and failure counters. It uses
+  iwinfo, as the dashboard does for local stations. Every listed station
+  counts, even with `authorized: false`, since some MediaTek and Qualcomm
+  drivers report that for every station (#214). If two interfaces list
+  the same MAC, the report prefers the only authorized entry, then the
+  more recent association if both give a duration, then the first entry.
+  When iwinfo reports no positive byte counts for any station on an
+  interface (Qualcomm's `qcawificfg80211`), the report asks the AP's own
+  `luci.vantage stations` for up to 128 stations. Both byte counters
+  stay `null` if either is unavailable. The report groups VLAN stations
+  under the network with the matching BSSID (#164).
+  It also lists wired hosts behind the AP's ports, excluding the ports
+  towards its gateway or the router (none when those are not found) and the
   rest of such a port's wire, the device a VLAN is on and its other
   VLANs (#167: where each VLAN is a device of its own, `eth0.3` beside
   `eth0.1`; it knows the gateway in its own network only, and the
@@ -2107,6 +2108,15 @@ dashboard package itself stays read-only.
   an earlier version reads only those). The
   MAC it places the access point by is the one from pairing, never the
   one in the report.
+- **Paired AP link and delivery measurements** (#307, #309). Both ends
+  check the mode and each unsigned 32-bit counter. Missing counters
+  stay unknown. On an interface where iwinfo has no byte samples, an
+  all-zero set of packet counters is treated as missing. Only a complete
+  sent and failed pair contributes to the existing experience score.
+  The list and drawer mark an observed Wi-Fi 4 link when both directions
+  report HT rates on a 2.4 or 5 GHz HE or EHT radio. Last frames alone
+  cannot establish the device's maximum generation, so this observation
+  costs no experience points. Older reports still work.
 - **Its place on the dashboard.** What an access point reports adds
   entries, marked as its; it never renames or re-addresses one (except
   that the entries it adds count when deciding whether an mDNS name is

@@ -7912,3 +7912,36 @@ test('crash: asked once, at load, never by the poll; a failed call is no answer'
 	/* the health checks see it on every repaint */
 	assert.equal(src.split('insight.health(').length - 1, src.split('crash: st.crash').length - 1);
 });
+
+test('paired AP: observed link warning and frame counts reach the row and drawer (#307, #309)', t => withFakeDom(() => {
+	const savedL = global.L;
+	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/') };
+	t.after(() => { global.L = savedL; });
+	const self = Object.create(dview);
+	self.st = { staRates: {}, devRates: {}, clientHist: {}, gone: [] };
+	self.ui = {};
+	self.el = {};
+	self.quiet = {};
+	self.canWrite = false;
+	const tree = list => { const n = new FNode('x'); append(n, list); return n; };
+	const accessPoint = hall();
+	accessPoint.report.ssids[0].htmode = 'HE80';
+	const station = accessPoint.report.stations[0];
+	Object.assign(station, { rxPhy: { ht: true }, txPhy: { ht: true }, txPackets: 800, txFailed: 200, txRetries: 400 });
+	const draw = () => {
+		self.m = apModel({ aps: [ accessPoint ] });
+		const c = self.m.clients.find(c => c.ap);
+		return { row: tree(self.clientCells(c, 0)), body: tree(self.drawerClient(c.mac).body) };
+	};
+	const { row, body } = draw();
+	assert.ok(row.find('vt-pill').some(n => n.getAttribute('title') === 'Wi-Fi 4 link observed on a Wi-Fi 6 radio'));
+	assert.match(body.textContent, /Wi-Fi 4 link observed on a Wi-Fi 6 radio/);
+	assert.match(body.textContent, /800 sent · 400 retries · 200 failed/);
+	Object.assign(station, { txPackets: 0, txRetries: null, txFailed: 0, rxPhy: null });
+	const partial = draw();
+	assert.doesNotMatch(partial.body.textContent, /link observed/);
+	assert.match(partial.body.textContent, /0 sent · — retries · 0 failed/);
+	delete station.txPackets;
+	delete station.txFailed;
+	assert.doesNotMatch(draw().body.textContent, /Frames to device/);
+}));

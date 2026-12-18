@@ -385,6 +385,10 @@ function switchNote(sw) {
 	return _('Switch ports of VLAN %d on %s: %s').format(sw.vlan, sw.name, switchLines(sw).join(', '));
 }
 
+function observedLink(c) {
+	return _('%s link observed on a %s radio').format(c.gen, c.ap.radioGen);
+}
+
 function kv(label, value, mono) {
 	return E('div', { 'class': 'vt-kv' }, [
 		E('dt', {}, [].concat(label)),
@@ -769,6 +773,7 @@ return baseclass.extend({
 	sumRates: sumRates,
 	switchLines: switchLines,
 	switchNote: switchNote,
+	observedLink: observedLink,
 	kv: kv,
 	alsoLine: alsoLine,
 	tileHead: tileHead,

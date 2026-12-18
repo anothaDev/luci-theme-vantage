@@ -309,7 +309,11 @@ var METHODS = {
 			]),
 			c.ap ? this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('To device'), c.tx ? c.tx.label : fmt.DASH),
-				kv(_('From device'), c.rx ? c.rx.label : fmt.DASH)
+				kv(_('From device'), c.rx ? c.rx.label : fmt.DASH),
+				c.legacyOnRadio ? kv(_('Generation', 'vantage'), kit.observedLink(c)) : '',
+				c.txPackets != null || c.txRetries != null || c.txFailed != null
+					? kv(_('Frames to device'), _('%s sent · %s retries · %s failed').format(
+						fmt.count(c.txPackets), fmt.count(c.txRetries), fmt.count(c.txFailed))) : ''
 			]) ]) : this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('To device'), c.tx ? [ c.tx.label, c.tx.detail ? E('small', {}, [ c.tx.detail ]) : '' ] : fmt.DASH),
 				kv(_('From device'), c.rx ? [ c.rx.label, c.rx.detail ? E('small', {}, [ c.rx.detail ]) : '' ] : fmt.DASH),

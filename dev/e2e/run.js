@@ -842,6 +842,32 @@ async function runSuite(driver, baseUrl) {
 		await hideDetails('scenario=router&theme=bootstrap', 'Bootstrap');
 	});
 
+	await run('paired AP: observed link and delivery counters survive a poll on a phone', async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 800 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=apstats');
+			await waitReady(page);
+			const info = await page.evaluate(async () => {
+				const v = window.__vantageView;
+				const c = v.m.clients.find(x => x.mac === '00:00:5e:00:53:41');
+				const mark = () => Array.from(document.querySelectorAll('#vt-clients .vt-pill')).some(el =>
+					el.title === 'Wi-Fi 4 link observed on a Wi-Fi 6 radio' && el.getClientRects().length);
+				const before = mark();
+				v.openDrawer('client', c.mac);
+				await window.__vantageTriggerPoll();
+				await new Promise(resolve => requestAnimationFrame(resolve));
+				const details = Array.from(document.querySelectorAll('.vt-drawer .vt-kv dd')).filter(el =>
+					/link observed|retries/.test(el.textContent));
+				return { before, after: mark(), counts: details.map(el => el.textContent),
+					fits: details.every(el => el.getClientRects().length && el.scrollWidth <= el.clientWidth + 1) };
+			});
+			assert.deepEqual(info, { before: true, after: true,
+				counts: [ 'Wi-Fi 4 link observed on a Wi-Fi 6 radio', '800 sent · 400 retries · 200 failed' ], fits: true });
+			assert.deepEqual(page.consoleErrors, []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('Multi-WAN: IPv4 weights follow each line and disappear when the lookup fails', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {
