@@ -61,6 +61,11 @@ msgstr ""
 msgid "ARP traffic table \"%h\""
 msgstr ""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "About client rates"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -211,7 +216,6 @@ msgstr ""
 msgid "Collapse navigation"
 msgstr ""
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
 msgstr ""
@@ -287,12 +291,22 @@ msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Dashboard"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Devices"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Devices & Ports"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Display"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -545,6 +559,11 @@ msgid "Login background"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Logo label"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Logo only"
 msgstr ""
 
@@ -591,7 +610,8 @@ msgid "More actions"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Motion when not in focus"
+msgctxt "vantage-theme"
+msgid "Motion when unfocused"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -618,10 +638,6 @@ msgstr ""
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Next rule"
-msgstr ""
-
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Next to the logo"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
@@ -782,6 +798,11 @@ msgctxt "vantage-theme"
 msgid "Results"
 msgstr ""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Retry"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite destination"
@@ -921,6 +942,11 @@ msgstr ""
 msgid "Text size"
 msgstr ""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Theme"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -971,6 +997,11 @@ msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Up to date"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Updates"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js

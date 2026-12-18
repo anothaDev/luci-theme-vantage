@@ -818,37 +818,109 @@ a.vt-crumb:hover { color: var(--text); }
 }
 #vt-look[data-vt-update]:is(:hover, [aria-expanded="true"])::after { box-shadow: 0 0 0 .125rem var(--s3); }
 
-/* Appearance (menu-vantage.js), under the gear button: each
-   setting a native radio group drawn as segments, like the page tabs */
+/* Appearance stays anchored under the gear as the selected page changes. */
 .vt-appearance {
-	position: fixed; z-index: 1100;
-	display: flex; flex-direction: column; gap: var(--sp-4);
-	width: max-content; max-width: calc(100vw - 1rem); padding: var(--sp-4);
-	overflow-y: auto; overscroll-behavior: contain;
-	border: 1px solid var(--line-2); border-radius: var(--r-lg);
+	position: fixed; z-index: 1100; container-type: inline-size;
+	display: flex; flex-direction: column;
+	width: 20rem; max-width: calc(100vw - 1rem);
+	overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-start: 3.5rem;
+	border: 1px solid var(--line-2); border-radius: var(--r-xl);
 	background: var(--s2); box-shadow: var(--shadow-pop);
 }
 .vt-appearance[hidden] { display: none; }
+.vt-appearance:lang(fa) { direction: rtl; text-align: start; }
+.vt-pref-tabs {
+	position: sticky; top: 0; z-index: 1; flex: none;
+	display: flex; gap: .375rem; padding-inline: .875rem;
+	background: var(--s2); border-bottom: 1px solid var(--line);
+}
+.vt-pref-tab, .vt-pref-info, .vt-pref-switch {
+	position: relative; display: inline-flex; align-items: center; justify-content: center;
+	background: transparent; color: var(--text-2); font: inherit;
+	margin: 0; padding: 0; border: 0; cursor: pointer;
+}
+.vt-pref-tab {
+	flex: auto; min-width: 0; gap: .375rem; min-height: max(44px, 3rem);
+	font-weight: 500; padding: .5rem .25rem;
+}
+.vt-pref-tab > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.vt-pref-tab > span::after {
+	content: attr(data-text) / ""; visibility: hidden; height: 0;
+	font-weight: 600; overflow: hidden; pointer-events: none; user-select: none;
+}
+.vt-pref-tab:hover, .vt-pref-info:hover { color: var(--accent-text); }
+.vt-pref-tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
+.vt-pref-tab[aria-selected="true"] svg { color: var(--accent-text); }
+.vt-pref-tab[aria-selected="true"]::after {
+	content: ""; position: absolute; inset: auto 0 -1px; height: .125rem;
+	border-radius: 1px; background: var(--accent-line);
+}
+.vt-pref-tab[data-vt-update]::before {
+	content: ""; position: absolute; top: .5rem; right: 0;
+	background: var(--info); width: .375rem; height: .375rem; border-radius: 50%;
+}
+.vt-pref-tab:focus-visible { outline-offset: -.25rem; }
+.vt-pref-tab svg, .vt-pref-info svg {
+	flex: none; fill: none; stroke: currentColor;
+	stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+.vt-pref-pane {
+	display: flex; flex: none; flex-direction: column;
+	gap: 1.0625rem; padding: 1rem 1.125rem 1.125rem;
+}
 .vt-appear-set { min-width: 0; margin: 0; padding: 0; border: 0; }
-/* where the picks are kept, when not for every browser */
-.vt-appear-note { max-width: 32ch; margin: 0; color: var(--text-3); font-size: var(--fs-sm); line-height: 1.4; }
+.vt-appear-set > legend {
+	display: flex; align-items: center; gap: .375rem;
+	max-width: 100%; margin: 0 0 .4375rem; padding: 0;
+	color: var(--text); font-weight: 600; line-height: 1.4;
+}
+.vt-pref-info {
+	flex: none; width: 1.625rem; height: 1.625rem; margin-block: -.25rem;
+	margin-inline-start: -.3125rem; color: var(--text-3);
+}
+.vt-pref-binary > legend { width: 100%; margin: 0; border-top: 1px solid var(--line); padding-top: 1rem; }
+.vt-pref-switch {
+	width: 100%; text-align: start; color: var(--text);
+	justify-content: space-between; gap: .75rem;
+}
+.vt-pref-switch::after { content: ""; position: absolute; inset: -.375rem 0; }
+.vt-pref-switch span {
+	flex: none; display: flex; align-items: center; padding: .1875rem;
+	width: 2.25rem; height: 1.25rem; border-radius: 999px;
+	background: var(--text-3);
+}
+.vt-pref-switch span::before {
+	content: ""; width: .875rem; height: .875rem; border-radius: 50%;
+	background: var(--s2); box-shadow: var(--v-shadow);
+}
+.vt-pref-switch[aria-checked="true"] span { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.vt-pref-switch[aria-checked="true"] span::before { transform: translateX(1rem); background: var(--accent-ink); box-shadow: none; }
+.vt-pref-switch:is(:dir(rtl), :lang(fa))[aria-checked="true"] span::before { transform: translateX(-1rem); }
+.vt-appear-note { margin: 0; color: var(--text-3); font-size: var(--fs-sm); line-height: 1.55; }
 .vt-appear-note[hidden] { display: none; }
-/* the browser's own text size, whatever the Text size makes of the page's (menu-vantage.js, syncTextNote) */
+.vt-appearance > .vt-appear-note { flex: none; margin: 0 1.125rem 1rem; }
+.vt-appear-set > .vt-appear-note, .vt-pref-binary > .vt-appear-check { margin-top: .625rem; }
+/* Compare with the browser's own text size, before scaling the page. */
 .vt-text-probe { position: absolute; visibility: hidden; font-size: medium; }
-/* the daily check's line of help, under its options */
-.vt-appear-set > .vt-appear-note { margin-top: .375rem; }
-.vt-appear-ver { margin: 0; color: var(--text-3); font-size: var(--fs-micro); }
-.vt-appear-num { font-family: var(--mono); }
+.vt-appear-ver {
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+	margin: 0; color: var(--text); font-size: var(--fs-sm);
+}
+.vt-appear-num { direction: ltr; font-size: var(--fs-md); font-weight: 600; }
 .vt-appear-check { margin: 0; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: .125rem; }
+.vt-appear-ver > .vt-appear-check {
+	min-height: var(--ctl-h); padding: 0 .625rem; font-weight: 600;
+	color: var(--text); background: var(--s1); border-radius: var(--r);
+	border: 1px solid var(--line-2); text-decoration: none;
+}
+.vt-appear-ver > .vt-appear-check:hover { background: var(--s3); }
 .vt-appear-check[aria-disabled="true"] { color: var(--text-3); cursor: default; text-decoration: none; }
-.vt-appear-update { display: block; margin-top: .25rem; color: var(--text-2); }
+.vt-appear-update { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); }
 .vt-appear-update[hidden] { display: none; }
 .vt-appear-actions { display: block; margin-top: .1875rem; }
 .vt-copy-probe { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.vt-appear-set > legend { margin: 0 0 .375rem; padding: 0; color: var(--text-3); font-size: var(--fs-micro); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .vt-appear-track {
-	/* every option one column of the same width, the widest label's: the
-	   panel is as wide as the row that needs most */
+	/* Equal segments, with room for translated labels to wrap. */
 	display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
 	background: var(--seg-bg); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -858,17 +930,49 @@ a.vt-crumb:hover { color: var(--text); }
 	min-height: var(--ctl-h); padding: 0 .375rem;
 	border: .1875rem solid transparent; background-clip: padding-box;
 	border-radius: calc(var(--r) + .1875rem);
-	color: var(--text-2); font-weight: 500; white-space: nowrap;
+	color: var(--text-2); font-weight: 500; text-align: center; overflow-wrap: anywhere;
 	cursor: pointer;
 }
 /* each label as wide as it is bold, picked: a pick changes no width */
-.vt-appear-opt > span { display: inline-flex; flex-direction: column; align-items: center; }
+.vt-appear-opt > span { min-width: 0; display: inline-flex; flex-direction: column; align-items: center; }
 .vt-appear-opt > span::after { content: attr(data-text) / ""; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; user-select: none; }
 .vt-appear-opt:hover { color: var(--text); }
 .vt-appear-opt > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .vt-appear-opt:has(> input:checked) { background-color: var(--seg-on); color: var(--accent-text); font-weight: 600; box-shadow: var(--seg-on-ring); }
 .vt-appear-opt:has(> input:focus-visible) { outline: .125rem solid var(--focus); outline-offset: -1px; }
 .vt-appear-opt svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Use the panel's own width, including large text and long translations. */
+@container (width < 19rem) {
+	.vt-pref-tab svg { display: none; }
+	.vt-pref-pane { padding: .9rem .65rem; }
+	.vt-pref-tabs { gap: 0; padding-inline: .25rem; }
+	.vt-appear-opt { padding-inline: .125rem; gap: .125rem; }
+}
+@container (width < 16rem) {
+	.vt-pref-tab, .vt-appear-opt { font-size: var(--fs-sm); }
+	.vt-appear-opt svg { display: none; }
+}
+/* A pinned tab strip could cover the entire panel on a short screen. */
+@media (max-height: 360px) {
+	.vt-appearance { scroll-padding-block-start: 0; }
+	.vt-pref-tabs { position: static; }
+}
+@media (pointer: coarse) {
+	.vt-pref-switch { min-height: max(44px, 2.75rem); }
+	.vt-pref-binary > legend { padding-top: .5rem; }
+	.vt-pref-info { width: max(44px, 2.75rem); height: max(44px, 2.75rem); margin-block: -.75rem; }
+	.vt-appear-set:has(.vt-pref-info) > legend { margin-bottom: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	html:not([data-vt-power="low"]) .vt-pref-switch span::before { transition: transform .14s ease-out; }
+}
+@media (forced-colors: active) {
+	.vt-pref-tab[aria-selected="true"]::after { background: Highlight; }
+	.vt-pref-switch span { border: 1px solid ButtonText; }
+	.vt-pref-switch span::before { background: ButtonText; }
+	.vt-pref-switch[aria-checked="true"] span::before { background: Highlight; }
+}
 
 .vt-host {
 	display: inline-flex; align-items: center; gap: .375rem;
@@ -2216,6 +2320,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	   accessible throughout, and let slower requests show progress. */
 	#view > .spinning:first-child, .vt-view-loading { animation: vt-load-in .1s ease-out .18s backwards; }
 	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: vt-load-in .18s ease-out; }
+	html:not([data-vt-power="low"]) .vt-pref-pane,
 	html:not([data-vt-power="low"]) #vt-tabs + .vt-main:has(> .vt-skeleton) #view:not(:has(> .spinning:first-child)),
 	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
 	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {

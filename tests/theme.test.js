@@ -143,7 +143,7 @@ test('Text size: a line under the options says what a pick comes to where the wi
 /* Appearance as the theme builds it, on a page just big enough for it: a box
    that is hidden gives up the focus as a browser's does, and the window's
    resize listeners are the theme's own */
-function appearancePage() {
+function appearancePage(rpc = { declare: () => () => Promise.resolve({}) }) {
 	require('./luci-stub');      /* String.prototype.format */
 	const doc = { activeElement: null, getElementById: () => null, querySelector: () => null, addEventListener() {}, createTextNode: t => ({ nodeType: 3, data: String(t) }) };
 	const store = {}, heard = {};
@@ -169,7 +169,13 @@ function appearancePage() {
 		set hidden(on) { this.shut = !!on; if (on && this.contains(doc.activeElement)) doc.activeElement = doc.body; }
 		appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
 		addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
-		fire(t) { (this.listeners[t] || []).forEach(f => f({ type: t, target: this, preventDefault() {}, stopPropagation() {} })); }
+		fire(t, props) { (this.listeners[t] || []).forEach(f => f({ type: t, target: this, preventDefault() {}, stopPropagation() {}, ...props })); }
+		click() {
+			const changed = this.getAttribute('type') === 'radio' && !this.checked;
+			if (changed) doc.body.all().filter(n => n.name === this.name).forEach(n => { n.checked = n === this; });
+			this.fire('click');
+			if (changed) this.fire('change');
+		}
 		contains(n) { for (; n; n = n.parentNode) if (n === this) return true; return false; }
 		all() { return this.children.filter(c => c.nodeType === 1).reduce((a, c) => a.concat(c, c.all()), []); }
 		querySelectorAll(sel) { return this.all().filter(e => matches(e, sel)); }
@@ -196,7 +202,7 @@ function appearancePage() {
 	};
 	const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'document', 'window', 'localStorage', src)(
-		{ extend: x => x }, {}, { declare: () => () => Promise.resolve({}) }, {}, E, {}, t => t, doc, window, localStorage);
+		{ extend: x => x }, {}, rpc, {}, E, {}, t => t, doc, window, localStorage);
 	const root = E('html', { 'data-vt-look-save': 'no', 'data-vt-text': '100' });
 	const shell = Object.assign(Object.create(proto), { root });
 	const gear = doc.body.appendChild(E('button', { 'id': 'vt-look' }));
@@ -1166,6 +1172,7 @@ function updateBrowser(store) {
 			visibilityState: b.visible ? 'visible' : 'hidden',
 			body: { classList: { contains: c => c === (b.auth ? 'vt-auth' : 'vt-login-page') } },
 			getElementById: id => (id === 'vt-look' ? gear : null),
+			createElementNS: (ns, tag) => E(tag),
 			createTextNode: text,
 			addEventListener: (t, f) => { (heard[t] = heard[t] || []).push(f); }
 		};
@@ -2301,4 +2308,119 @@ test('page transitions: skip logout, unknown destinations, other origins and Low
 	assert.equal(skipped(host + '/luci/admin/status/overview'), 0);
 	power = 'low';
 	assert.equal(skipped(host + '/luci/admin/status/overview'), 1);
+});
+
+test('Appearance: dashboard access can arrive late, with one active tab and no unreachable focus', () => {
+	const p = appearancePage(), shell = p.shell;
+	let dashboard = false;
+	shell.hasDashboard = () => dashboard;
+	shell.openAppearance(p.gear);
+	const box = shell.appear;
+	const visible = role => box.all().filter(e => e.drawn && e.getAttribute('role') === role);
+	const tabs = () => visible('tab');
+	const current = () => tabs().filter(t => t.getAttribute('aria-selected') === 'true');
+	assert.deepEqual(tabs().map(e => e.textContent), [ 'Display', 'Updates' ]);
+	assert.equal(current()[0], tabs()[0]);
+	assert.equal(p.at(), 'vt-colour=auto');
+	assert.equal(p.radio('vt-units', 'bits'), undefined);
+	tabs()[0].fire('keydown', { key: 'ArrowRight' });
+	assert.equal(p.doc.activeElement, tabs()[1]);
+	assert.deepEqual(current(), [ tabs()[1] ]);
+	assert.equal(visible('tabpanel').length, 1);
+	assert.match(visible('tabpanel')[0].textContent, /GitHub Pages/);
+	dashboard = true;
+	shell.syncDashboardTab();
+	shell.syncDashboardTab();
+	assert.deepEqual(tabs().map(e => e.textContent), [ 'Display', 'Dashboard', 'Updates' ]);
+	assert.deepEqual(current(), [ tabs()[2] ]);
+	assert.equal(p.doc.activeElement, tabs()[2]);
+	assert.equal(box.all().filter(e => e.name === 'vt-units').length, 2);
+	tabs()[2].fire('keydown', { key: 'ArrowLeft' });
+	assert.deepEqual(current(), [ tabs()[1] ]);
+	assert.ok(p.radio('vt-backdrop', 'grid').drawn);
+	assert.ok(!p.radio('vt-login', 'grid').drawn);
+	const info = box.all().find(e => e.getAttribute('aria-controls') === 'vt-rates-help');
+	const help = box.all().find(e => e.getAttribute('id') === 'vt-rates-help');
+	assert.equal(help.hidden, true);
+	info.click();
+	assert.equal(help.hidden, false);
+	assert.equal(info.getAttribute('aria-expanded'), 'true');
+	info.click();
+	assert.equal(help.hidden, true);
+	tabs()[1].fire('keydown', { key: 'End' });
+	assert.deepEqual(current(), [ tabs()[2] ]);
+	tabs()[2].fire('keydown', { key: 'ArrowRight' });
+	assert.deepEqual(current(), [ tabs()[0] ]);
+	for (const tab of tabs()) {
+		tab.click();
+		assert.equal(visible('tabpanel')[0].getAttribute('aria-labelledby'), tab.getAttribute('id'));
+		assert.equal(visible('tabpanel')[0].getAttribute('id'), tab.getAttribute('aria-controls'));
+		assert.equal(tabs().filter(b => b.tabIndex === 0).length, 1);
+	}
+	shell.closeAppearance(true);
+	shell.openAppearance(p.gear);
+	assert.equal(p.at(), 'vt-colour=auto');
+	assert.deepEqual(current(), [ tabs()[0] ]);
+});
+
+test('Appearance: switches follow their setting, including external changes and the local daily check', () => {
+	const p = appearancePage(), shell = p.shell;
+	shell.hasDashboard = () => true;
+	shell.openAppearance(p.gear);
+	const tabs = shell.appear.all().filter(e => e.getAttribute('role') === 'tab');
+	assert.equal(tabs.length, 3);
+	for (const [ i, name, key, on ] of [ [ 0, 'vt-unfocused', 'vantage.unfocused.own', 'moving' ],
+		[ 1, 'vt-power', 'vantage.power.own', 'low' ], [ 2, 'vt-update', 'vantage.update.auto', 'on' ] ]) {
+		tabs[i].click();
+		const switches = shell.appear.all().filter(e => e.drawn && e.getAttribute('role') === 'switch');
+		assert.equal(switches.length, 1);
+		const toggle = switches[0];
+		assert.equal(toggle.getAttribute('aria-checked'), 'false');
+		assert.equal(p.radio(name, on).drawn, false);
+		if (i === 2) assert.equal(toggle.getAttribute('aria-describedby'), 'vt-update-help');
+		toggle.click();
+		assert.equal(toggle.getAttribute('aria-checked'), 'true');
+		assert.equal(p.store[key], on);
+		assert.equal(p.radio(name, on).checked, true);
+		delete p.store[key];
+		if (i === 0) delete p.store['vantage.unfocused'];
+		if (i === 1) delete p.store['vantage.power'];
+		shell.syncAppearance();
+		assert.equal(toggle.getAttribute('aria-checked'), 'false');
+	}
+	assert.equal(p.store['vantage.update.last'], undefined);
+});
+
+test('Appearance: retrying a failed switch save keeps its value and returns focus to the switch', async () => {
+	const calls = [], writes = [];
+	const p = appearancePage({ declare: ({ method }) => async (config, section, values) => {
+		calls.push(method);
+		if (method === 'set') {
+			writes.push([ config, section, values ]);
+			if (writes.length === 1) throw new Error('save refused');
+		}
+		return {};
+	} });
+	const shell = p.shell;
+	shell.root.setAttribute('data-vt-look-save', 'yes');
+	shell.openAppearance(p.gear);
+	const toggle = shell.appear.all().find(e => e.drawn && e.getAttribute('role') === 'switch');
+	const retry = toggle.parentNode.parentNode.all().find(e => e.textContent === 'Retry');
+	assert.equal(retry.drawn, false);
+	toggle.click();
+	await shell.lookChain;
+	assert.equal(retry.drawn, true);
+	assert.equal(toggle.getAttribute('aria-checked'), 'true');
+	assert.equal(shell.appearNote.hidden, false);
+	retry.focus();
+	retry.click();
+	assert.equal(p.doc.activeElement, toggle);
+	assert.equal(retry.drawn, false);
+	await shell.lookChain;
+	const expected = [ 'vantage_theme', 'appearance', { unfocused: 'moving' } ];
+	assert.deepEqual(writes, [ expected, expected ]);
+	assert.deepEqual(calls, [ 'revert', 'set', 'revert', 'set', 'commit' ]);
+	assert.equal(shell.appearNote.hidden, true);
+	assert.equal(toggle.getAttribute('aria-checked'), 'true');
+	assert.equal(shell.root.getAttribute('data-vt-look-unfocused'), 'moving');
 });

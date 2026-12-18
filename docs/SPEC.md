@@ -135,12 +135,16 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   (no flash), exposed as `html[data-darkmode]`. The top bar's switch
   shows the pick (auto, sun, moon) and cycles auto → the look the system
   doesn't have → the one it has → auto, so the first click always
-  changes the page; it saves as Appearance does. Appearance sits under
-  the gear next to it. Appearance (this mode, the Text size, what
-  shows next to the logo after login, the login and network path
-  backgrounds, Motion when not in focus and, with the dashboard, Speed
-  units, Client rates and Low-power router) is saved on the router for every
-  browser, in `/etc/config/vantage_theme` (section `appearance`), by
+  changes the page. It saves as Appearance does.
+- **Appearance** opens under the gear on the Display tab, with Theme,
+  Text size, Logo label, Login background and Motion when unfocused.
+  When LuCI's menu includes the dashboard, the Dashboard tab offers
+  Network path background, Speed units, Client rates (with a button for
+  help) and Low-power router. With focus on a tab, Left and Right move
+  between tabs and Home and End go to the first and last. Escape closes
+  the menu and returns focus to the gear.
+  Display and Dashboard settings are saved on the router for every
+  browser in `/etc/config/vantage_theme` (section `appearance`), by
   sessions holding the theme's rpcd group `luci-theme-vantage` (uci `set`,
   `commit` and `revert` on that config only; rpcd refuses commit and
   revert alike while a rollback is pending, so a save starts with a
@@ -180,7 +184,7 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   `vantage.layout` validates them again. The router's come first for a
   login that may save; any other keeps this browser's, and sees the
   router's where it has none. Without the theme they stay in the browser.
-- **Updates**: Appearance ends with the installed version and **Check
+- **Updates** shows the installed version and **Check
   for updates** (#102). On that click the browser reads the project's
   24.10 package list on GitHub Pages (the same release as 25.12's),
   without cookies or a referrer. `menu-vantage.js` has one request and
@@ -210,8 +214,9 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   off there (without a stream, as text, cut there); where the browser's storage cannot keep
   the try, the daily check asks nothing (every page would ask again). A
   manual check made with the option on counts and is kept the same way.
-  While the list's version is newer than the running one, the gear
-  carries a small dot, said in its label, and Appearance shows the
+  While the list's version is newer than the running one, the gear and
+  the Updates tab carry a small dot and announce the version in their
+  labels. The tab shows the
   manual check's line ("Version 1.1.0 is available." with the constant
   link). Both go once the running version is that one or a later one,
   or the option is switched off, which also forgets the last try. Beside
@@ -1249,7 +1254,7 @@ percent smaller than the text around it so it looks the same size.
   draws over the path's height only, 20 frames a second up to
   100 kbit/s and up to 30 from 10 Mbit/s (each frame is asked for when
   it is drawn, not on every display refresh), and stops while another
-  window has the focus (unless Motion when not in focus is on), the tab
+  window has the focus (unless Motion when unfocused is on), the tab
   is hidden, the tile is out of view or folded; with
   reduced motion it is one still frame. Under the Vantage theme it is
   saved with the theme's Appearance (on the router for every browser);
@@ -1448,7 +1453,7 @@ percent smaller than the text around it so it looks the same size.
 - Motion stops while another window has the focus (the status circle's
   ring, the Live beat, the flow dots, the backdrop and the theme's refresh
   dot): a moving part keeps the browser drawing every frame. The numbers
-  still update. **Motion when not in focus** (#131), under the theme's
+  still update. **Motion when unfocused** (#131), under the theme's
   Appearance and off by default, lets it all go on, for a dashboard kept
   in view beside other work; the login page's particles follow it too. A
   hidden tab, reduced motion and Low-power router stop motion as before.
@@ -2663,7 +2668,7 @@ measured on few devices so far.
   ports its script may move to (none with `luci.main.vantage_https`
   `stay`), and of the
   Appearance only the colour mode, the Text size, the login background,
-  whether Low-power router is on and Motion when not in focus. Not in the theme's control: LuCI's core
+  whether Low-power router is on and Motion when unfocused. Not in the theme's control: LuCI's core
   `header.ut` prints `L = new LuCI({...})` after the theme header on every
   page, with the LuCI build and package-database time in the `luci.js`
   URL and `nodespec: dispatched`, which on an anonymous 404 is the whole

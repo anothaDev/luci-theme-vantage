@@ -72,6 +72,11 @@ msgstr "(عمیق‌تر از آنکه اینجا باز شود)"
 msgid "ARP traffic table \"%h\""
 msgstr "جدول ترافیک ARP «%h»"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "About client rates"
+msgstr "دربارهٔ نرخ انتقال کلاینت‌ها"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -222,7 +227,6 @@ msgstr "کارخواهان"
 msgid "Collapse navigation"
 msgstr "جمع کردن منو"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
 msgstr "پوسته‌ی رنگ"
@@ -298,6 +302,11 @@ msgstr "تیره"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Dashboard"
+msgstr "داشبورد"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Devices"
 msgstr "افزاره‌ها"
 
@@ -305,6 +314,11 @@ msgstr "افزاره‌ها"
 msgctxt "vantage-theme"
 msgid "Devices & Ports"
 msgstr "دستگاه‌ها و درگاه‌ها"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Display"
+msgstr "نمایش"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -556,6 +570,11 @@ msgid "Login background"
 msgstr "پس‌زمینه‌ی صفحه‌ی ورود"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Logo label"
+msgstr "متن کنار نشان"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Logo only"
 msgstr "فقط نشان"
 
@@ -602,8 +621,9 @@ msgid "More actions"
 msgstr "کنش‌های بیشتر"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Motion when not in focus"
-msgstr "حرکت هنگام خارج بودن از تمرکز"
+msgctxt "vantage-theme"
+msgid "Motion when unfocused"
+msgstr "پویانمایی در پنجرهٔ غیرفعال"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "NAT"
@@ -630,10 +650,6 @@ msgstr "پس‌زمینه‌ی مسیر شبکه"
 msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "قاعده‌ی بعدی"
-
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Next to the logo"
-msgstr "کنار نشان"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
@@ -793,6 +809,11 @@ msgctxt "vantage-theme"
 msgid "Results"
 msgstr "نتایج"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Retry"
+msgstr "تلاش دوباره"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite destination"
@@ -932,6 +953,11 @@ msgstr "برچسب‌ها"
 msgid "Text size"
 msgstr "اندازه‌ی متن"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Theme"
+msgstr "پوسته"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -983,6 +1009,11 @@ msgstr "برداشتن سنجاق %s"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Up to date"
 msgstr "به‌روز است"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Updates"
+msgstr "به‌روزرسانی‌ها"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Use dark theme"
@@ -1124,6 +1155,12 @@ msgstr "کل"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "used"
 msgstr "مصرف‌شده"
+
+#~ msgid "Motion when not in focus"
+#~ msgstr "حرکت هنگام خارج بودن از تمرکز"
+
+#~ msgid "Next to the logo"
+#~ msgstr "کنار نشان"
 
 #~ msgid "Breadcrumb"
 #~ msgstr "مسیر صفحه"

@@ -18,6 +18,10 @@ packages are listed at
   An expanded destination stays open when you follow a link. A spinner
   holds the arrow's place until LuCI confirms the available tabs.
   On supporting browsers the rail and top bar stay visible between pages.
+- **Appearance.** Open the gear for Display, Dashboard and Updates.
+  Dashboard appears when you have access to it. Its Client rates help
+  opens on demand. The daily update check stays off by default and
+  applies only to this browser.
 - **Tabs.** The selection glides between page and form tabs, Appearance
   options and client filters. Panels stay legible while switching.
   Quick page loads skip the spinner. On slower loads, Dashboard and

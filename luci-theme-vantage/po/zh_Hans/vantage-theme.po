@@ -67,6 +67,11 @@ msgstr "（层级过深，不在此展开）"
 msgid "ARP traffic table \"%h\""
 msgstr "ARP 流量表 \"%h\""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "About client rates"
+msgstr "关于客户端速率"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -217,7 +222,6 @@ msgstr "客户端"
 msgid "Collapse navigation"
 msgstr "收起导航"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
 msgstr "颜色主题"
@@ -293,6 +297,11 @@ msgstr "深色"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Dashboard"
+msgstr "仪表盘"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Devices"
 msgstr "设备"
 
@@ -300,6 +309,11 @@ msgstr "设备"
 msgctxt "vantage-theme"
 msgid "Devices & Ports"
 msgstr "设备和端口"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Display"
+msgstr "显示"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -551,6 +565,11 @@ msgid "Login background"
 msgstr "登录背景"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Logo label"
+msgstr "徽标旁的文字"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Logo only"
 msgstr "仅标志"
 
@@ -597,8 +616,9 @@ msgid "More actions"
 msgstr "更多操作"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Motion when not in focus"
-msgstr "窗口失焦时的动效"
+msgctxt "vantage-theme"
+msgid "Motion when unfocused"
+msgstr "窗口失焦时播放动画"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "NAT"
@@ -625,10 +645,6 @@ msgstr "网络路径背景"
 msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "下一条规则"
-
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Next to the logo"
-msgstr "标志旁显示"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
@@ -788,6 +804,11 @@ msgctxt "vantage-theme"
 msgid "Results"
 msgstr "结果"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Retry"
+msgstr "重试"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite destination"
@@ -926,6 +947,11 @@ msgstr "标签"
 msgid "Text size"
 msgstr "文字大小"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Theme"
+msgstr "主题"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -977,6 +1003,11 @@ msgstr "取消固定%s"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Up to date"
 msgstr "已是最新版本"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Updates"
+msgstr "更新"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Use dark theme"
@@ -1118,6 +1149,12 @@ msgstr "总计"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "used"
 msgstr "已用"
+
+#~ msgid "Motion when not in focus"
+#~ msgstr "窗口失焦时的动效"
+
+#~ msgid "Next to the logo"
+#~ msgstr "标志旁显示"
 
 #~ msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address. For this browser only."
 #~ msgstr "此浏览器每天读取一次本项目在 GitHub Pages 上的软件包列表，GitHub 会因此得知这台电脑的 IP 地址。仅对此浏览器生效。"

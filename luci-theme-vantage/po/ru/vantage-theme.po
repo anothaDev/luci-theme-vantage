@@ -73,6 +73,11 @@ msgstr "(слишком глубоко, чтобы открыть здесь)"
 msgid "ARP traffic table \"%h\""
 msgstr "Таблица ARP-трафика «%h»"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "About client rates"
+msgstr "О скоростях клиентов"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -223,7 +228,6 @@ msgstr "Клиенты"
 msgid "Collapse navigation"
 msgstr "Свернуть навигацию"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
 msgstr "Цветовая тема"
@@ -299,6 +303,11 @@ msgstr "Тёмная"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Dashboard"
+msgstr "Сводка"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Devices"
 msgstr "Устройства"
 
@@ -306,6 +315,11 @@ msgstr "Устройства"
 msgctxt "vantage-theme"
 msgid "Devices & Ports"
 msgstr "Устройства и порты"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Display"
+msgstr "Вид"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -557,6 +571,11 @@ msgid "Login background"
 msgstr "Фон страницы входа"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Logo label"
+msgstr "Текст у логотипа"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Logo only"
 msgstr "Только логотип"
 
@@ -603,7 +622,8 @@ msgid "More actions"
 msgstr "Ещё действия"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Motion when not in focus"
+msgctxt "vantage-theme"
+msgid "Motion when unfocused"
 msgstr "Анимация в неактивном окне"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -631,10 +651,6 @@ msgstr "Фон сетевого пути"
 msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "Следующее правило"
-
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Next to the logo"
-msgstr "Рядом с логотипом"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
@@ -794,6 +810,11 @@ msgctxt "vantage-theme"
 msgid "Results"
 msgstr "Результаты"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Retry"
+msgstr "Повторить"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite destination"
@@ -934,6 +955,11 @@ msgstr "Теги"
 msgid "Text size"
 msgstr "Размер текста"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Theme"
+msgstr "Тема"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -985,6 +1011,11 @@ msgstr "Открепить «%s»"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Up to date"
 msgstr "Актуально"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Updates"
+msgstr "Обновления"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Use dark theme"
@@ -1126,6 +1157,12 @@ msgstr "всего"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "used"
 msgstr "занято"
+
+#~ msgid "Motion when not in focus"
+#~ msgstr "Анимация в неактивном окне"
+
+#~ msgid "Next to the logo"
+#~ msgstr "Рядом с логотипом"
 
 #~ msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address. For this browser only."
 #~ msgstr "Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-за чего GitHub видит IP-адрес этого компьютера. Только для этого браузера."

@@ -70,6 +70,11 @@ msgstr "(zu tief verschachtelt, um sie hier zu öffnen)"
 msgid "ARP traffic table \"%h\""
 msgstr "ARP-Tabelle \"%h\""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "About client rates"
+msgstr "Über die Client-Datenraten"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Accept"
@@ -112,7 +117,7 @@ msgstr "Autorisierung benötigt"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Auto"
-msgstr "Automatisch"
+msgstr "Auto"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Back"
@@ -220,7 +225,6 @@ msgstr "Clients"
 msgid "Collapse navigation"
 msgstr "Navigation einklappen"
 
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/ucode/template/themes/vantage/header.ut
 msgid "Colour theme"
 msgstr "Farbschema"
@@ -296,6 +300,11 @@ msgstr "Dunkel"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Dashboard"
+msgstr "Dashboard"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "Devices"
 msgstr "Geräte"
 
@@ -303,6 +312,11 @@ msgstr "Geräte"
 msgctxt "vantage-theme"
 msgid "Devices & Ports"
 msgstr "Geräte & Ports"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Display"
+msgstr "Anzeige"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
@@ -554,6 +568,11 @@ msgid "Login background"
 msgstr "Hintergrund der Anmeldeseite"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Logo label"
+msgstr "Text neben dem Logo"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Logo only"
 msgstr "Nur Logo"
 
@@ -600,7 +619,8 @@ msgid "More actions"
 msgstr "Weitere Aktionen"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Motion when not in focus"
+msgctxt "vantage-theme"
+msgid "Motion when unfocused"
 msgstr "Animation bei inaktivem Fenster"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -628,10 +648,6 @@ msgstr "Hintergrund des Netzwerkpfads"
 msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "Nächste Regel"
-
-#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Next to the logo"
-msgstr "Neben dem Logo"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
@@ -791,6 +807,11 @@ msgctxt "vantage-theme"
 msgid "Results"
 msgstr "Ergebnisse"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Retry"
+msgstr "Erneut versuchen"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "Rewrite destination"
@@ -877,7 +898,7 @@ msgstr "Geschwindigkeitseinheit"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Starfield"
-msgstr "Sternenfeld"
+msgstr "Sterne"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -930,6 +951,11 @@ msgstr "Tags"
 msgid "Text size"
 msgstr "Textgröße"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Theme"
+msgstr "Farbschema"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -981,6 +1007,11 @@ msgstr "%s lösen"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Up to date"
 msgstr "Auf dem neuesten Stand"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Updates"
+msgstr "Updates"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Use dark theme"
@@ -1122,6 +1153,12 @@ msgstr "gesamt"
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "used"
 msgstr "belegt"
+
+#~ msgid "Motion when not in focus"
+#~ msgstr "Animation bei inaktivem Fenster"
+
+#~ msgid "Next to the logo"
+#~ msgstr "Neben dem Logo"
 
 #~ msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address. For this browser only."
 #~ msgstr "Einmal täglich liest dieser Browser die Paketliste des Projekts auf GitHub Pages, wodurch GitHub die IP-Adresse dieses Computers erfährt. Nur für diesen Browser."

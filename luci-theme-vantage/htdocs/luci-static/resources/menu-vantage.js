@@ -152,6 +152,8 @@ const callLookRevert = rpc.declare({ object: 'uci', method: 'revert', params: [ 
 /* 24px stroke icons, drawn for this theme: constant [tag, attributes] lists,
    built with createElementNS (no markup parsing, no user data) */
 const ICONS = {
+	monitor: [ [ 'rect', { x: '3', y: '4', width: '18', height: '13', rx: '2' } ], [ 'path', { d: 'M8 21h8M12 17v4' } ] ],
+	refresh: [ [ 'path', { d: 'M20 5v5h-5M4 19v-5h5M4 10a8 8 0 0 1 14-3l2 3M20 14a8 8 0 0 1-14 3l-2-3' } ] ],
 	lanports: [ [ 'path', { d: 'M6 4h12v3h3v12H3V7h3zM7 15v4m3-4v4m4-4v4m3-4v4' } ] ],
 	apnode: [ [ 'path', { d: 'M4 10Q12 2 20 10M7 13q5-5 10 0M12 16v5' } ], [ 'circle', { cx: '12', cy: '16', r: '1.5' } ] ],
 	routes: [ [ 'path', { d: 'M6 16V4M3 7l3-3 3 3M6 16c0-6 10-2 10-8V5m-3 3 3-3 3 3' } ], [ 'circle', { cx: '6', cy: '18.5', r: '2.5' } ] ],
@@ -1317,12 +1319,7 @@ return baseclass.extend({
 		if (!admin) return;
 
 		this.admin = admin;
-		/* Appearance opened before the menu came in lacks the network
-		   path's group (hasDashboard): add it now */
-		if (this.appear && this.hasDashboard() && !this.appear.querySelector('input[name="vt-backdrop"]')) {
-			this.dashboardGroups().forEach(g => this.appear.insertBefore(g, this.appearUnfocused));
-			this.syncAppearance();
-		}
+		this.syncDashboardTab();
 		if (this.updateOut && !this.updateOut.hidden && this.updateShown) this.tellNewer(this.updateOut, this.updateShown);
 		this.dp = (L.env.dispatchpath || []).slice();
 		this.missing = notFound(L.env.nodespec);
@@ -2815,27 +2812,41 @@ return baseclass.extend({
 		this.applyUpdate();
 	},
 
-	/* Appearance, under the gear button: the colour theme, the
-	   login background and, with the dashboard, the network path's
-	   background, each a native radio group (the arrow keys move
-	   within it) drawn as segments. Choices apply at once and stay open;
-	   Escape, Tab out of either end, a click outside, resizing or
-	   scrolling the page close it. */
-	/* one of Appearance's radio groups */
+	/* Keep one setting and save path per group. Binary choices present a
+	   single switch that selects the corresponding native radio. */
 	appearGroup(name, legend, opts, set) {
 		const look = { 'vt-colour': 'theme', 'vt-text': 'text', 'vt-logo-name': 'brand', 'vt-login': 'login', 'vt-backdrop': 'backdrop', 'vt-units': 'units', 'vt-rates': 'rates', 'vt-power': 'power', 'vt-unfocused': 'unfocused' }[name];
-		return E('fieldset', { 'class': 'vt-appear-set' }, [
-			E('legend', {}, [ legend ]),
-			E('div', { 'class': 'vt-appear-track' }, opts.map(o => {
-				const input = E('input', { 'type': 'radio', 'name': name, 'value': o[0] });
-				input.addEventListener('change', () => { if (input.checked) set(o[0]); });
-				/* the checked option fires no change: after a failed save, this is the retry */
-				input.addEventListener('click', () => { if (input.checked && (this.lookFailed || {})[look]) set(o[0]); });
-				/* data-text: the label's bold width kept (vantage.css), so
-				   a pick changes no column */
-				return E('label', { 'class': 'vt-appear-opt' }, [ input ].concat(o[2] ? [ svg(o[2], 16) ] : [], [ E('span', { 'data-text': o[1] }, [ o[1] ]) ]));
-			}))
+		const inputs = [];
+		const track = E('div', { 'class': 'vt-appear-track' }, opts.map(o => {
+			const input = E('input', { 'type': 'radio', 'name': name, 'value': o[0] });
+			inputs.push(input);
+			input.addEventListener('change', () => { if (input.checked) set(o[0]); });
+			/* The checked option fires no change. Pick it again to retry a failed save. */
+			input.addEventListener('click', () => { if (input.checked && (this.lookFailed || {})[look]) set(o[0]); });
+			return E('label', { 'class': 'vt-appear-opt' }, [ input ].concat(o[2] ? [ svg(o[2], 16) ] : [], [ E('span', { 'data-text': o[1] }, [ o[1] ]) ]));
+		}));
+		if (![ 'vt-power', 'vt-unfocused', 'vt-update' ].includes(name))
+			return E('fieldset', { 'class': 'vt-appear-set' }, [ E('legend', {}, [ legend ]), track ]);
+
+		track.hidden = true;
+		const toggle = E('button', { 'type': 'button', 'role': 'switch', 'class': 'vt-pref-switch', 'aria-checked': 'false' }, [
+			legend, E('span', { 'aria-hidden': 'true' })
 		]);
+		toggle.addEventListener('click', () => inputs[inputs[1].checked ? 0 : 1].click());
+		const field = E('fieldset', { 'class': 'vt-appear-set vt-pref-binary' }, [ E('legend', {}, [ toggle ]), track ]);
+		/* A switch normally selects the other value. Keep retry separate. */
+		const retry = look && field.appendChild(E('button', { 'type': 'button', 'class': 'vt-appear-check', 'hidden': 'hidden' }, [ _('Retry', 'vantage-theme') ]));
+		if (retry) retry.addEventListener('click', () => {
+			/* Retry disappears as soon as the save starts. */
+			toggle.focus();
+			inputs[inputs[1].checked ? 1 : 0].click();
+		});
+		inputs[1]._syncSwitch = () => {
+			toggle.setAttribute('aria-checked', String(inputs[1].checked));
+			if (retry) retry.hidden = !(this.lookFailed || {})[look];
+		};
+		if (name === 'vt-update') toggle.setAttribute('aria-describedby', 'vt-update-help');
+		return field;
 	},
 
 	/* Text size, with a line under it where the window holds the size down */
@@ -2879,39 +2890,99 @@ return baseclass.extend({
 	ratesGroup() {
 		const set = this.appearGroup('vt-rates', _('Client rates'), [ [ '5', _('Every 5 s') ], [ '2', _('Every 2 s') ] ], v => this.setRatesPref(v));
 		set.setAttribute('aria-describedby', 'vt-rates-help');
-		set.appendChild(E('p', { 'class': 'vt-appear-note', 'id': 'vt-rates-help' }, [
+		const help = set.appendChild(E('p', { 'class': 'vt-appear-note', 'id': 'vt-rates-help', 'hidden': 'hidden' }, [
 			_('Every 2 s for this router\'s Wi-Fi clients and hosts alone on a port; per-device traffic reads every 2 s where it can. Other rates as often as their source reads them. Low-power router turns it off.') ]));
+		const info = set.children[0].appendChild(E('button', {
+			'type': 'button', 'class': 'vt-pref-info', 'aria-label': _('About client rates', 'vantage-theme'),
+			'aria-expanded': 'false', 'aria-controls': 'vt-rates-help'
+		}, [ svg('info', 16) ]));
+		info.addEventListener('click', () => {
+			help.hidden = !help.hidden;
+			info.setAttribute('aria-expanded', String(!help.hidden));
+		});
 		return set;
+	},
+
+	/* The menu can arrive after the gear was opened. Insert the dashboard
+	   controls once, without rebuilding the other tabs or moving focus. */
+	syncDashboardTab() {
+		const page = this.appearDashboard;
+		if (!page || !page.tab.hidden || !this.hasDashboard()) return;
+		for (const field of this.dashboardGroups()) page.panel.appendChild(field);
+		page.tab.hidden = false;
+		this.syncAppearance();
+	},
+
+	selectAppearanceTab(selected) {
+		for (const entry of this.appearTabs) {
+			const current = entry === selected;
+			entry.tab.tabIndex = current ? 0 : -1;
+			entry.tab.setAttribute('aria-selected', String(current));
+			entry.panel.hidden = !current;
+		}
+		this.appear.scrollTop = 0;
 	},
 
 	appearanceEl() {
 		if (this.appear) return this.appear;
 		const group = (name, legend, opts, set) => this.appearGroup(name, legend, opts, set);
 		const login = this.loginNames();
-		const box = E('div', { 'id': 'vt-appearance', 'class': 'vt-appearance', 'role': 'dialog', 'aria-label': _('Appearance', 'vantage-theme'), 'hidden': 'hidden' }, [
-			group('vt-colour', _('Colour theme'), [
+		const name = _('Appearance', 'vantage-theme');
+		const tabs = E('div', { 'class': 'vt-pref-tabs', 'role': 'tablist', 'aria-label': name });
+		const box = E('div', { 'id': 'vt-appearance', 'class': 'vt-appearance', 'role': 'dialog', 'aria-label': name, 'hidden': 'hidden' }, [ tabs ]);
+		this.appearTabs = [];
+		const add = (id, icon, title, fields) => {
+			const tab = tabs.appendChild(E('button', {
+				'type': 'button', 'role': 'tab', 'class': 'vt-pref-tab', 'id': 'vt-tab-' + id, 'aria-controls': 'vt-pane-' + id
+			}, [ svg(icon, 16), E('span', { 'data-text': title }, [ title ]) ]));
+			const panel = box.appendChild(E('div', {
+				'role': 'tabpanel', 'class': 'vt-pref-pane', 'id': 'vt-pane-' + id, 'aria-labelledby': 'vt-tab-' + id
+			}));
+			for (const field of fields) panel.appendChild(field);
+			const entry = { tab, panel };
+			this.appearTabs.push(entry);
+			tab.addEventListener('click', () => this.selectAppearanceTab(entry));
+			tab.addEventListener('keydown', ev => {
+				const keys = [ 'ArrowLeft', 'ArrowRight', 'Home', 'End' ];
+				if (!keys.includes(ev.key)) return;
+				ev.preventDefault();
+				ev.stopPropagation();
+				const visible = this.appearTabs.filter(e => !e.tab.hidden);
+				const rtl = window.getComputedStyle(tab).direction === 'rtl';
+				const step = (ev.key === 'ArrowLeft') !== rtl ? -1 : 1;
+				const i = ev.key === 'Home' ? 0 : ev.key === 'End' ? visible.length - 1
+					: (visible.indexOf(entry) + step + visible.length) % visible.length;
+				this.selectAppearanceTab(visible[i]);
+				visible[i].tab.focus();
+			});
+			return entry;
+		};
+		add('display', 'monitor', _('Display', 'vantage-theme'), [
+			group('vt-colour', _('Theme', 'vantage-theme'), [
 				[ 'auto', _('Auto', 'vantage-theme'), 'auto' ], [ 'light', _('Light', 'vantage-theme'), 'sun' ], [ 'dark', _('Dark', 'vantage-theme'), 'moon' ]
 			], v => this.setTheme(v)),
 			this.textGroup(),
-			group('vt-logo-name', _('Next to the logo'), [
+			group('vt-logo-name', _('Logo label', 'vantage-theme'), [
 				[ 'none', _('Logo only') ], [ 'hostname', _('Hostname') ], [ 'model', _('Model') ]
 			], v => this.setBrandPref(v)),
-			group('vt-login', _('Login background'), [ [ 'grid', login.grid ], [ 'stars', login.stars ], [ 'none', login.none ] ], v => this.setLoginPref(v))
-		].concat(this.hasDashboard() ? this.dashboardGroups() : [], [
-			(this.appearUnfocused = group('vt-unfocused', _('Motion when not in focus'), [ [ 'still', _('Off') ], [ 'moving', _('On') ] ], v => this.setUnfocusedPref(v))),
-			/* where the picks are kept, when not for every browser (syncAppearance) */
-			(this.appearNote = E('p', { 'class': 'vt-appear-note', 'role': 'status', 'hidden': 'hidden' })),
+			group('vt-login', _('Login background'), [ [ 'grid', login.grid ], [ 'stars', login.stars ], [ 'none', login.none ] ], v => this.setLoginPref(v)),
+			group('vt-unfocused', _('Motion when unfocused', 'vantage-theme'), [ [ 'still', _('Off') ], [ 'moving', _('On') ] ], v => this.setUnfocusedPref(v))
+		]);
+		this.appearDashboard = add('dashboard', 'dashboard', _('Dashboard', 'vantage-theme'), []);
+		this.appearDashboard.tab.hidden = true;
+		const [daily, version] = [
 			this.updateGroup(),
 			this.versionEl()
-		]));
+		];
+		this.appearUpdates = add('updates', 'refresh', _('Updates', 'vantage-theme'), [ version, daily ]);
+		this.appearNote = box.appendChild(E('p', { 'class': 'vt-appear-note', 'role': 'status', 'hidden': 'hidden' }));
 		box.addEventListener('keydown', ev => {
 			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.closeAppearance(true); }
 			else if (ev.key === 'Tab') {
-				const sets = box.querySelectorAll('fieldset');
-				/* forward, the panel ends at the update check's link when it has one */
-				const last = Array.prototype.slice.call(box.querySelectorAll('.vt-appear-ver button, .vt-appear-ver a[href]')).pop();
-				const edge = ev.shiftKey ? sets[0] : (last || sets[sets.length - 1]);
-				if (edge.contains(ev.target)) { ev.preventDefault(); this.closeAppearance(true); }
+				const stops = Array.from(box.querySelectorAll('button, input:checked, a[href]'))
+					.filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+				const edge = ev.shiftKey ? stops[0] : stops[stops.length - 1];
+				if (edge === ev.target) { ev.preventDefault(); this.closeAppearance(true); }
 			}
 		});
 		document.addEventListener('keydown', ev => {
@@ -2924,17 +2995,19 @@ return baseclass.extend({
 		window.addEventListener('resize', () => this.closeAppearance(false));
 		window.addEventListener('scroll', ev => { if (!box.contains(ev.target)) this.closeAppearance(false); }, true);
 		document.body.appendChild(box);
-		return (this.appear = box);
+		this.appear = box;
+		this.syncDashboardTab();
+		return box;
 	},
 
-	/* "Vantage 1.0.16 · Check for updates", and what the check found */
+	/* The installed version, manual check and its result. */
 	versionEl() {
 		const btn = E('button', { 'type': 'button', 'class': 'vt-appear-check' }, [ _('Check for updates') ]);
 		const out = E('span', { 'class': 'vt-appear-update', 'role': 'status', 'hidden': 'hidden' });
 		btn.addEventListener('click', () => this.checkUpdates(btn, out));
 		this.updateOut = out;
 		this.applyUpdate();
-		return E('p', { 'class': 'vt-appear-ver' }, [ E('span', { 'class': 'vt-appear-num' }, [ 'Vantage ' + VERSION ]), ' · ', btn, out ]);
+		return E('p', { 'class': 'vt-appear-ver' }, [ E('span', { 'class': 'vt-appear-num' }, [ 'Vantage ' + VERSION ]), ' ', btn, out ]);
 	},
 
 	releaseLink(label) {
@@ -3152,9 +3225,19 @@ return baseclass.extend({
 		const now = { 'vt-colour': this.themePref(), 'vt-text': this.textPref(), 'vt-logo-name': this.brandPref(), 'vt-login': this.loginPref(), 'vt-backdrop': this.backdropPref(), 'vt-units': this.unitsPref(), 'vt-rates': this.ratesPref(), 'vt-power': this.powerPref(), 'vt-unfocused': this.unfocusedPref(), 'vt-update': this.updatePref() };
 		Array.prototype.forEach.call(this.appear.querySelectorAll('input[type="radio"]'), r => {
 			r.checked = (now[r.name] === r.value);
-			if (r.checked) this.glide?.radio(r);
+			if (r._syncSwitch) r._syncSwitch();
+			else if (r.checked && !r.parentNode.parentNode.hidden) this.glide?.radio(r);
 		});
 		this.syncTextNote();
+		const updates = this.appearUpdates.tab;
+		if (this.updateTold) {
+			updates.setAttribute('data-vt-update', '');
+			updates.setAttribute('aria-label', [ _('Updates', 'vantage-theme'), _('Version %s is available.').format(this.updateTold) ].join(' · '));
+		}
+		else {
+			updates.removeAttribute('data-vt-update');
+			updates.removeAttribute('aria-label');
+		}
 		const state = this.lookState();
 		const note = state === 'relogin' ? _('Log in again to save Appearance for every browser.')
 			: state !== 'yes' ? _('Saved in this browser only.')
@@ -3170,15 +3253,15 @@ return baseclass.extend({
 		this.closeActMenu(false);
 		this.closeHelp(false);
 		const box = this.appearanceEl();
+		if (!back || !box.contains(back)) this.selectAppearanceTab(this.appearTabs[0]);
 		this.syncAppearance();
-		box.style.maxHeight = '';
 		box.hidden = false;
 		/* below the button, right edges aligned, above the phone's bottom bar */
 		const r = btn.getBoundingClientRect(), w = box.offsetWidth;
 		const rail = this.mqMobile && this.mqMobile.matches ? document.querySelector('.vt-rail') : null;
 		const floor = rail ? rail.getBoundingClientRect().top : window.innerHeight;
 		const top = r.bottom + 6;
-		if (box.offsetHeight > floor - 8 - top) box.style.maxHeight = Math.max(0, floor - 8 - top).toFixed(0) + 'px';
+		box.style.maxHeight = Math.max(0, floor - 8 - top).toFixed(0) + 'px';
 		box.style.top = top.toFixed(0) + 'px';
 		box.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)).toFixed(0) + 'px';
 		btn.setAttribute('aria-controls', 'vt-appearance');
