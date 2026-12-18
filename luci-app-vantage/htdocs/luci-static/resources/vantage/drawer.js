@@ -481,11 +481,17 @@ var METHODS = {
 		var input = E('input', { 'type': 'text', 'class': 'vt-rename-input vt-sens', 'maxlength': String(names.NAME_MAX * 2), 'autocomplete': 'off',
 			'placeholder': o.placeholder, 'aria-label': o.label });
 		input.value = o.value;
+		var labels = {
+			nas: _('NAS'), vacuum: _('Robot vacuum'), humidifier: _('Humidifier'), printer3d: _('3D printer'),
+			mediaserver: _('Media server'), homeassistant: _('Home Assistant'), fridge: _('Refrigerator'), oven: _('Oven')
+		};
 		var iconBtns = o.icons.map(function(ic) {
-			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'title': ic, 'aria-label': ic, 'aria-pressed': String(chosen.icon === ic),
+			var label = labels[ic] || ic;
+			return E('button', { 'type': 'button', 'class': 'vt-icon-pick', 'data-icon': ic,
+				'title': label, 'aria-label': label, 'aria-pressed': String(chosen.icon === ic),
 				'click': function(ev) {
 					chosen.icon = chosen.icon === ic ? null : ic;
-					iconBtns.forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('aria-label') === chosen.icon)); });
+					iconBtns.forEach(function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-icon') === chosen.icon)); });
 				} }, [ icon(ic) ]);
 		});
 		function save() {

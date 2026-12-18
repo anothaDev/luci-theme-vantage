@@ -5186,9 +5186,16 @@ test('a port\'s name (#196): the form a device\'s name has, with an access point
 		assert.deepEqual(f.ui.editing, { port: 'lan3' });
 		const input = slot.find('vt-rename-input')[0], picks = slot.find('vt-icon-pick');
 		assert.deepEqual([ input.value, input.getAttribute('aria-label'), input.getAttribute('placeholder') ], [ 'Upstairs access point', 'Port name', 'e.g. Upstairs access point' ]);
-		assert.deepEqual(picks.map(b => b.getAttribute('aria-label')), load('vantage.names').PORT_ICONS);
+		assert.deepEqual(picks.map(b => b.getAttribute('data-icon')), load('vantage.names').PORT_ICONS);
+		assert.deepEqual(picks.map(b => b.getAttribute('aria-label')), [
+			'ap', 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device',
+			'NAS', 'Robot vacuum', 'Humidifier', '3D printer', 'Media server', 'Home Assistant', 'Refrigerator', 'Oven'
+		]);
+		assert.ok(picks.every(b => b.getAttribute('title') === b.getAttribute('aria-label')));
 		assert.deepEqual(picks.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label')), [ 'ap' ], 'the stored icon is the pressed one');
 		assert.ok(slot.find('vt-btn-ghost').some(b => b.textContent === 'Remove name'), 'a stored name can be removed');
+		picks.find(b => b.getAttribute('aria-label') === '3D printer').on.click();
+		assert.deepEqual(picks.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('data-icon')), [ 'printer3d' ]);
 		picks.find(b => b.getAttribute('aria-label') === 'router').on.click();
 		input.value = 'Desk switch';
 		input.on.keydown({ key: 'Enter', preventDefault() {} });

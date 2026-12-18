@@ -51,7 +51,8 @@ const CONFIG = 'vantage';
 const NAME_MAX = 48;
 const NAME_MAX_UNITS = NAME_MAX * 8;
 const MAX_ALIASES = 512;
-const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device' ];
+const ICONS = [ 'phone', 'laptop', 'tablet', 'desktop', 'tv', 'speaker', 'printer', 'camera', 'console', 'watch', 'iot', 'router', 'device',
+	'nas', 'vacuum', 'humidifier', 'printer3d', 'mediaserver', 'homeassistant', 'fridge', 'oven' ];
 const THERMAL = '/sys/class/thermal';
 const MAX_ZONES = 16;
 const PSTORE = '/sys/fs/pstore';

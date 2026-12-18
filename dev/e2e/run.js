@@ -842,6 +842,31 @@ async function runSuite(driver, baseUrl) {
 		await hideDetails('scenario=router&theme=bootstrap', 'Bootstrap');
 	});
 
+	await run('device icons: the picker wraps on a phone and keeps the selected appliance across a poll', async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 800 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=router');
+			await waitReady(page);
+			const result = await page.evaluate(async () => {
+				const v = window.__vantageView;
+				v.openDrawer('client', v.m.clients[0].mac);
+				v.el.renameBtn.click();
+				const buttons = () => Array.from(document.querySelectorAll('.vt-drawer .vt-icon-pick'));
+				const pick = buttons().find(b => b.title === '3D printer');
+				pick.click();
+				await window.__vantageTriggerPoll();
+				await new Promise(resolve => requestAnimationFrame(resolve));
+				const row = document.querySelector('.vt-drawer .vt-icon-picks');
+				return { fits: row.clientWidth > 0 && row.scrollWidth <= row.clientWidth + 1,
+					pressed: buttons().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.title),
+					drawn: buttons().filter(b => b.getClientRects().length && b.querySelector('svg path')).length };
+			});
+			assert.deepEqual(result, { fits: true, pressed: [ '3D printer' ], drawn: 21 });
+			assert.deepEqual(page.consoleErrors, []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('paired AP: observed link and delivery counters survive a poll on a phone', async () => {
 		const page = await driver.newPage({ viewport: { width: 320, height: 800 } });
 		try {
