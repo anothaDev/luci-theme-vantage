@@ -3287,3 +3287,22 @@ test('paired AP: only complete sent and failed samples affect delivery scores (#
 	assert.deepEqual([ older.txPackets, older.txRetries, older.txFailed ], [ null, null, null ]);
 	assert.equal(experience(built({ rxRate: null, txRate: null, signal: null, txFailed: 300 })), null);
 });
+
+test('paired AP: width and power use only reported values appropriate for the band (#309)', () => {
+	const built = (htmode, band, txpower) => {
+		const r = report({ stations: [ sta21() ] });
+		Object.assign(r.ssids[0], { htmode, band, txpower });
+		return model.build(router({ aps: [ ap(AP1, 'hall', r) ] })).clients.find(c => c.ap).ap;
+	};
+	for (const [ mode, band, width ] of [
+		[ 'HE80', '5g', 80 ], [ 'HT40+', '2g', 40 ], [ 'HE80+80', '5g', '80+80' ],
+		[ 'EHT320', '6g', 320 ], [ 'VHT80', '6g' ], [ 'EHT320', '5g' ], [ 'HE160', '2g' ],
+		[ 'NOHT', '5g' ], [ 'HE80bad', '5g' ], [ undefined, '5g' ], [ 'HE80\n', '5g' ]
+	]) {
+		const ap = built(mode, band, 0);
+		assert.equal(ap.width, width, String(mode));
+		assert.equal(ap.txpower, 0);
+	}
+	for (const v of [ undefined, null, '23', false, 1.5, -129, 128 ])
+		assert.equal(built('HE80', '5g', v).txpower, undefined);
+});

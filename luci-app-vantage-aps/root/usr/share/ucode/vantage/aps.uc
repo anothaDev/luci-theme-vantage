@@ -641,10 +641,16 @@ function int_in(v, lo, hi) {
 	return (type(v) == 'int' && v >= lo && v <= hi) ? v : null;
 }
 
-// The sending AP and the collector both check iwinfo's mode.
-function radio_mode(v) {
-	return str(v) && length(v) <= 8 && match(v, /^(NOHT|HT(20|40[-+]?)|(VHT|HE|EHT)(20|40|80|80[+]80|160)|EHT320)$/)
+// Keep power independent of mode. A real 0 dBm survives both checks.
+function radio_mode(v, power) {
+	let dbm = int_in(power, -128, 127);
+	let radio = str(v) && length(v) <= 8 && match(v, /^(NOHT|HT(20|40[-+]?)|(VHT|HE|EHT)(20|40|80|80[+]80|160)|EHT320)$/)
 		? { htmode: v } : {};
+
+	if (dbm != null)
+		radio.txpower = dbm;
+
+	return radio;
 }
 
 // iwinfo supplies independent unsigned 32-bit counters, including real zeroes.
@@ -760,7 +766,7 @@ function normalize(r) {
 
 		ifs[i] = true;
 		push(out.ssids, { ifname: i, bssid: mac(s.bssid), ssid: text(s.ssid, 32),
-			freq: int_in(s.freq, 1, 100000), channel: int_in(s.channel, 1, 255), ...radio_mode(s.htmode) });
+			freq: int_in(s.freq, 1, 100000), channel: int_in(s.channel, 1, 255), ...radio_mode(s.htmode, s.txpower) });
 	}
 
 	for (let s in ((type(r.stations) == 'array') ? r.stations : [])) {
@@ -859,7 +865,7 @@ function view(r, prev, dt) {
 		name: r.name, model: r.model, uptime: r.uptime, mac: r.mac, macs: r.macs,
 		ssids: map(r.ssids, (x) => ({
 			ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: primary_freq(x),
-			channel: x.channel, band: band(primary_freq(x)), ...radio_mode(x.htmode)
+			channel: x.channel, band: band(primary_freq(x)), ...radio_mode(x.htmode, x.txpower)
 		})),
 		stations: map(r.stations, (x) => ({
 			mac: x.mac, ifname: x.ifname, signal: x.signal, rxRate: x.rx_rate, txRate: x.tx_rate,

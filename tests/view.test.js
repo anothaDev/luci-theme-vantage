@@ -7956,6 +7956,12 @@ test('paired AP: observed link warning and frame counts reach the row and drawer
 	assert.ok(row.find('vt-pill').some(n => n.getAttribute('title') === 'Wi-Fi 4 link observed on a Wi-Fi 6 radio'));
 	assert.match(body.textContent, /Wi-Fi 4 link observed on a Wi-Fi 6 radio/);
 	assert.match(body.textContent, /800 sent · 400 retries · 200 failed/);
+	assert.match(body.textContent, /80 MHz/);
+	assert.doesNotMatch(body.textContent, /Tx power/);
+	Object.assign(accessPoint.report.ssids[0], { htmode: 'HE80+80', txpower: 0 });
+	const wide = draw().body.textContent;
+	assert.ok(wide.includes('80+80 MHz'));
+	assert.ok(wide.includes('Tx power0 dBm'));
 	Object.assign(station, { txPackets: 0, txRetries: null, txFailed: 0, rxPhy: null });
 	const partial = draw();
 	assert.doesNotMatch(partial.body.textContent, /link observed/);

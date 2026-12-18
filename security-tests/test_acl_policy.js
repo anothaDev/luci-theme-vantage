@@ -2270,7 +2270,7 @@ const REPORT_PINS = [
 		'if (!locked)',
 		'if (!locked)',
 		'if (type(services?.dropbear?.instances) != \'object\' || vaps.forced_listener(services))',
-		'...vaps.radio_mode(i.htmode) });',
+		'...vaps.radio_mode(i.htmode, i.txpower) });',
 		'...vaps.frame_counts(s.tx?.packets, s.tx?.retries, s.tx?.failed, dry)',
 		'for (let d in (lsdir(NET) ?? [])) {',
 		'let m = netdev(d) ? norm_mac(trim(readfile(NET + \'/\' + d + \'/address\', 64) ?? \'\')) : null;',
@@ -2355,7 +2355,8 @@ test('add-on: the report reads and prints, and changes nothing but its own lock 
 	assert.ok(reportSrc.includes(at), 'insertion point');
 	const add = code => reportSrc.replace(at, at + code + '\n');
 	const MUTANTS = {
-		'raw radio mode': reportSrc.replace('...vaps.radio_mode(i.htmode)', 'htmode: i.htmode'),
+		'raw radio mode': reportSrc.replace('...vaps.radio_mode(i.htmode, i.txpower)', 'htmode: i.htmode'),
+		'raw transmit power': reportSrc.replace('...vaps.radio_mode(i.htmode, i.txpower)', '...vaps.radio_mode(i.htmode), txpower: i.txpower'),
 		'raw transmission data': reportSrc.replace('...vaps.frame_counts(s.tx?.packets, s.tx?.retries, s.tx?.failed, dry)', 'tx: s.tx'),
 		'a write': reportSrc.replace('import { access, lsdir, lstat, mkdir, open, readfile } from \'fs\';', 'import { access, lsdir, lstat, mkdir, open, readfile, writefile } from \'fs\';'),
 		'the command asked for': reportSrc.replace('getenv(\'SSH_CLIENT\')', 'getenv(\'SSH_ORIGINAL_COMMAND\')'),

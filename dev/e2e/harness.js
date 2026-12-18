@@ -300,6 +300,7 @@ function makeFixtures(state, opts) {
 	if (opts.scenario === 'apstats') {
 		const report = aps[0].report;
 		report.ssids[0].htmode = 'HE80';
+		report.ssids[0].txpower = 0;
 		Object.assign(report.stations[0], {
 			rxPhy: { ht: true, mhz: 20 }, txPhy: { ht: true, mhz: 20 }, rxRate: 72200, txRate: 144400,
 			txPackets: 800, txRetries: 400, txFailed: 200

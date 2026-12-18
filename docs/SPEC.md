@@ -2054,7 +2054,7 @@ dashboard package itself stays read-only.
   parsed (at most 2048 objects and arrays and 8192 commas): `json()`
   builds every value before a check can drop one, and 128 KiB of empty
   objects took 66 MB. The fullest report has 950 objects and arrays and
-  7524 commas including the 64 addresses, radio modes and delivery counts.
+  7540 commas including the 64 addresses, radio modes, power and delivery counts.
   Free text can add 639 to either. Routers of 1.1.0 and 1.1.1 refuse
   more than 1280 and 4096, so an access point with more than about 150
   stations has its reports refused by them. After a pause in looking, the last report stands
@@ -2068,7 +2068,9 @@ dashboard package itself stays read-only.
   whatever the router asks for (the key's forced command): the
   hostname, model, uptime and LAN MAC, with every other address of its
   own (#167, at most 64); its access-point interfaces
-  (SSID, BSSID, frequency, channel and optional iwinfo radio mode).
+  (SSID, BSSID, frequency, channel and optional iwinfo mode and transmit
+  power). The dashboard derives width from a valid mode for the band.
+  A split channel remains 80+80 MHz. Missing values stay absent.
   The station report includes MAC, signal, link rates, byte counts,
   time connected and optional sent, retry and failure counters. It uses
   iwinfo, as the dashboard does for local stations. Every listed station

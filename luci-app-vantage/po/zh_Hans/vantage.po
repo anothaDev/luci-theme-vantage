@@ -730,6 +730,10 @@ msgstr "信道 %d · %d MHz"
 msgid "Channel"
 msgstr "信道"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Channel width"
+msgstr "信道带宽"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Channel —"
 msgstr "信道 —"

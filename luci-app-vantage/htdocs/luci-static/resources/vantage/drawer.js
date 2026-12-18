@@ -329,6 +329,8 @@ var METHODS = {
 					kv(_('Radio', 'vantage'), !radio ? c.radio : radio.channel && radio.width ? _('%s · channel %d · %d MHz').format(radio.id, radio.channel, radio.width)
 						: radio.id + ' · ' + (radio.channel ? _('channel %d').format(radio.channel) : fmt.DASH))
 			].concat(c.ap && c.ap.bssid ? [ kv(_('BSSID'), [ sens(fmt.mac(c.ap.bssid)), c.ap.channel ? E('small', {}, [ _('channel %d').format(c.ap.channel) ]) : '' ]) ] : [],
+				c.ap && c.ap.width ? [ kv(_('Channel width'), _('%s MHz').format(c.ap.width)) ] : [],
+				c.ap && c.ap.txpower != null ? [ kv(_('Tx power'), _('%s dBm').format(c.ap.txpower)) ] : [],
 				/* on the interface of one of the network's VLANs (#164) */
 				c.vlanIf ? [ kv(_('Interface'), c.vlanIf) ] : [], [
 				kv(_('Connected for'), c.gone ? fmt.DASH : fmt.duration(c.connected)),

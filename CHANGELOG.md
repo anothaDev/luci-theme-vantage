@@ -21,7 +21,8 @@ packages are listed at
   policy settings and measured traffic shares may differ.
 - **Paired AP diagnostics** (#307, #309). The Clients list and drawer
   flag a Wi-Fi 4 link observed in both directions on a Wi-Fi 6 or 7
-  radio. The drawer shows sent, retry and failure counts when available.
+  radio. The drawer shows sent, retry and failure counts, channel
+  width and radio transmit power when available.
   The failure rate contributes to the experience score when both counts
   are known. Update the dashboard and the access points add-on on the
   router, and the add-on on each AP you want to test.

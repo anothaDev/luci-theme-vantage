@@ -747,6 +747,10 @@ msgstr "Kanal %d · %d MHz"
 msgid "Channel"
 msgstr "Kanal"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Channel width"
+msgstr "Kanalbreite"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Channel —"
 msgstr "Kanal —"

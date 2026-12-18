@@ -883,11 +883,13 @@ async function runSuite(driver, baseUrl) {
 				await new Promise(resolve => requestAnimationFrame(resolve));
 				const details = Array.from(document.querySelectorAll('.vt-drawer .vt-kv dd')).filter(el =>
 					/link observed|retries/.test(el.textContent));
-				return { before, after: mark(), counts: details.map(el => el.textContent),
+				const values = Array.from(document.querySelectorAll('.vt-drawer .vt-kv dd')).filter(el =>
+					el.getClientRects().length && (el.textContent === '0 dBm' || el.textContent === '80 MHz'));
+				return { before, after: mark(), counts: details.map(el => el.textContent), radio: values.map(el => el.textContent),
 					fits: details.every(el => el.getClientRects().length && el.scrollWidth <= el.clientWidth + 1) };
 			});
 			assert.deepEqual(info, { before: true, after: true,
-				counts: [ 'Wi-Fi 4 link observed on a Wi-Fi 6 radio', '800 sent · 400 retries · 200 failed' ], fits: true });
+				radio: [ '80 MHz', '0 dBm' ], counts: [ 'Wi-Fi 4 link observed on a Wi-Fi 6 radio', '800 sent · 400 retries · 200 failed' ], fits: true });
 			assert.deepEqual(page.consoleErrors, []);
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }

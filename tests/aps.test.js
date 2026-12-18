@@ -1992,6 +1992,14 @@ test('collector: the fullest report an access point can make now passes the coun
 	assert.equal(received.report.macs.length, 64);
 	assert.equal(received.report.ssids[15].htmode, 'EHT80+80');
 	assert.equal(received.report.stations[255].txFailed, 4294967295);
+	for (const radio of max.ssids) radio.txpower = 23;
+	const extended = JSON.stringify(max);
+	assert.equal(extended.match(/,/g).length, 8179);
+	assert.ok(Buffer.byteLength(extended) < 262144);
+	const withPower = runCollector({ hosts: { '192.0.2.10': { out: extended } } }, [ ASK, wait(2), ASK ]).results[2].aps[0];
+	assert.equal(withPower.state, 'ok');
+	assert.equal(withPower.report.ssids[15].txpower, 23);
+	assert.equal(withPower.report.stations[255].txFailed, 4294967295);
 	for (const fill of [ 'x', '{', '[', ',' ]) {
 		const out = full(fill);
 		const { results } = runCollector({ hosts: { '192.0.2.10': { out } } }, [ ASK, wait(2), ASK ]);
@@ -2049,4 +2057,19 @@ test('report: per-station delivery counters stay optional and bounded at both en
 	assert.deepEqual(v.stations.map(s => [ s.txPackets, s.txRetries, s.txFailed ]), [
 		[ 800, 400, 200 ], [ 0, null, null ], [ 4294967295, null, null ], [ null, 0, null ]
 	]);
+});
+
+test('report: AP transmit power is optional, bounded and independent of radio mode (#309)', { skip: NO_UCODE }, () => {
+	const ubus = structuredClone(REPORT_UBUS);
+	ubus['iwinfo info phy0-ap0'].txpower = 0;
+	ubus['iwinfo info ra0'].txpower = 9999;
+	const { out, calls } = reportRun({ ubus });
+	assert.deepEqual(calls, reportRun({ ubus: REPORT_UBUS }).calls);
+	assert.equal(out.ssids[0].txpower, 0);
+	assert.equal(out.ssids[1].txpower, undefined);
+	const powers = [ 0, 23, -2, -129, 128, null, 2.5, '20', false, {} ];
+	const rows = runModule(powers.map(txpower => [ 'normalize', { ...out, ssids: [ { ...out.ssids[0], txpower } ] } ]));
+	const views = runModule(rows.map(r => [ 'view', r, null, 10 ]));
+	for (const result of [ rows, views ])
+		assert.deepEqual(result.map(r => r.ssids[0].txpower), powers.map((v, i) => i < 3 ? v : undefined));
 });
