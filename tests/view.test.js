@@ -1757,6 +1757,26 @@ test('the path: a line shows its own address and this device its LAN address; an
 	const gw = { mac: '00:00:5e:00:53:fe', name: 'home-router', nameSource: 'dhcp', port: 'lan1', gateway: true };
 	assert.deepEqual(node(run({ wired: false, uplink: lan, uplinks: [ lan ], networks: [], wiredHosts: [ gw ] })), [ 'Gateway', 'home-router', '192.0.2.1', null, '192.0.2.4' ]);
 	assert.deepEqual(node(run({ wired: false, uplink: lan, uplinks: [ lan ], networks: [], wiredHosts: [] })), [ 'Gateway', '192.0.2.1', 'Reachability not probed', null, '192.0.2.4' ]);
+
+	/* Keep only an observed WAN role while that route survives. */
+	const reserve = Object.assign(LINE('spare', 'eth2', 20), { isWan: false });
+	const paint = (active, other) => {
+		again.hero = pathHero(other ? [ ln(other.iface) ] : []);
+		again.m = Object.assign({}, again.m, { uplink: active, uplinks: other ? [ active, other ] : [ active ] });
+		again.updateHero();
+		return node(again.hero);
+	};
+	assert.equal(paint(reserve)[0], 'Gateway', 'a lone gateway is not evidence of failover');
+	for (const change of [ { up: false }, { defaultRoute: false }, { l3dev: 'eth3' }, { gateway: '203.0.113.29' }, { iface: 'another' } ]) {
+		paint(wan, reserve);
+		assert.equal(paint(reserve)[0], 'Internet');
+		assert.equal(paint({ ...reserve, ipv4: [ '203.0.113.25/29' ] })[1], '203.0.113.25');
+		assert.equal(paint({ ...reserve, ...change })[0], 'Gateway');
+		assert.equal(paint(reserve)[0], 'Gateway', 'a former line does not stay marked');
+	}
+	paint(wan, lan);
+	assert.deepEqual(paint(lan), [ 'Gateway', '192.0.2.1', 'Reachability not probed', null, '192.0.2.4' ]);
+
 });
 
 test('no Wi-Fi: the path has the Wired branch too, even beside a network called wired (#98)', t => {

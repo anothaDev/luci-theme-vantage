@@ -895,6 +895,29 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	await run('Multi-WAN: a custom-named second line keeps its own address through failover', async () => {
+		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=failover');
+			await waitReady(page);
+			const state = () => page.evaluate(() => {
+				const main = document.querySelector('.vt-node-gw:not(.vt-node-line)');
+				return [ main.querySelector('.vt-node-title').textContent, main.title,
+					document.querySelector('.vt-node-ap .vt-node-addr').textContent,
+					document.querySelectorAll('.vt-node-gw').length ];
+			});
+			const both = [ '203.0.113.10', 'Gateway 203.0.113.1', '192.0.2.1', 2 ];
+			assert.deepEqual(await state(), both);
+			for (let i = 0; i < 3; i++) {
+				await page.evaluate(() => window.__vantageTriggerPoll());
+				await waitLayout(page);
+				assert.deepEqual(await state(), i === 2 ? both : [ '203.0.113.18', 'Gateway 203.0.113.17', '192.0.2.1', 1 ]);
+			}
+			assert.deepEqual(page.consoleErrors, []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('Multi-WAN: IPv4 weights follow each line and disappear when the lookup fails', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {

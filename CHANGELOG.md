@@ -19,6 +19,9 @@ packages are listed at
   relative IPv4 weights when each next hop matches one active uplink.
   A failed lookup or an ambiguous match hides the weights. Vendor
   policy settings and measured traffic shares may differ.
+- **WAN failover.** When a secondary line takes over while the dashboard
+  is open, it keeps showing its own address even if its name lacks “wan”.
+  A new page with only one route still uses the normal gateway rules.
 - **Paired AP diagnostics** (#307, #309). The Clients list and drawer
   flag a Wi-Fi 4 link observed in both directions on a Wi-Fi 6 or 7
   radio. The drawer shows sent, retry and failure counts, channel
