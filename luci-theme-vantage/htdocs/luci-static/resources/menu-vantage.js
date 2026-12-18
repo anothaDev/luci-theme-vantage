@@ -1316,9 +1316,12 @@ return baseclass.extend({
 				const raw = admin.children[c.name];
 				const pages = ui.menu.getChildren(c).map(p => {
 					const rawPage = raw && raw.children && raw.children[p.name];
+					const title = _(p.title);
 					return {
 						name: p.name,
-						title: _(p.title),
+						title,
+						navTitle: c.name === 'system' && p.name === 'flash' && p.title === 'Backup / Flash Firmware'
+							? _('Backup/Firmware', 'vantage-theme') : title,
 						subs: rawPage ? ui.menu.getChildren(rawPage).map(s => ({ name: s.name, title: _(s.title) })) : []
 					};
 				});
@@ -1430,6 +1433,9 @@ return baseclass.extend({
 		let queued = false;
 		const read = () => {
 			queued = false;
+			/* The loading view has no tabs yet. Only the rendered page
+			   can tell us whether the shortcuts are available. */
+			if (view.firstElementChild?.classList.contains('spinning')) return;
 			const menus = Array.from(view.querySelectorAll('ul.cbi-tabmenu')).filter(m =>
 				!m.closest('[role="dialog"],.modal') && !m.hidden);
 			if (!menus.length && !sections && !this.liveTabs && !this.tabHints[route]) return;
@@ -1466,7 +1472,6 @@ return baseclass.extend({
 			let tree = collect('', 1);
 			if (sections && !menus.length) {
 				const choices = jumps();
-				if (!choices.size && !this.liveTabs) return;
 				tree = sections.filter(t => choices.get(t.key));
 				for (const t of tree) controls.set(t.key, choices.get(t.key));
 			}
@@ -1490,7 +1495,7 @@ return baseclass.extend({
 			if (!queued) { queued = true; window.requestAnimationFrame(read); }
 		};
 		const observer = new window.MutationObserver(changes => {
-			if (changes.some(c => c.target.closest('.cbi-tabmenu') || (c.type === 'childList' &&
+			if (changes.some(c => c.target === view || c.target.closest('.cbi-tabmenu') || (c.type === 'childList' &&
 			    [...c.addedNodes, ...c.removedNodes].some(n => n.nodeType === 1 && (n.matches('.cbi-tabmenu') || n.querySelector('.cbi-tabmenu') ||
 			        (sections && (n.matches('h3,input') || n.querySelector('h3,input')))))))) refresh();
 		});
@@ -1602,6 +1607,7 @@ return baseclass.extend({
 		const wasOpen = item._expanded;
 		if (item._clear) item._clear();
 		item._clear = null;
+		parent.querySelector('.vt-nav-loading')?.remove();
 		const old = parent.querySelector('.vt-nav-expand');
 		if (old) { old.remove(); item.lastElementChild.remove(); }
 		item.classList.remove('vt-open', 'vt-has-kids');
@@ -1662,9 +1668,15 @@ return baseclass.extend({
 					this.selectFormTab(live.tree[0].key, true);
 				});
 				const tabs = this.liveTabs?.route === route ? this.liveTabs.tree : this.tabHints[route];
-				if (tabs && tabs.length) this.formBranch(item, tabs);
+				if (!tabs || !tabs.length) return;
+				if (!this.liveTabs && !this.missing && window.MutationObserver && route === this.dp.slice(1, 4).join('/') &&
+				    document.getElementById('view')?.firstElementChild?.classList.contains('spinning')) {
+					head.appendChild(E('span', { 'class': 'vt-nav-loading spinning', 'aria-hidden': 'true' }));
+					return;
+				}
+				this.formBranch(item, tabs);
 			};
-			const top = row(page, p.title, cur && !p.subs.length, false);
+			const top = row(page, p.navTitle, cur && !p.subs.length, false);
 			const item = E('li', { 'data-route': page.join('/') }, [ top ]);
 			if (p.subs.length) {
 				const id = parentId + '-' + i + (inline ? '-inline' : '-float');
@@ -1753,7 +1765,7 @@ return baseclass.extend({
 		this.granted = new Map();
 		for (const cat of this.cats) for (const p of cat.pages) {
 			const segs = [ cat.name, p.name ];
-			this.granted.set(segs.join('/'), { segs, title: p.title, label: cat.title + ' / ' + p.title });
+			this.granted.set(segs.join('/'), { segs, title: p.navTitle, label: cat.title + ' / ' + p.navTitle });
 			for (const tab of p.subs) {
 				const keys = segs.concat(tab.name);
 				this.granted.set(keys.join('/'), { segs: keys, title: tab.title, label: p.title + ' / ' + tab.title });

@@ -126,6 +126,11 @@ msgid "Back to the calling chain"
 msgstr "返回调用链"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Backup/Firmware"
+msgstr "备份/固件"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Bits/s"
 msgstr "比特/秒"
 

@@ -556,6 +556,9 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	font-size: var(--fs-base); line-height: 1.35; color: var(--text-2); white-space: normal; overflow-wrap: anywhere;
 	text-decoration: none !important; padding: .375rem .625rem; border: 0; border-radius: var(--r); background: transparent;
 }
+.vt-nav-loading { display: grid; place-items: center; flex: none; width: var(--nav-action); }
+.vt-nav-row .vt-nav-loading::before { margin: 0; }
+html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 .vt-nav-row button {
 	display: grid; place-items: center; flex: none; width: var(--nav-action); align-self: stretch; border: none; padding: 0;
 	cursor: pointer; border-radius: var(--r); color: var(--text-3); background: transparent;
@@ -574,7 +577,7 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-nav-row .vt-nav-pin:hover svg { fill: var(--accent-line); }
 .vt-nav-row:has(>a[aria-current]), .vt-open > .vt-nav-row:has(+ .vt-nav-tabs [aria-current]) { color: var(--text); }
 .vt-rail-sub .vt-nav-row > a[aria-current], .vt-fly-list .vt-nav-row > a[aria-current] { color: var(--accent-text); font-weight: 600; }
-.vt-nav-row > a:focus-visible, .vt-nav-row > button:focus-visible { outline-offset: -.125rem; }
+.vt-rail-link:focus-visible, .vt-nav-row > a:focus-visible, .vt-nav-row > button:focus-visible { outline-offset: -.125rem; }
 .vt-nav-tabs { position: relative; margin: 0; padding: .125rem 0 .25rem; padding-inline-start: 1rem; }
 .vt-nav-tabs::before { content: ''; position: absolute; inset-inline-start: .625rem; top: .125rem; bottom: .25rem; width: 1px; background: var(--line-2); }
 .vt-nav-tabs .vt-nav-row > a { padding-inline-start: .875rem; }
@@ -586,6 +589,10 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 .vt-quick { padding: .375rem .5rem .75rem; margin-bottom: .375rem; border-bottom: 1px solid var(--line); }
 .vt-quick-heading { display: block; color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); margin: 0 .75rem .4rem; }
 .vt-quick .vt-nav-row a { padding-inline: .75rem; gap: .875rem; }
+@media (hover: hover) and (pointer: fine) {
+	.vt-quick .vt-unpin { opacity: 0; }
+	.vt-quick .vt-nav-row:is(:hover, :has(:focus-visible)) .vt-unpin { opacity: 1; }
+}
 .vt-quick .vt-unpin:is(:hover,:focus-visible) { color: var(--err-text); }
 @media (width > 720px) {
 	.vt-flyout:not(.is-switch) { top: var(--vt-menu-y,.5rem); bottom: auto; max-height: calc(100dvh - var(--vt-menu-y,.5rem) - .5rem); width: 16rem; border: 1px solid var(--line-2); border-radius: var(--r-lg); overflow: hidden; }
@@ -612,7 +619,7 @@ html[data-rail="pinned"] .vt-frame { margin-left: var(--rail-w-pinned); }
 	.vt-rail-list .vt-rail-link { gap: .75rem; }
 	html[data-rail=pinned] .vt-rail-link { padding-inline: .75rem calc((var(--nav-action) - .875rem) / 2); }
 }
-.vt-rail-sub > li > .vt-nav-row > a, .vt-fly-list > li > .vt-nav-row > a { gap: .75rem; padding-inline-start: .75rem; }
+.vt-rail-sub > li > .vt-nav-row > a, .vt-fly-list > li > .vt-nav-row > a { gap: .5rem; padding-inline: .75rem 0; }
 .vt-nav-row > a > svg { color: var(--text-3); transition: color .14s; }
 .vt-nav-row:hover > a > svg, .vt-open > .vt-nav-row > a > svg { color: var(--text-2); }
 .vt-nav-row > a > span { min-width: 0; }
@@ -2116,6 +2123,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	/* LuCI can replace the initial spinner in a single frame. Keep it
 	   accessible throughout, and let slower requests show progress. */
 	#view > .spinning:first-child { animation: vt-load-in .1s ease-out .18s backwards; }
+	.vt-tabs[hidden] + .vt-main #view:not(:has(> .spinning:first-child)) { animation: vt-load-in .18s ease-out; }
 	.vt-tabs:not([hidden]) + .vt-main #view:not(:has(> .spinning:first-child)),
 	.cbi-tabmenu.vt-tab-moving + [data-initialized] > [data-tab-active="true"] {
 		animation: vt-pane-in .2s ease-out;
@@ -3977,6 +3985,22 @@ body[data-page="admin-system-filemanager"] .sort-button { border-color: var(--li
    dialog and left the ↳ alone on its line */
 #modal_overlay ul.deps li > span { white-space: normal; overflow-wrap: anywhere; }
 #modal_overlay ul.deps li > span > .label { white-space: nowrap; }
+
+/* Let the old navigation cover the brief gap while LuCI rebuilds the
+   menu. No snapshot of the view, dashboard, forms or dialogs. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	html:not([data-vt-power="low"]) .vt-rail { view-transition-name: vt-rail; }
+	html:not([data-vt-power="low"]) .vt-topbar { view-transition-name: vt-topbar; }
+	::view-transition-group(vt-rail), ::view-transition-group(vt-topbar),
+	::view-transition-new(vt-rail), ::view-transition-new(vt-topbar) {
+		animation: none; mix-blend-mode: normal;
+	}
+	::view-transition-old(vt-rail), ::view-transition-old(vt-topbar) {
+		z-index: 1; mix-blend-mode: normal;
+		animation: vt-shell-out .1s ease-in .12s both;
+	}
+}
+@keyframes vt-shell-out { from { opacity: 1; } to { opacity: 0; } }
 
 /* Low power leaves LuCI's working indicators and transition events alone. */
 html[data-vt-power="low"] :is(.vt-rail, .vt-flyout) *,

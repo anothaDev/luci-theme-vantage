@@ -129,6 +129,11 @@ msgid "Back to the calling chain"
 msgstr "Zurück zur aufrufenden Kette"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Backup/Firmware"
+msgstr "Backup/Firmware"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Bits/s"
 msgstr "Bit/s"
 

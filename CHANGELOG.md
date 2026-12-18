@@ -13,7 +13,10 @@ packages are listed at
   beside a page for its subpages and LuCI tabs. In the expanded sidebar,
   use the star to pin a page and × to remove it. Pins stay in this browser.
   Submenus have the same row height as their parents. Stars and arrows
-  line up at the edge.
+  line up at the edge. The × appears on hover or keyboard focus and stays
+  visible on touch. Backup/Firmware has a shorter sidebar label.
+  A spinner holds the arrow's place while LuCI loads the page's tabs.
+  On supporting browsers the rail and top bar stay visible between pages.
 - **Tabs.** The selection glides between page and form tabs, Appearance
   options and client filters. New panels fade in, and quick page loads
   skip the spinner. Reduced motion and Low-power router keep the switch

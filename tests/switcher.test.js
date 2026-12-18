@@ -601,3 +601,66 @@ test('navigation: resting over a pinned category or a nested row leaves it close
 	assert.equal(toggle.getAttribute('aria-expanded'), 'false');
 	assert.equal(dhcp.firstChild.querySelector('.vt-nav-expand').getAttribute('aria-expanded'), 'true');
 });
+
+test('navigation: shorten only the stock firmware link in the rail, flyout and pins', () => {
+	const { shell, document } = setup([ 'admin', 'system', 'flash' ]);
+	const row = document.querySelector('[data-route="system/flash"]');
+	assert.equal(row.querySelector('a').textContent, 'Backup/Firmware');
+	assert.equal(row.querySelector('a').getAttribute('href'), '/admin/system/flash');
+	assert.equal(shell.pageList(shell.cats.find(c => c.name === 'system'), false).querySelector('[data-route="system/flash"]').querySelector('a').textContent, 'Backup/Firmware');
+	row.querySelector('[data-pin="system/flash"]').click();
+	assert.equal(shell.quick.querySelector('a').textContent, 'Backup/Firmware');
+	assert.equal(shell.quick.querySelector('.vt-unpin').getAttribute('aria-label'), 'Unpin Backup/Firmware');
+	assert.equal(shell.cats.find(c => c.name === 'system').pages.find(p => p.name === 'flash').title, 'Backup / Flash Firmware');
+});
+
+test('navigation: a loading form reserves the arrow column until LuCI supplies its real controls', () => {
+	for (const populated of [ true, false ]) {
+		const { shell, document, window } = setup([ 'admin', 'network', 'dhcp' ], null, { dhcp: 'DHCP', dns: true });
+		const node = (tag, cls) => {
+			const n = new El(document, tag);
+			n.setAttribute('class', cls);
+			return n;
+		};
+		const view = document.body.appendChild(node('div', ''));
+		view.setAttribute('id', 'view');
+		view.firstElementChild = view.appendChild(node('div', 'spinning'));
+		let notify, next;
+		window.MutationObserver = class { constructor(cb) { notify = cb; } observe() {} };
+		window.requestAnimationFrame = fn => { next = fn; };
+		window.location = { hash: '' };
+		const menu = document.body.appendChild(shell.pageList(shell.cats.find(c => c.name === 'network'), false));
+		const li = menu.querySelector('[data-route="network/dhcp"]');
+		const pin = li.querySelector('.vt-nav-pin');
+		for (const item of document.querySelectorAll('.vt-form-parent')) {
+			item.dataset = { route: item.getAttribute('data-route') };
+			item.firstElementChild = item.firstChild;
+		}
+		li.isConnected = true;
+		shell.syncPageTabs = () => {};
+		shell.watchPageTabs();
+		next();
+		assert.ok(li.querySelector('.vt-nav-loading'));
+		assert.equal(li.querySelector('.vt-nav-expand'), null);
+		assert.ok(menu.querySelector('[data-route="network/dns"]').querySelector('.vt-nav-expand'));
+		const loading = view.firstElementChild;
+		loading.remove();
+		const content = view.appendChild(node('div', 'cbi-map'));
+		view.firstElementChild = content;
+		if (populated) {
+			const tabs = content.appendChild(node('ul', 'cbi-tabmenu'));
+			for (const name of [ 'a', 'b' ]) {
+				const tab = tabs.appendChild(node('li', ''));
+				tab.setAttribute('data-tab', name);
+				tab.appendChild(node('a', '')).textContent = name;
+			}
+		}
+		notify([ { type: 'childList', target: view, removedNodes: [ loading ], addedNodes: [ content ] } ]);
+		next();
+		assert.equal(li.querySelector('.vt-nav-loading'), null);
+		assert.equal(li.querySelector('.vt-nav-pin'), pin);
+		assert.equal(!!li.querySelector('.vt-nav-expand'), populated);
+		assert.equal(!!li.querySelector('[data-form-tab="b"]'), populated);
+		assert.equal(li.querySelector('[data-form-tab="dnsmasq"]'), null, 'hints cannot override the loaded form');
+	}
+});

@@ -664,3 +664,15 @@ test('core 404 around the theme: a <!--<script> path cannot swallow the page', {
 	   double-escaped state: the element's own </script> no longer ends it */
 	assert.ok(!/<!--/.test(envText) && !/<script/i.test(envText), 'raw <!-- / <script in the L.env script');
 });
+
+test('page transitions: only authenticated shells opt in and the document is never a named snapshot', () => {
+	for (const authed of [ false, true ]) for (const blank of [ false, true ]) {
+		const { html } = renderPage({ authed, path: ADMIN, blank });
+		assert.equal(html.includes('@view-transition'), authed && !blank);
+		if (authed && !blank) {
+			assert.match(html, /:root \{ view-transition-name: none; \}/);
+			assert.ok(html.indexOf('id="indicators"') < html.indexOf('id="vt-search-btn"'));
+			assert.ok(html.indexOf('id="vt-host"') < html.indexOf('id="vt-search-btn"'));
+		}
+	}
+});

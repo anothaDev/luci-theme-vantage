@@ -810,3 +810,20 @@ test('tabs: only the selection moves, the loading cue waits and panel fades neve
 	assert.match(fade[1], /opacity:\s*1;/);
 	assert.doesNotMatch(fade[1], /transform|translate|scale|top:/);
 });
+
+test('navigation: keep focus inside the row, leave room for loading, and reveal unpin for mouse and keyboard', () => {
+	const focus = themeRules.find(r => r.sel.includes('.vt-rail-link:focus-visible'));
+	assert.match(focus.body, /outline-offset:\s*-\.125rem;/);
+	const load = themeRules.find(r => r.sel.includes('.vt-nav-loading'));
+	assert.match(load.body, /width:\s*var\(--nav-action\)/);
+	const hidden = themeRules.find(r => r.sel.includes('.vt-quick .vt-unpin') && r.body.includes('opacity: 0'));
+	assert.match(hidden.media, /hover: hover/);
+	assert.match(hidden.media, /pointer: fine/);
+	assert.ok(themeRules.some(r => r.media === hidden.media && r.sel.join(' ').includes(':focus-visible') &&
+		r.sel.join(' ').includes(':hover') && r.sel.join(' ').includes('.vt-unpin') && r.body.includes('opacity: 1')));
+	const snapshots = themeRules.filter(r => r.body.includes('view-transition-name:'));
+	assert.deepEqual(snapshots.map(r => r.sel[0]), [
+		'html:not([data-vt-power="low"]) .vt-rail', 'html:not([data-vt-power="low"]) .vt-topbar'
+	]);
+	for (const r of snapshots) assert.match(r.media, /prefers-reduced-motion: no-preference/);
+});

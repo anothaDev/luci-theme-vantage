@@ -62,7 +62,11 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   stays a link. Moving the pointer leaves menus as they are. Right and
   left arrow keys open and close a branch. Reduced motion skips the
   animation. The star pins a page to the expanded rail and the × beside
-  it removes it. Only paths still present in the current login's menu
+  it removes it. The × appears on hover or keyboard focus and stays
+  visible on touch. While a known form loads, a spinner takes the place
+  of the arrow so the star stays put. The rail and pinned list use
+  Backup/Firmware. The palette keeps LuCI's full title.
+  Only paths still present in the current login's menu
   are eligible. The browser stores route keys, never page labels.
   Shortcuts to common LuCI tabs use the combined DHCP and DNS page on
   24.10 and the separate views on 25.12. On the loaded page, the actual
@@ -70,6 +74,10 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   Ambiguous groups have no shortcuts. Selecting a tab on the same form
   preserves changes in progress. Diagnostics shortcuts focus an input
   without submitting it.
+- **Page loads.** On supporting browsers the previous rail and top bar
+  cover the brief gap while LuCI rebuilds them. Both pages must have a
+  signed-in shell. The browser transition excludes the page content.
+  Search stays in place as the device name and refresh status arrive.
 - **Top bar**: breadcrumb (Category › Page › Tab; a crumb that only
   repeats the one before it, "System › System", is shown once, with the
   deeper link), **command palette**
