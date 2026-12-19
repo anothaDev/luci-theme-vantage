@@ -3,8 +3,10 @@
 /* Advisory PR summary. Compare the merge tree with its first parent, the
    same base used for the package comparison. Never load a package or test. */
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const testChanges = require('./test-changes');
 
 const [ base, head, artifacts ] = process.argv.slice(2);
 if (![ base, head ].every(s => /^[a-f0-9]{40}$/.test(s))) throw new Error('Expected base and merge SHAs');
@@ -63,57 +65,68 @@ function permissions() {
 	for (const { file } of workflows.slice(0, 10)) lines.push('', 'Review workflow permissions in ' + code(file) + '.');
 }
 
-// Line counts are prompts for review, not a judgment about test strength.
-function testEdits(file) {
-	const patch = diff('-U0', base, head, '--', ':(literal)' + file);
-	const assertions = [ 0, 0 ], skips = [ 0, 0 ], all = [ 0, 0 ], removed = [];
-	let oldLine;
-	for (const line of patch.split('\n')) {
-		const hunk = /^@@ -(\d+)/.exec(line);
-		if (hunk) { oldLine = Number(hunk[1]); continue; }
-		if (oldLine == null) continue;
-		if (line[0] === ' ') { oldLine++; continue; }
-		if (line[0] !== '-' && line[0] !== '+') continue;
-		const side = line[0] === '-' ? 0 : 1;
-		all[side]++;
-		// A test may contain another test as fixture text.
-		const source = line.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\/.*$/g, ' ');
-		if (/\bassert(?:\.\w+)?\s*\(/.test(source)) {
-			assertions[side]++;
-			if (!side) removed.push('L' + oldLine);
-		}
-		if (/\b(?:skip|todo|only)\s*[:(]/.test(source)) skips[side]++;
-		if (!side) oldLine++;
+function testEdits({ status, file }) {
+	const patch = diff('--no-color', '-U0', base, head, '--', ':(literal)' + file);
+	const pair = (a, b) => '-' + a + ' / +' + b;
+	const hunks = [];
+	let deleted = 0, added = 0;
+	for (const [, old, n = '1', m = '1'] of patch.matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@/gm)) {
+		// Git gives the preceding line for a zero-length range.
+		const start = Number(old) + (n === '0' ? 1 : 0);
+		hunks.push({ start, end: start + Number(n), delta: Number(m) - Number(n) });
+		deleted += Number(n);
+		added += Number(m);
 	}
-	const pair = ([ before, after ]) => '-' + before + ' / +' + after;
-	const refs = removed.slice(0, 5).join(', ') + (removed.length > 5 ? ', …' : '');
-	return '| ' + [ code(file), pair(assertions), pair(skips), pair(all), refs ].join(' | ') + ' |';
+	const binary = /^Binary files /m.test(patch);
+	const edits = binary ? 'binary' : pair(deleted, added);
+	let assertions = '—', controls = '—', refs = '';
+	if (!binary && /\.(?:[cm]?js|uc)$/.test(file)) {
+		try {
+			const before = status === 'A' ? '' : git('show', base + ':' + file);
+			const after = status === 'D' ? '' : git('show', head + ':' + file);
+			const changes = testChanges(before, after, hunks);
+			assertions = pair(changes.removed.length, changes.added);
+			controls = pair(...changes.skips);
+			refs = changes.removed.slice(0, 5).map(n => 'L' + n).join(', ') + (changes.removed.length > 5 ? ', …' : '');
+		} catch {
+			assertions = controls = 'unavailable';
+		}
+	}
+	return '| ' + [ code(file), assertions, controls, edits, refs ].join(' | ') + ' |';
 }
 
 function tests() {
-	const rows = changes.filter(c => /^(tests|security-tests|dev\/e2e)\//.test(c.file)).map(c => testEdits(c.file));
+	const rows = changes.filter(c => /^(tests|security-tests|dev\/e2e)\//.test(c.file)).map(testEdits);
 	section('Tests', rows.length ? [
-		'Changed lines (removed / added). Inspect the diff for changes to expectations.',
-		'', '| File | Assertions | Skip, TODO or only | All edits | Removed assertions in base |',
+		'Removed / added. An edited assertion counts on both sides. Inspect the diff for changes to expectations.',
+		'', '| File | Assertion calls | Skip, TODO or only | Lines | Removed assertions in base |',
 		'| --- | ---: | ---: | ---: | --- |', ...rows
 	] : [], 'No test files changed.');
 }
 
 function sizes(side, sdk) {
 	const dir = path.join(artifacts, side, 'vantage-' + sdk);
-	const record = path.join(dir, 'BUILDINFO');
-	if (!fs.existsSync(record) || !fs.lstatSync(record).isFile()) return null;
-	const info = fs.readFileSync(record, 'utf8').split('\n');
-	if (!info.includes('rev=' + (side === 'base' ? base : head)) || !info.includes('sdk_release=' + sdk)) return null;
+	if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return null;
+	const files = fs.readdirSync(dir, { withFileTypes: true });
+	if (![ 'BUILDINFO', 'SHA256SUMS' ].every(key => files.some(f => f.name === key && f.isFile()))) return null;
+	const info = fs.readFileSync(path.join(dir, 'BUILDINFO'), 'utf8').split('\n');
+	const field = key => info.filter(line => line.startsWith(key + '=')).join('\n');
+	if (field('rev') !== 'rev=' + (side === 'base' ? base : head) || field('sdk_release') !== 'sdk_release=' + sdk) return null;
+	// Reconstruct the manifest from the actual directory. Never use a
+	// manifest entry as a path or interpret a missing file as a removal.
+	const expected = fs.readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8').trimEnd().split('\n');
+	const actual = [];
 	const sizes = new Map();
 	const format = sdk === process.env.SDK_APK ? '.apk' : '.ipk';
-	for (const file of fs.readdirSync(dir, { withFileTypes: true })) {
+	for (const file of files) {
 		if (!/\.(apk|ipk)$/.test(file.name)) continue;
 		const match = /^(luci-(?:app|theme|i18n)-vantage[-\w]*?)(?:-[\d.]+-r\d+\.apk|_[\d.]+-r?\d+_all\.ipk)$/.exec(file.name);
 		if (!match || !file.isFile() || !file.name.endsWith(format) || sizes.has(match[1])) return null;
-		sizes.set(match[1], fs.statSync(path.join(dir, file.name)).size);
+		const data = fs.readFileSync(path.join(dir, file.name));
+		actual.push(createHash('sha256').update(data).digest('hex') + '  ' + file.name);
+		sizes.set(match[1], data.length);
 	}
-	if (!sizes.size) return null;
+	if (!sizes.size || actual.sort().join('\n') !== expected.sort().join('\n')) return null;
 	sizes.set('Total', Array.from(sizes.values()).reduce((a, b) => a + b, 0));
 	return sizes;
 }
