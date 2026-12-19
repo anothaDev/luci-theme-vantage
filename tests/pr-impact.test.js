@@ -139,3 +139,18 @@ test('PR impact shows edited fixtures, the original assertion location and workf
 	assert.match(summary, /test_acl_policy\.js.*-0 \/ \+0.*-1 \/ \+1/);
 	assert.match(summary, /workflow.*\.github\/workflows\/ci\.yml/i);
 });
+
+test('PR impact ignores assertions and skip controls inside example strings and line comments', () => {
+	const { put, tree, report } = fixture();
+	const base = tree();
+	put('tests/examples.test.js', [
+		"put('sample.js', 'test.skip(\"fixture\", () => {});');",
+		'const source = "test(\'check\', { todo: true }, () => {});";',
+		'const snippet = `assert.ok(example);`;',
+		'// assert.fail(); test.only("pending");',
+		"test('do not skip: this case', () => {});",
+		"test('do the check', { skip: NO_UCODE }, () => {});",
+		"assert.equal(message, 'test.skip()');"
+	].join('\n'));
+	assert.match(report(base, tree()), /examples\.test\.js.*-0 \/ \+1.*-0 \/ \+1.*-0 \/ \+7/);
+});

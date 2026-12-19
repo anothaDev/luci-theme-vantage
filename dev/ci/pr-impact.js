@@ -76,11 +76,13 @@ function testEdits(file) {
 		if (line[0] !== '-' && line[0] !== '+') continue;
 		const side = line[0] === '-' ? 0 : 1;
 		all[side]++;
-		if (/\bassert(?:\.\w+)?\s*\(/.test(line)) {
+		// A test may contain another test as fixture text.
+		const source = line.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\/.*$/g, ' ');
+		if (/\bassert(?:\.\w+)?\s*\(/.test(source)) {
 			assertions[side]++;
 			if (!side) removed.push('L' + oldLine);
 		}
-		if (/\b(?:skip|todo|only)\s*[:(]/.test(line)) skips[side]++;
+		if (/\b(?:skip|todo|only)\s*[:(]/.test(source)) skips[side]++;
 		if (!side) oldLine++;
 	}
 	const pair = ([ before, after ]) => '-' + before + ' / +' + after;
