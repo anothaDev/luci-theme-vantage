@@ -7,6 +7,13 @@ packages are listed at
 <https://github.com/anothaDev/luci-theme-vantage/releases> and in the
 [signed repositories](https://anothadev.github.io/luci-theme-vantage/).
 
+## Unreleased
+
+- **Pick the provider tiles** (#308). With tiles from more than three
+  packages, Customize now lists them all and lets you choose which three
+  show. Only those are polled. Until you choose, the first three by ID
+  show as before. A chosen one that is missing keeps its place.
+
 ## 1.4.0 - 2026-12-18
 
 - **Navigation.** Click a category to open or close it. Click the arrow
