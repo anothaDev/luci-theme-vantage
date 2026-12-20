@@ -106,6 +106,92 @@ async function router(fn, o) {
 	}
 }
 
+test('a full poll that sees a reset first cannot restore the old two-second rates', () => router(async c => {
+	const v = c.self, st = v.st;
+	REPLIES['file read'] = async () => 'cpu  ' + c.t / 100 + ' 0 0 ' + c.t / 10 + ' 0 0 0 0\n';
+	global.window.setTimeout = () => 1;
+	v.paintFast = () => {};
+	const read = () => [ st.uplinkRate?.rx, st.staRates[A]?.rx, st.devRates.lan1?.rx ];
+	const update = (ms, n) => {
+		c.t += ms;
+		c.bytes.eth0 = c.bytes[A] = c.bytes.lan1 = n;
+	};
+	update(0, 1000);
+	await c.poll();
+	for (const n of [ 3000, 5000 ]) {
+		update(2000, n);
+		await v.refreshFast(); await c.lane();
+	}
+	assert.deepEqual(read(), [ 8000, 8000, 8000 ]);
+	update(1000, 0);
+	await c.poll();
+	assert.deepEqual(read(), [ undefined, undefined, undefined ]);
+}, { wan: true }));
+
+test('a fast client reset clears station and port rates even when nobody else has a rate', async () => {
+	for (const mixed of [ false, true ]) await router(async c => {
+		await c.poll();
+		const st = c.self.st;
+		const step = async (ms, n) => {
+			c.t += ms;
+			c.bytes[A] = c.bytes.lan1 = n;
+			c.bytes[B] = mixed ? c.bytes[B] + 3000 : n;
+			await c.lane();
+			return [ st.staRates[A]?.rx, c.self.listRate(c.host(HOST))?.rx, st.staRates[B]?.rx ];
+		};
+		await step(2000, 100);
+		assert.deepEqual(await step(2000, 2100), [ 8000, 8000, mixed ? 12000 : 8000 ]);
+		assert.deepEqual(await step(2000, 0), [ undefined, undefined, mixed ? 12000 : undefined ]);
+		assert.deepEqual(c.painted, [ 'paintClients', 'paintTalkers' ]);
+		assert.deepEqual(await step(2000, 0), [ 0, 0, mixed ? 12000 : 0 ]);
+	});
+});
+
+test('a fast uplink reset clears the display without adding a chart point, including a subtracted VLAN', () => router(async c => {
+	const v = c.self, st = v.st;
+	await c.poll();
+	v.paintFast = () => { c.painted.push('uplink'); };
+	v.m.uplink.minus = [ 'eth0.1' ];
+	REPLIES['file read'] = async () => 'cpu  ' + c.t / 100 + ' 0 0 ' + c.t / 10 + ' 0 0 0 0\n';
+	global.window.setTimeout = () => 1;
+	async function sample(dt, dev, vlan) {
+		c.t += dt;
+		Object.assign(c.bytes, { eth0: dev, 'eth0.1': vlan });
+		await v.refreshFast();
+		return st.uplinkRate?.rx;
+	}
+	await sample(2000, 1000, 500);
+	assert.equal(await sample(2000, 4000, 1500), 8000);
+	assert.equal(await sample(0, 4000, 1500), 8000, 'duplicate');
+	c.painted = [];
+	assert.equal(await sample(2000, 7000, 0), undefined, 'VLAN reset');
+	assert.deepEqual(c.painted, [ 'uplink' ]);
+	assert.equal(st.hist.net['up:wan'].length, 1);
+	assert.equal(await sample(2000, 10000, 1000), 8000);
+	assert.equal(await sample(2000, 0, 1200), undefined, 'device reset');
+	assert.equal(st.hist.net['up:wan'].length, 2);
+	assert.equal(await sample(2000, 0, 1200), 0);
+}, { wan: true }));
+
+test('a reset of every device, station and tunnel clears the old rates until the next sample', () => router(async c => {
+	c.pick = '5';
+	const st = c.self.st;
+	const wg = require('../dev/e2e/harness').makeFixtures({ tick: 1 }, { scenario: 'router' }).wg;
+	async function sample(dt, bytes) {
+		c.t += dt;
+		for (const k in c.bytes) c.bytes[k] = bytes;
+		for (const peer of wg.wg0.peers) peer.transfer_rx = peer.transfer_tx = String(bytes);
+		const raw = await c.self.fetch();
+		c.self.ingest({ ...raw, wg: { at: c.t, reply: wg } });
+		return [ st.devRates.eth0, st.staRates[A], st.uplinkRate, ...Object.values(st.wgRates) ].map(v => v?.rx);
+	}
+	await sample(0, 100);
+	assert.deepEqual(await sample(5000, 5100), [ 8000, 8000, 8000, 8000 ]);
+	assert.deepEqual(await sample(0, 5100), [ 8000, 8000, 8000, 8000 ], 'duplicate');
+	assert.deepEqual(await sample(5000, 0), [ undefined, undefined, undefined ], 'no fabricated zero or old rate');
+	assert.deepEqual(await sample(5000, 0), [ 0, 0, 0, 0 ], 'measured zero');
+}, { wan: true }));
+
 test('client rates every 2 s: from the poll\'s clients to the lane\'s rates, two networks and a port; the poll keeps its own sums and history', () => router(async c => {
 	await c.poll();
 	assert.deepEqual(c.self.m.clients.map(x => [ x.mac, x.ifname ]), [ [ A, 'wl0' ], [ B, 'wl1' ] ]);

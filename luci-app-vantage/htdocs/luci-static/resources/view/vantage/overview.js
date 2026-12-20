@@ -661,6 +661,25 @@ function counterId(from, ifname) {
 	return (from || 'iwinfo') + ' ' + ifname;
 }
 
+/* Only a skipped sample retains its exact baseline. Keep its display
+   value without treating it as a fresh switch reading. */
+function displayedRates(sample, shown) {
+	if (!shown || !sample.skipped.length) return sample.rates;
+	var out = Object.assign(Object.create(null), sample.rates);
+	sample.skipped.forEach(function(k) { if (shown[k]) out[k] = shown[k]; });
+	return out;
+}
+
+/* Either sampler can spot a reset first. An older client-lane reading
+   must neither cover that gap nor supply the next baseline. */
+function forgetLane(st, reset, prefix, started) {
+	if (!st.laneRates || st.ratesAt > started) return;
+	Object.keys(reset).forEach(function(k) {
+		delete st.laneRates[prefix + k];
+		if (st.ratesPrev) delete st.ratesPrev[prefix + k];
+	});
+}
+
 /* Search: under the Vantage theme its command palette (Ctrl+K or "/")
    also finds what the dashboard knows, while this page is open. The
    palette sends SEARCH_EVENT on window when it opens and each time its
@@ -1631,11 +1650,12 @@ return view.extend(Object.assign({
 		var read = chip && sp && sp[chip.sw] ? sp[chip.sw][chip.num] || null : null;
 		if (read) devCounters[chip.key] = { rx: read.rx, tx: read.tx, src: 'switch', at: read.at };
 		var dr = model.rates(st.devPrev, devCounters, at);
+		forgetLane(st, dr.reset, 'dev ', raw.started || now);
+		st.devRates = displayedRates(dr, st.devRates);
 		/* a poll without its reading keeps the last one, so that the
 		   next rate is across both polls and not a start over */
 		if (chip && !read && st.devPrev && st.devPrev[chip.key]) dr.next[chip.key] = st.devPrev[chip.key];
 		st.devPrev = dr.next;
-		if (Object.keys(dr.rates).length || !Object.keys(devCounters).length) st.devRates = dr.rates;
 
 		/* station counters */
 		var staCounters = Object.create(null), local = m.clients.filter(function(c) { return !c.ap; });
@@ -1648,14 +1668,10 @@ return view.extend(Object.assign({
 			if (c.bytesFrom !== 'none') staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: counterId(c.bytesFrom, c.vlanIf || c.ifname) };
 			if (c.bytesFrom) st.driverIfs[c.vlanIf || c.ifname] = true;
 		});
-		var was = st.staPrev, sr = model.rates(was, staCounters, at);
+		var sr = model.rates(st.staPrev, staCounters, at);
+		forgetLane(st, sr.reset, '', raw.started || now);
+		st.staRates = displayedRates(sr, st.staRates);
 		st.staPrev = sr.next;
-		if (Object.keys(sr.rates).length || !local.length) st.staRates = sr.rates;
-		/* a poll that rates no one keeps the last rates, but never a
-		   station's from another association (a lone client that moved
-		   here, from another interface or from a paired access point),
-		   nor one's without a sample */
-		else local.forEach(function(c) { if (was && (!was[c.mac] || !sr.next[c.mac] || was[c.mac].src !== sr.next[c.mac].src)) delete st.staRates[c.mac]; });
 		/* theirs: this poll's rates as the access point counts them */
 		m.clients.forEach(function(c) { if (c.ap) { if (c.ap.rate) st.staRates[c.mac] = c.ap.rate; else delete st.staRates[c.mac]; } });
 
@@ -1697,6 +1713,11 @@ return view.extend(Object.assign({
 		else if (read && !same) st.chip = { key: chip.key, sw: chip.sw, num: chip.num, dev: up.statsDev, rate: null, since: now, map: named };
 		else st.chip = null;
 		var upFast = !st.chip && fast && !!up && st.fastDev === up.statsDev;
+		if (upFast && st.fastAt <= (raw.started || now) &&
+		    (dr.reset[up.statsDev] || (up.minus || []).some(function(n) { return dr.reset[n]; }))) {
+			st.fastPrev = null;
+			st.uplinkRate = null;
+		}
 		var upRate = st.chip ? st.chip.rate : upFast ? st.uplinkRate : model.lineRate(up, st.devRates);
 		st.uplinkRate = upRate || null;
 
@@ -1705,7 +1726,11 @@ return view.extend(Object.assign({
 		if (upRate && !upFast && !held) this.pushNet(lineKey(up), at, upRate);
 		/* the other lines to the internet: this poll's (the fast lane
 		   samples the main one only) */
-		this.extraLines(m).forEach(function(x) { var r = model.lineRate(x, st.devRates); if (r) self.pushNet(lineKey(x), at, r); });
+		st.extraRates = Object.create(null);
+		this.extraLines(m).forEach(function(x) {
+			var key = lineKey(x), r = model.lineRate(x, st.devRates);
+			if (r) { st.extraRates[key] = r; self.pushNet(key, at, r); }
+		});
 		m.radios.forEach(function(r) { if (st.radioRates[r.id]) self.pushNet(r.id, at, st.radioRates[r.id]); });
 
 		/* per-station history */
@@ -1823,8 +1848,8 @@ return view.extend(Object.assign({
 			t.peers.forEach(function(p) { if (p.rx != null && p.tx != null) counters[t.name + ' ' + p.id] = { rx: p.rx, tx: p.tx }; });
 		});
 		var r = model.rates(st.wgPrev, counters, wg ? wg.at : now);
+		st.wgRates = displayedRates(r, st.wgRates);
 		st.wgPrev = r.next;
-		if (Object.keys(r.rates).length || !Object.keys(counters).length) st.wgRates = r.rates;
 	},
 
 	/* The retry decision and the tile use the same reading, including
@@ -2017,6 +2042,7 @@ return view.extend(Object.assign({
 			var dr = model.rates(st.fastPrev, counters, now), rate = model.lineRate(up, dr.rates);
 			st.fastPrev = dr.next;
 			if (rate && mine) { st.uplinkRate = rate; self.pushNet(lineKey(up), at, st.uplinkRate); changed = true; }
+			else if (mine && Object.keys(dr.reset).length) { st.uplinkRate = null; changed = true; }
 			/* both answered: the full poll leaves CPU and the uplink to this lane */
 			if (stat && (!dev || s)) st.fastAt = now;
 			if (changed) self.paintFast();
@@ -2108,8 +2134,8 @@ return view.extend(Object.assign({
 			st.ratesPrev = rr.next;
 			if (Object.keys(counters).length) st.ratesAt = at;
 			st.laneRates = rr.rates;
-			if (!Object.keys(rr.rates).length) return;
-			self.overRates(self.m);
+			if (!Object.keys(rr.rates).length && !Object.keys(rr.reset).length) return;
+			self.overRates(self.m, rr.reset);
 			self.paintRates();
 		});
 		var done = function() { if (self.ratesCall === p) self.ratesCall = null; };
@@ -2148,12 +2174,15 @@ return view.extend(Object.assign({
 	   where the poll lists it as the lane read it (counterId: the same
 	   interface, iwinfo's counters); a port's only while no switch chip
 	   has counted on this page */
-	overRates: function(m) {
+	overRates: function(m, reset) {
 		var st = this.st, r = st.laneRates, prev = st.ratesPrev, chip = this.hwGot;
 		if (!r || !m || !this.ratesLive()) return;
 		m.clients.forEach(function(c) {
-			if (!c.ap && r[c.mac] && prev && prev[c.mac] && prev[c.mac].src === counterId(c.bytesFrom, c.vlanIf || c.ifname)) st.staRates[c.mac] = r[c.mac];
+			if (c.ap || !prev || !prev[c.mac] || prev[c.mac].src !== counterId(c.bytesFrom, c.vlanIf || c.ifname)) return;
+			if (r[c.mac]) st.staRates[c.mac] = r[c.mac];
+			else if (reset && reset[c.mac]) delete st.staRates[c.mac];
 		});
+		if (!chip && reset) Object.keys(reset).forEach(function(k) { if (k.indexOf('dev ') === 0) delete st.devRates[k.slice(4)]; });
 		if (!chip) Object.keys(r).forEach(function(k) { if (k.indexOf('dev ') === 0) st.devRates[k.slice(4)] = r[k]; });
 	},
 

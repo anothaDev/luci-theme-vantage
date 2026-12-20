@@ -492,9 +492,10 @@ return baseclass.extend({
 	   its own at was read then, on its source's clock (a switch port's:
 	   the device's monotonic clock), and is rated by it, never by when
 	   the reply came in; that clock going back (the device started again)
-	   starts the key over */
+	   starts the key over. A reset invalidates a displayed rate. A skipped
+	   sample leaves the old baseline and rate valid. */
 	rates: function(prevMap, counters, at) {
-		var next = Object.create(null), rates = Object.create(null), self = this;
+		var next = Object.create(null), rates = Object.create(null), reset = Object.create(null), skipped = [], self = this;
 		Object.keys(obj(counters)).forEach(function(k) {
 			var c = counters[k];
 			if (!c) return;
@@ -502,9 +503,11 @@ return baseclass.extend({
 			var cur = { at: finite(c.at) ? c.at : at, rx: num(c.rx), tx: num(c.tx), src: c.src || null };
 			var r = p && (p.src !== cur.src || (finite(c.at) && cur.at < p.at)) ? { state: 'first' } : self.counterRate(p, cur);
 			if (r.state === 'ok') rates[k] = { rx: r.rx, tx: r.tx };
+			else if (r.state === 'skip') skipped.push(k);
+			else if (p) reset[k] = true;
 			next[k] = r.state === 'skip' ? p : cur;
 		});
-		return { next: next, rates: rates };
+		return { next: next, rates: rates, reset: reset, skipped: skipped };
 	},
 
 	/* luci.vantage.traffic hosts (luci-app-vantage-traffic, #110), checked
