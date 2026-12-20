@@ -3043,8 +3043,11 @@ return baseclass.extend({
 		/* Only file installs need their hash replaced. Respect version constraints
 		   and stop if a menu entry outlived its package. */
 		return 'apk update && (for p in ' + pkgs.join(' ') +
-			'; do apk info -e "$p" >/dev/null || exit 1; if grep -q "^$p><" /etc/apk/world; ' +
-			'then apk add --upgrade -- "$p"; else apk upgrade -- "$p"; fi || exit 1; done)';
+			'; do apk info -e "$p" >/dev/null || exit 1; ' +
+			'apk policy "$p" | grep \'^    \' | grep -qv \'^    lib/apk/db/installed$\' || ' +
+			'{ echo "Vantage repository is not configured for $p; add the Vantage feed and retry" >&2; exit 1; }; ' +
+			'if grep -q "^$p><" /etc/apk/world; then apk add --upgrade -- "$p"; ' +
+			'else apk upgrade -- "$p"; fi || exit 1; done)';
 	},
 
 	copyCommand(text, btn) {
