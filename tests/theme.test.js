@@ -1628,7 +1628,11 @@ test('update notice: Software/Open updater link and copyable upgrade command', a
 	};
 
 	/* 25.12 with dashboard + package-manager: Software link + apk command */
-	const expectedApk = 'apk update && (for p in luci-theme-vantage luci-app-vantage; do apk info -e "$p" >/dev/null || exit 1; apk policy "$p" | grep \'^    \' | grep -qv \'^    lib/apk/db/installed$\' || { echo "Vantage repository is not configured for $p; add the Vantage feed and retry" >&2; exit 1; }; if grep -q "^$p><" /etc/apk/world; then apk add --upgrade -- "$p"; else apk upgrade -- "$p"; fi || exit 1; done)';
+	const expectedApk = 'apk update && (set -- luci-theme-vantage luci-app-vantage; ' +
+		'for p; do apk info -e "$p" >/dev/null || exit 1; policy=$(apk policy "$p") || exit 1; ' +
+		'printf "%s\\n" "$policy" | grep \'^    [^[:space:]]\' | grep -qv \'^    lib/apk/db/installed$\' || ' +
+		'{ echo "No Vantage repository source for $p. Check the Vantage feed and retry." >&2; exit 1; }; done; ' +
+		'for p; do if grep -q "^$p><" /etc/apk/world; then apk add --upgrade -- "$p"; else apk upgrade -- "$p"; fi || exit 1; done)';
 	let env = mkShell({ tree: mkTree([ [ 'dashboard' ], [ 'system', 'package-manager' ] ]), secure: true });
 	let out = env.E('span');
 	env.shell.tellNewer(out, NEWER);
@@ -1645,15 +1649,23 @@ test('update notice: Software/Open updater link and copyable upgrade command', a
 	await new Promise(r => setImmediate(r));
 	assert.deepEqual(env.copied, [ expectedApk ]);
 	/* Exercise the exact clipboard text without touching a package database. */
-	const tryCommand = (fail, noRepo = false) => {
+	const tryCommand = (fail, missing = '') => {
 		const script = [
-			'apk() { echo "apk $*"; if [ "$1" = policy ]; then printf "%s\\n" "$2 policy:" "  1.3.9-r1:" "    lib/apk/db/installed"; [ -n "$NO_REPO" ] || printf "%s\\n" "  1.4.1-r1:" "    https://example.invalid/packages.adb"; return 0; fi; [ "$1" != "$fail" ]; }',
+			'apk() {',
+			'  echo "apk $*"',
+			'  if [ "$1" = policy ]; then',
+			'    printf "%s\\n" "$2 policy:" "  1.3.9-r1:" "    lib/apk/db/installed"',
+			'    if [ "$missing" != all ] && [ "$missing" != "$2" ]; then',
+			'      printf "%s\\n" "  1.4.1-r1:" "    https://example.invalid/packages.adb"',
+			'    fi',
+			'  fi',
+			'  [ "$1" != "$fail" ] && [ "$1:$2:$3" != "$fail" ]',
+			'}',
 			'grep() { if [ "$3" = /etc/apk/world ]; then printf "%s\\n" luci-theme-vantage\\>\\<Q1abc= luci-app-vantage=1.3.8-r1 other\\>\\<Q1abc= | command grep "$1" "$2"; else command grep "$@"; fi; }',
 			env.copied[0]
 		].join('\n');
 		return require('node:child_process').spawnSync('/bin/sh', [ '-c', script ], {
-			encoding: 'utf8',
-			env: noRepo ? { PATH: '/bin:/usr/bin', fail, NO_REPO: '1' } : { PATH: '/bin:/usr/bin', fail }
+			encoding: 'utf8', env: { PATH: '/bin:/usr/bin', fail, missing }
 		});
 	};
 	const success = tryCommand('');
@@ -1664,10 +1676,19 @@ test('update notice: Software/Open updater link and copyable upgrade command', a
 		assert.notEqual(result.status, 0, 'propagate failed ' + fail);
 		if (fail !== 'upgrade') assert.doesNotMatch(result.stdout, /apk upgrade/);
 	}
-	const missingRepo = tryCommand('', true);
+	const missingRepo = tryCommand('', 'all');
 	assert.notEqual(missingRepo.status, 0, 'fail when the Vantage repository is not configured');
 	assert.doesNotMatch(missingRepo.stdout, /apk (?:add|upgrade) /);
 	assert.match(missingRepo.stderr, /Vantage repository/);
+	const partial = tryCommand('', 'luci-app-vantage');
+	assert.equal(partial.status, 1);
+	assert.match(partial.stderr, /Vantage repository.*luci-app-vantage/);
+	assert.doesNotMatch(partial.stdout, /apk (?:add|upgrade) /, 'check the dashboard before unpinning the theme');
+	for (const fail of [ 'info:-e:luci-app-vantage', 'policy:luci-app-vantage:' ]) {
+		const result = tryCommand(fail);
+		assert.equal(result.status, 1, 'stop on failed ' + fail);
+		assert.doesNotMatch(result.stdout, /apk (?:add|upgrade) /, 'failed preflight must preserve every pin');
+	}
 	assert.equal(copyBtn.textContent, 'Copied');
 	assert.equal(env.timers[0].ms, 2000);
 	env.timers[0].f();
