@@ -1662,8 +1662,14 @@ return view.extend(Object.assign({
 		   SWITCH_WAIT_MS later, and when says nothing of when ethtool ran */
 		var hw = raw.hw && raw.hw.counters, lineDevs = m.uplinks.map(function(x) { return x.statsDev; });
 		var devCounters = Object.create(null);
+		this.switchChanged = false;
 		Object.keys(raw.devs || {}).forEach(function(n) {
 			var s = raw.devs[n] && raw.devs[n].statistics, c = hw && hw[n] && lineDevs.indexOf(n) < 0 ? hw[n] : null;
+			/* Finish the first chip interval, then retry when one port
+			   loses or regains chip counters in an otherwise valid reply. */
+			var prev = st.devPrev && st.devPrev[n];
+			if (raw.devs[n] && raw.devs[n].carrier !== false && !!c !== !!(prev && prev.src === 'switch'))
+				self.switchChanged = true;
 			if (c) devCounters[n] = { rx: c.rx, tx: c.tx, src: 'switch', at: c.at };
 			else if (s) devCounters[n] = { rx: s.rx_bytes, tx: s.tx_bytes };
 		});
@@ -2344,8 +2350,12 @@ return view.extend(Object.assign({
 		return Promise.all([ L.resolveDefault(callIfDump(), null), L.resolveDefault(callDevs(), null),
 			L.resolveDefault(callRoutes(), null) ]).then(function(r) {
 			if (document.hidden) { self.st.paused = true; return null; }
-			if (lowPower() && networkKey(r[0], r[1], r[2] && r[2].routes) === before) return null;
-			return self.readDashboard({ started: started, ifaces: r[0], devs: r[1], routes: r[2] });
+			var routes = r[2] && r[2].routes;
+			if (lowPower() && networkKey(r[0], r[1], routes) === before) return null;
+			/* The plugin can answer with { routes: null }. Retry that
+			   lookup as we do a rejected call. An empty list is valid. */
+			return self.readDashboard({ started: started, ifaces: r[0], devs: record(r[1]) ? r[1] : null,
+				routes: Array.isArray(routes) ? r[2] : null });
 		});
 	},
 
@@ -2369,7 +2379,7 @@ return view.extend(Object.assign({
 		var last = this.lastRaw, age = last ? this.fullAt - last.started : NaN;
 		var check = lowPower() && !resumed && !this.st.lastErr && !this.idle() && this.slowCache && !this.hintsHot &&
 			age >= 0 && age < kit.sampleMs() - POLL_S * 500 && this.fullAt - this.slowAt < LOW_SLOW_MS &&
-			!last.lost && !last.wifiMissing && !last.wiredPartial && (!this.hwGot || last.hw) &&
+			!last.lost && !last.wifiMissing && !last.wiredPartial && !this.switchChanged && (!this.hwGot || last.hw) &&
 			(!this.st.chip || this.st.chip.since >= last.at);
 		return (check ? this.checkNetwork() : this.fetch()).then(function(raw) {
 			if (raw === null) return;

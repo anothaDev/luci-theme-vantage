@@ -269,3 +269,87 @@ test('switch polling: DSA and swconfig retain their own counters, and retry a mi
 		}, setup);
 	}
 });
+
+function dsaPorts(failure) {
+	return c => {
+		c.change = (object, method, data) => {
+			if (object !== 'luci.vantage.ports') return;
+			const at = 10000 + c.t * 1000, missing = failure(c.t);
+			data.state = 'ok';
+			data.ports = {
+				lan1: { at, rx_bytes: 2000000 * c.t, tx_bytes: 100000 * c.t },
+				lan2: { at, rx_bytes: 1000000 * c.t, tx_bytes: 50000 * c.t }
+			};
+			if (missing === 'omitted') delete data.ports.lan1;
+			else if (missing) data.ports.lan1 = { at, error: missing };
+		};
+	};
+}
+
+for (const missing of [ 'failed', 'time', 'omitted' ]) test('Low-power: retry an individual DSA port after ' + missing + ' and recover the rate', () => {
+	const setup = dsaPorts(t => t === 40 && missing);
+	return dashboard('router', true, async (c, v) => {
+		const read = async s => (await c.step(s)).some(r => r.method === 'counters');
+		for (let s = 0; s <= 35; s += 5) await read(s);
+		assert.equal(v.st.devRates.lan1.rx, 16e6);
+		assert.equal(await read(40), true);
+		assert.equal(v.st.devRates.lan1, undefined, 'never compare chip and kernel readings');
+		assert.equal(v.st.devRates.lan2.rx, 8e6);
+		assert.equal(await read(45), true, 'retry a single missing port on the next tick');
+		assert.equal(v.st.devRates.lan1, undefined, 'first chip sample is a baseline');
+		assert.equal(await read(50), true, 'complete the new interval');
+		assert.equal(v.st.devRates.lan1.rx, 16e6);
+		assert.equal(v.st.devRates.lan2.rx, 8e6);
+		assert.equal(await read(55), false, 'return to the normal Low-power budget');
+	}, setup);
+});
+
+for (const failure of [ 'rejected', 'null', 'missing', 'invalid', 'persistent' ]) test('Low-power: retry only the failed route probe (' + failure + ')', () =>
+	dashboard('weighted', true, async (c, v) => {
+		await c.step(10);
+		const weights = () => v.m.uplinks.map(x => x.routeWeight);
+		assert.deepEqual(weights(), [ 2, 1 ]);
+		let tries = 0;
+		c.change = (o, m, data) => {
+			if (m !== 'routes' || (++tries > 1 && failure !== 'persistent')) return;
+			if (failure === 'rejected') throw new Error('test timeout');
+			if (failure === 'missing') delete data.routes;
+			else data.routes = failure === 'invalid' ? {} : null;
+		};
+		const batch = await c.step(15);
+		assert.equal(tries, 2, 'one retry on this tick');
+		for (const object of [ 'network.interface', 'network.device', 'system' ])
+			assert.equal(batch.filter(r => r.object === object).length, 1, object);
+		assert.deepEqual(weights(), failure === 'persistent' ? [ undefined, undefined ] : [ 2, 1 ]);
+	}));
+
+test('Low-power: an empty route list is a valid probe result', () => dashboard('weighted', true, async (c, v) => {
+	await c.step(10);
+	c.change = (o, m, data) => { if (m === 'routes') data.routes = []; };
+	const batch = await c.step(15);
+	assert.equal(batch.filter(r => r.method === 'routes').length, 1);
+	assert.deepEqual(v.lastRaw.routes, []);
+	assert.deepEqual(v.m.uplinks.map(x => x.routeWeight), [ undefined, undefined ]);
+}));
+
+test('Low-power: one permanently missing port cannot force full polls every five seconds', () =>
+	dashboard('router', true, async (c, v) => {
+		const reads = [];
+		for (let s = 5; s <= 85; s += 5) {
+			const batch = await c.step(s);
+			if (s >= 40 && batch.some(r => r.method === 'counters')) reads.push(s);
+			if (s >= 40) assert.equal(v.st.devRates.lan2.rx, 8e6);
+		}
+		assert.deepEqual(reads, [ 40, 45, 55, 60, 70, 80 ], 'one retry, then regular sampling including slow polls');
+	}, dsaPorts(t => t >= 40 && 'failed')));
+
+test('Low-power: recover an incomplete initial DSA reply while establishing switch rates', () =>
+	dashboard('router', true, async (c, v) => {
+		const read = async s => (await c.step(s)).some(r => r.method === 'counters');
+		assert.equal(await read(5), true);
+		assert.equal(v.st.devRates.lan2.rx, 8e6);
+		assert.equal(v.st.devRates.lan1, undefined);
+		assert.equal(await read(10), true);
+		assert.equal(v.st.devRates.lan1.rx, 16e6);
+		assert.equal(await read(15), false);
+	}, dsaPorts(t => t === 0 && 'failed')));

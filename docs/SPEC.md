@@ -1466,7 +1466,9 @@ percent smaller than the text around it so it looks the same size.
   interfaces, device links (including carrier on every WAN) and kernel
   routes. A change or a failed check completes a full poll on that tick,
   reusing the successful reads. Counters, uptime and lease countdowns
-  do not trigger it. A missed switch reading gets another try after 5 s.
+  do not trigger it. The dashboard samples again after 5 s to establish
+  a DSA port's first rate or recover from a missed switch reading.
+  A port that stays unavailable does not keep the faster polling active.
   Wi-Fi state, the radios' `iwinfo`, client capabilities, temperatures and
   wired hosts keep their 30 s interval. There is no backdrop
   (the dot grid stays; the pick is kept for when it is off), no flow dots
