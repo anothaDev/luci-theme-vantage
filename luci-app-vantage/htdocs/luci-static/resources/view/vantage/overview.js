@@ -670,13 +670,28 @@ function displayedRates(sample, shown) {
 	return out;
 }
 
-/* Either sampler can spot a reset first. An older client-lane reading
-   must neither cover that gap nor supply the next baseline. */
-function forgetLane(st, reset, prefix, started) {
-	if (!st.laneRates || st.ratesAt > started) return;
+/* Order the reads when dispatched. A slow reply can land after a newer
+   sample, and the device and browser clocks need not agree. */
+function readOrder(view) {
+	view.counterOrder = (view.counterOrder || 0) + 1;
+	return view.counterOrder;
+}
+
+/* Keep the counter source for ratesWant while the full poll waits for a
+   new baseline. A kernel reading cannot reset a switch chip's counter. */
+function restartPoll(prev, key, order) {
+	var p = prev && prev[key];
+	if (p && p.src !== 'switch') p.resetOrder = order;
+}
+
+/* Block a pre-reset reading even if the request has not returned yet. */
+function forgetLane(st, reset, prefix, order) {
 	Object.keys(reset).forEach(function(k) {
-		delete st.laneRates[prefix + k];
-		if (st.ratesPrev) delete st.ratesPrev[prefix + k];
+		var key = prefix + k;
+		if (st.ratesRead && st.ratesRead.order < order) st.ratesRead.ignore.add(key);
+		if (st.ratesOrder > order) return;
+		if (st.laneRates) delete st.laneRates[key];
+		if (st.ratesPrev) delete st.ratesPrev[key];
 	});
 }
 
@@ -1229,7 +1244,7 @@ return view.extend(Object.assign({
 	   lost: the device's own status call was not answered, and the rest
 	   is nothing to show (refresh) */
 	fetch: function() {
-		var started = Date.now(), self = this;
+		var started = Date.now(), self = this, order = readOrder(this);
 		/* Low-power router: the slow parts once every LOW_SLOW_MS */
 		var age = started - this.slowAt;
 		var slow = !lowPower() || !this.slowCache || !(age >= 0 && age < LOW_SLOW_MS);
@@ -1498,7 +1513,7 @@ return view.extend(Object.assign({
 					fdb: Array.isArray(wiredReply.hosts) ? wiredReply.hosts : [], neigh: neigh, fdbCrowded: wiredReply.crowded === true, wiredOk: switches === wiredReply.switches, switches: switches, switchState: switchState,
 					routes: routes,
 					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
-					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started };
+					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started, order: order };
 				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) { raw.collector = self.collectorAnswer(); raw.wg = x[1]; raw.provided = x[2]; raw.hw = x[3]; raw.upnp = self.upnpHas(); return raw; });
 			});
 		});
@@ -1593,7 +1608,7 @@ return view.extend(Object.assign({
 	/* raw replies -> model + rates + histories */
 	ingest: function(raw) {
 		var st = this.st, self = this;
-		var now = raw.at || Date.now();
+		var now = raw.at || Date.now(), order = raw.order || readOrder(this);
 		st.clock = model.sampleClock(st.clock, now, raw.info && raw.info.localtime);
 		var at = st.clock.at;
 		/* how far the device's timeline runs from the browser's: the fast
@@ -1649,8 +1664,8 @@ return view.extend(Object.assign({
 		var chip = up ? up.chip || kept : null;
 		var read = chip && sp && sp[chip.sw] ? sp[chip.sw][chip.num] || null : null;
 		if (read) devCounters[chip.key] = { rx: read.rx, tx: read.tx, src: 'switch', at: read.at };
-		var dr = model.rates(st.devPrev, devCounters, at);
-		forgetLane(st, dr.reset, 'dev ', raw.started || now);
+		var dr = model.rates(st.devPrev, devCounters, at, order);
+		forgetLane(st, dr.reset, 'dev ', order);
 		st.devRates = displayedRates(dr, st.devRates);
 		/* a poll without its reading keeps the last one, so that the
 		   next rate is across both polls and not a start over */
@@ -1668,8 +1683,8 @@ return view.extend(Object.assign({
 			if (c.bytesFrom !== 'none') staCounters[c.mac] = { rx: c.rxBytes, tx: c.txBytes, src: counterId(c.bytesFrom, c.vlanIf || c.ifname) };
 			if (c.bytesFrom) st.driverIfs[c.vlanIf || c.ifname] = true;
 		});
-		var sr = model.rates(st.staPrev, staCounters, at);
-		forgetLane(st, sr.reset, '', raw.started || now);
+		var sr = model.rates(st.staPrev, staCounters, at, order);
+		forgetLane(st, sr.reset, '', order);
 		st.staRates = displayedRates(sr, st.staRates);
 		st.staPrev = sr.next;
 		/* theirs: this poll's rates as the access point counts them */
@@ -1713,10 +1728,12 @@ return view.extend(Object.assign({
 		else if (read && !same) st.chip = { key: chip.key, sw: chip.sw, num: chip.num, dev: up.statsDev, rate: null, since: now, map: named };
 		else st.chip = null;
 		var upFast = !st.chip && fast && !!up && st.fastDev === up.statsDev;
-		if (upFast && st.fastAt <= (raw.started || now) &&
-		    (dr.reset[up.statsDev] || (up.minus || []).some(function(n) { return dr.reset[n]; }))) {
-			st.fastPrev = null;
-			st.uplinkRate = null;
+		if (up && (dr.reset[up.statsDev] || (up.minus || []).some(function(n) { return dr.reset[n]; }))) {
+			if (st.fastRead && st.fastRead.order < order) st.fastRead.ignore = true;
+			if (upFast && (st.fastOrder || 0) <= order) {
+				st.fastPrev = null;
+				st.uplinkRate = null;
+			}
 		}
 		var upRate = st.chip ? st.chip.rate : upFast ? st.uplinkRate : model.lineRate(up, st.devRates);
 		st.uplinkRate = upRate || null;
@@ -2011,6 +2028,7 @@ return view.extend(Object.assign({
 		/* the line's device, then the VLANs that come off it (model.lineVlans) */
 		var devs = dev ? [ dev ].concat(up.minus || []) : [];
 		if (document.hidden || !this.el || this.idle()) return Promise.resolve();
+		var read = st.fastRead = { order: readOrder(this) };
 		return Promise.all([ L.resolveDefault(callRead('/proc/stat'), '') ].concat(devs.map(function(n) {
 			return L.resolveDefault(callDev(n), null);
 		}))).then(function(r) {
@@ -2037,12 +2055,22 @@ return view.extend(Object.assign({
 				if (!st.fastStat || stat.all.total !== st.fastStat.all.total) st.fastStat = stat;
 				st.cores = stat.cores.length || st.cores;
 			}
+			st.fastRead = null;
+			if (read.ignore) {
+				if (changed) self.paintFast();
+				return;
+			}
+			st.fastOrder = read.order;
 			var s = r[1] && r[1].statistics, counters = Object.create(null);
 			devs.forEach(function(n, i) { var c = r[1 + i] && r[1 + i].statistics; if (c) counters[n] = { rx: c.rx_bytes, tx: c.tx_bytes }; });
 			var dr = model.rates(st.fastPrev, counters, now), rate = model.lineRate(up, dr.rates);
 			st.fastPrev = dr.next;
 			if (rate && mine) { st.uplinkRate = rate; self.pushNet(lineKey(up), at, st.uplinkRate); changed = true; }
-			else if (mine && Object.keys(dr.reset).length) { st.uplinkRate = null; changed = true; }
+			else if (mine && Object.keys(dr.reset).length) {
+				Object.keys(dr.reset).forEach(function(k) { restartPoll(st.devPrev, k, read.order); });
+				st.uplinkRate = null;
+				changed = true;
+			}
 			/* both answered: the full poll leaves CPU and the uplink to this lane */
 			if (stat && (!dev || s)) st.fastAt = now;
 			if (changed) self.paintFast();
@@ -2110,6 +2138,7 @@ return view.extend(Object.assign({
 		this.takeTraffic(!!st.traffic && st.traffic.every < POLL_S * 1000);
 		var want = this.ratesWant(m);
 		if (!want.ifs.length && !want.ports.length) return Promise.resolve();
+		var read = st.ratesRead = { order: readOrder(this), ignore: new Set() };
 		var p = this.ratesCall = Promise.all(want.ifs.map(function(n) { return L.resolveDefault(callAssoc(n), null); }).concat(want.ports.map(function(n) {
 			return L.resolveDefault(callDev(n), null);
 		}))).then(function(r) {
@@ -2127,6 +2156,9 @@ return view.extend(Object.assign({
 				var s = r[want.ifs.length + i] && r[want.ifs.length + i].statistics;
 				if (s) counters['dev ' + n] = { rx: s.rx_bytes, tx: s.tx_bytes };
 			});
+			st.ratesRead = null;
+			st.ratesOrder = read.order;
+			read.ignore.forEach(function(k) { delete counters[k]; });
 			/* back after a pause or a wait: start over, so the first rate is
 			   no average over the gap */
 			if (!self.ratesLive()) st.ratesPrev = null;
@@ -2135,6 +2167,10 @@ return view.extend(Object.assign({
 			if (Object.keys(counters).length) st.ratesAt = at;
 			st.laneRates = rr.rates;
 			if (!Object.keys(rr.rates).length && !Object.keys(rr.reset).length) return;
+			Object.keys(rr.reset).forEach(function(k) {
+				if (k.indexOf('dev ') === 0) restartPoll(st.devPrev, k.slice(4), read.order);
+				else restartPoll(st.staPrev, k, read.order);
+			});
 			self.overRates(self.m, rr.reset);
 			self.paintRates();
 		});
