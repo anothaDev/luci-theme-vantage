@@ -3323,3 +3323,33 @@ test('paired AP: width and power use only reported values appropriate for the ba
 	for (const v of [ undefined, null, '23', false, 1.5, -129, 128 ])
 		assert.equal(built('HE80', '5g', v).txpower, undefined);
 });
+
+test('resolveUplink: 802.1Q VLAN over a hw-tc-offload physical device counts on its parent', () => {
+	const devs = {
+		sfp1: { devtype: 'ethernet', up: true, carrier: true, speed: '2500F', 'hw-tc-offload': true, 'link-supported': [ '2500baseX-F' ],
+			statistics: { rx_bytes: 5000000000, tx_bytes: 800000000 } },
+		'sfp1.200': { type: '8021q', devtype: 'vlan', parent: 'sfp1', up: true, carrier: true, speed: '2500F', 'hw-tc-offload': false,
+			statistics: { rx_bytes: 4000000, tx_bytes: 6000000 } }
+	};
+	const wan = { interface: 'wan', up: true, proto: 'dhcp', device: 'sfp1.200', l3_device: 'sfp1.200',
+		'ipv4-address': [ { address: '203.0.113.2', mask: 24 } ], route: [ { target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1' } ] };
+
+	const up = model.resolveUplink([ wan ], devs, []);
+	assert.equal(up.dev, 'sfp1.200');
+	assert.equal(up.statsDev, 'sfp1');
+	assert.equal(up.stats.rx_bytes, 5000000000);
+	assert.equal(up.speed.mbps, 2500);
+
+	/* without hw-tc-offload on the parent, the VLAN keeps its own counters */
+	const noOffload = Object.assign({}, devs, { sfp1: Object.assign({}, devs.sfp1, { 'hw-tc-offload': false }) });
+	assert.equal(model.resolveUplink([ wan ], noOffload, []).statsDev, 'sfp1.200');
+
+	/* blind parent keeps the VLAN's own counters */
+	const blindParent = Object.assign({}, devs, { sfp1: Object.assign({}, devs.sfp1, { statistics: { rx_bytes: 0, tx_bytes: 0 } }) });
+	assert.equal(model.resolveUplink([ wan ], blindParent, []).statsDev, 'sfp1.200');
+
+	/* router-on-a-stick (untagged lan on the same parent) keeps the VLAN's own counters */
+	const lan = { interface: 'lan', up: true, proto: 'static', device: 'sfp1', l3_device: 'sfp1',
+		'ipv4-address': [ { address: '192.0.2.1', mask: 24 } ], route: [] };
+	assert.equal(model.build({ ifaces: [ lan, wan ], devs }).uplink.statsDev, 'sfp1.200');
+});
