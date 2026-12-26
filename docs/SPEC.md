@@ -964,7 +964,11 @@ percent smaller than the text around it so it looks the same size.
   that holds the route ordinary traffic takes is a full tunnel, drawn as a
   pipe on the line it leaves by, and is not a line of its own. PPPoE counts
   on the port under the session, since flow offloading takes downloads past
-  the session's own counters; lines sharing a port keep their own. A
+  the session's own counters. A VLAN on a dedicated offloaded port can
+  use the parent when it supplies both counters. On a shared trunk, use
+  each line's VLAN first. Only sessions sharing that VLAN fall back to
+  their own counters. Changing line, counter device or set of VLANs to
+  subtract starts a fresh measurement, including for a late reply. A
   line counted on a device that also carries VLANs of this device's own
   networks (an untagged WAN on `eth0` beside `eth0.3`: a switch's CPU
   port, or one port for everything) has those VLANs' rates taken off its
@@ -1634,8 +1638,13 @@ percent smaller than the text around it so it looks the same size.
   stand for 30 s as well, so that addresses made up past 512 cannot make
   every call of every open dashboard dump the table in rpcd either (below
   512, a new address is a moved host and dumps, as any arrival does).
-  Under 512 entries it dumps every call when one MAC sits on two ports of
-  a bridge (each row's time since heard is the dump's own). brforward's byte order is
+  At up to 512 entries a MAC on two ports or VLANs of a bridge needs
+  the dump's own ages. Once two consecutive dumps agree on the mapping,
+  viewers with identical brforward records in the same monotonic second
+  can share that dump. A tagged row heard again on a bridge with a
+  numbered VLAN device also prompts a recheck after at least 5 s, since
+  brforward cannot show a move between VLANs on one port. Other moves
+  invisible to brforward remain subject to the 30 s limit. Its byte order is
   the host's, learned from the first dump. The bridge forgets a host
   after about five minutes without traffic. A network without a bridge
   (`lan` set on `eth0` itself, #178) has no forwarding database: for
