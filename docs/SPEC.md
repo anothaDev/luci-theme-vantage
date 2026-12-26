@@ -1425,7 +1425,10 @@ percent smaller than the text around it so it looks the same size.
 - Polling via `poll.add` with sane intervals; pauses when the tab is hidden.
   By default the full poll runs every 5 s. Uplink traffic and CPU have a lane of
   their own every 2 s (`/proc/stat` and the uplink device's counters,
-  about 3 KB a reply), with their own previous samples. While that lane
+  about 3 KB a reply), with their own previous samples. If the line
+  and its routed VLANs need more than 16 counters, a single netifd
+  snapshot supplies the whole set. The full poll shares that read
+  when it starts on the same tick. While that lane
   answers, the full poll leaves both to it; if it stops, the full poll
   samples them again. The page's own load is not a reading (#101): the
   2 s lane is registered first, so the poll loop does not run the full
@@ -1529,7 +1532,11 @@ percent smaller than the text around it so it looks the same size.
   reusing the successful reads. Counters, uptime and lease countdowns
   do not trigger it. The dashboard samples again after 5 s to establish
   a DSA port's first rate or recover from a missed switch reading.
-  A port that stays unavailable does not keep the faster polling active.
+  A port or switch that stays unavailable does not keep the faster polling active.
+  A missing sensor, wireless configuration or wired list gets an independent
+  retry on the next tick and the next sample. Persistent failures wait for
+  the 30 s poll. Failed host hints also back off after one retry and retain
+  their remaining attempts for the next successful answer.
   Wi-Fi state, the radios' `iwinfo`, client capabilities, temperatures and
   wired hosts keep their 30 s interval. There is no backdrop
   (the dot grid stays; the pick is kept for when it is off), no flow dots

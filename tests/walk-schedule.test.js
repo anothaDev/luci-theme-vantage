@@ -34,8 +34,6 @@ async function dashboard(c, run) {
 		let answer = result.length === 1 ? result[0] : result[1];
 		if (object === 'file') answer = { data: 'cpu  ' + (5000 + c.t * 25) + ' 0 0 ' + (8000 + c.t * 75) + ' 0 0 0 0\n' };
 		if (object.startsWith('hostapd.')) answer = method === 'get_clients' ? { clients: {} } : { bssid: '02:00:5e:10:00:01' };
-		if (object === 'luci.vantage.ports') answer = { v: 1, state: 'none', ports: {} };
-		if (method === 'routes') answer = { routes: [ { family: 4, dev: 'eth1', metric: 0 } ] };
 		if (c.change) c.change(method, params.device, answer, c.t);
 		/* this router lists the client all along, also after it left */
 		if (method === 'assoclist' && answer && Array.isArray(answer.results))
