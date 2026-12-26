@@ -21,6 +21,9 @@ packages are listed at
   their own VLAN counters. Switching lines starts a fresh measurement,
   even when an earlier read is still in flight. A missing byte counter
   no longer causes a false reading when the counter returns.
+- **Cellular uplinks** (#358). Modems identified as WWAN can report
+  their USB bus speed as a half-duplex link. The dashboard now skips
+  the cable warning for that reading. Thanks to Payti.
 - **Paired access points.** The collector spreads requests across the
   ten-second interval. Repeated reports keep the original Last seen
   time. Gaps in coverage no longer look like confirmed departures.
