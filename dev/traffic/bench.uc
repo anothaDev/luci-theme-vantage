@@ -148,6 +148,7 @@ function add(mac, rx, tx, now, st) {
 }
 
 function feed(f, neigh, now, stop, st) {
+	let empty = !length(flows);
 	// "src=A" -> its host's MAC, '' (no host), false (no src field): once each
 	let memo = {}, e = [], n = 0, counted = 0, noacct = 0, off = 0, hw = 0, zeroed = 0, partial = false;
 	let who = (a) => {
@@ -260,13 +261,15 @@ function feed(f, neigh, now, stop, st) {
 	// when one sees it again: by less than KEEP_BYTES, once. Lookups and
 	// short exchanges that ended stay one read or SEEN_MS, not KEEP_MS,
 	// on a router where connections come and go
-	// Reserve places for single misses first. Remove each expired key
-	// at the iterator instead of copying the entire table's keys.
-	let recent = 0, kept = 0;
-	for (let k, v in flows)
-		if (v[2] == before)
-			recent++;
-	let room = MAX_ENTRIES - recent;
+	// A cold read has nothing to age. Only an overfull map needs a
+	// separate pass to reserve places for entries missed just once.
+	if (empty)
+		return;
+	let room = MAX_ENTRIES, kept = 0;
+	if (length(flows) > MAX_ENTRIES)
+		for (let k, v in flows)
+			if (v[2] == before)
+				room--;
 	for (let k, v in flows) {
 		if (v[2] == now)
 			continue;
@@ -314,6 +317,7 @@ function decode_state(text) {
 	if (type(state?.flows) != 'object' || length(state.flows))
 		return null;
 
+	let target = state.flows;
 	while (pos < end) {
 		let n = end - pos;
 		if (n > 65536) {
@@ -325,7 +329,7 @@ function decode_state(text) {
 		}
 		let part = json('{' + substr(text, pos, n) + '}');
 		for (let k, v in part)
-			state.flows[k] = v;
+			target[k] = v;
 		pos += n + 2;
 	}
 	return state;

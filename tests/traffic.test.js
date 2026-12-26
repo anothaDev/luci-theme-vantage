@@ -675,6 +675,26 @@ test('traffic plugin: every entry the read before saw is kept, at the most entri
 	assert.ok(sum(e, 'rx') - sum(d, 'rx') > 16384 * 4000000000, 'the second, no longer kept, counts whole again: what the cap costs');
 });
 
+test('traffic plugin: reserve space for misses only when a read can exceed the retention limit', { skip: NO_UCODE }, () => {
+	const src = fs.readFileSync(PLUGIN, 'utf8');
+	/* Count full passes over the combined map, independent of host speed. */
+	const wrapped = src.replace('function feed(', 'function scanned(o) { warn("flow pass\\n"); return o; }\nfunction feed(')
+		.replaceAll(' in flows)', ' in scanned(flows))');
+	assert.ok(wrapped.includes('in scanned(flows)'));
+	const dir = setup(wrapped), neigh = neighOf(4);
+	function read(now, n, base) {
+		fs.writeFileSync(path.join(dir, 'nf_conntrack'), table(n, 4, 1, base).join('\n') + '\n');
+		const r = exec(dir, [ 'call', 'hosts' ], { now, neigh });
+		assert.equal(r.status, 0, r.stderr);
+		assert.equal(JSON.parse(r.out).entries, n);
+		return (r.stderr.match(/flow pass/g) || []).length;
+	}
+	assert.equal(read(5000, 100, 0), 0, 'the first read has nothing to age');
+	assert.equal(read(10000, 100, 0), 1, 'one aging pass on a stable table');
+	assert.equal(read(15000, 16384, 0), 1, 'the limit itself fits');
+	assert.equal(read(20000, 16384, 16384), 2, 'reserve room before pruning a full turnover');
+});
+
 test('traffic plugin: large v3 snapshots decode in blocks, retain exact bytes and reject a damaged tail', { skip: NO_UCODE }, () => {
 	const source = fs.readFileSync(PLUGIN, 'utf8');
 	/* Instrument the native decoder in the executable copy. A second,
