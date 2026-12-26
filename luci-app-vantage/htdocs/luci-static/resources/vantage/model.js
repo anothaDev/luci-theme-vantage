@@ -331,6 +331,8 @@ function ownConduits(lines) {
 }
 
 return baseclass.extend({
+	bytePair: bytePair,
+
 	/* the highest rate a sample may carry; above it a counter was reset */
 	MAX_BPS: MAX_BPS,
 

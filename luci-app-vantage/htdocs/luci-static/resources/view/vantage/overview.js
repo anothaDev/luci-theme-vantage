@@ -1731,7 +1731,7 @@ return view.extend(Object.assign({
 			if (raw.devs[n] && raw.devs[n].carrier !== false && !!c !== !!(prev && prev.src === 'switch'))
 				self.switchChanged = true;
 			if (c) devCounters[n] = { rx: c.rx, tx: c.tx, src: 'switch', at: c.at };
-			else if (s) devCounters[n] = { rx: s.rx_bytes, tx: s.tx_bytes, src: lineSources[n] };
+			else if (model.bytePair(s)) devCounters[n] = { rx: s.rx_bytes, tx: s.tx_bytes, src: lineSources[n] };
 		});
 		/* the main line to the internet, where it is one port of a
 		   swconfig switch that the port has to itself (model.lineChip,
@@ -2159,18 +2159,27 @@ return view.extend(Object.assign({
 			st.fastSource = read.source;
 			st.fastDev = dev;
 			st.fastOrder = read.order;
-			var counters = Object.create(null);
-			devs.forEach(function(n, i) { var c = r[1][i] && r[1][i].statistics; if (c) counters[n] = { rx: c.rx_bytes, tx: c.tx_bytes }; });
+			/* A missed reply keeps the previous display briefly. A malformed
+			   counter pair clears it and cannot seed a zero for the next delta. */
+			var counters = Object.create(null), complete = true, malformed = false;
+			devs.forEach(function(n, i) {
+				var c = r[1][i] && r[1][i].statistics;
+				if (model.bytePair(c)) counters[n] = { rx: c.rx_bytes, tx: c.tx_bytes };
+				else {
+					complete = false;
+					if (c != null) malformed = true;
+				}
+			});
 			var dr = model.rates(st.fastPrev, counters, now), rate = model.lineRate(up, dr.rates);
 			st.fastPrev = dr.next;
 			if (rate && mine) { st.uplinkRate = rate; self.pushNet(lineKey(up), at, st.uplinkRate); changed = true; }
-			else if (mine && Object.keys(dr.reset).length) {
+			else if (mine && (malformed || Object.keys(dr.reset).length)) {
 				Object.keys(dr.reset).forEach(function(k) { restartPoll(st.devPrev, k, read.order); });
 				st.uplinkRate = null;
 				changed = true;
 			}
 			/* both answered: the full poll leaves CPU and the uplink to this lane */
-			if (stat && (!dev || counters[dev])) st.fastAt = now;
+			if (stat && complete) st.fastAt = now;
 			if (changed) self.paintFast();
 		});
 	},
@@ -2263,7 +2272,7 @@ return view.extend(Object.assign({
 			});
 			want.ports.forEach(function(n, i) {
 				var s = r[want.ifs.length + i] && r[want.ifs.length + i].statistics;
-				if (s) counters['dev ' + n] = { rx: s.rx_bytes, tx: s.tx_bytes };
+				if (model.bytePair(s)) counters['dev ' + n] = { rx: s.rx_bytes, tx: s.tx_bytes };
 			});
 			st.ratesRead = null;
 			st.ratesOrder = read.order;

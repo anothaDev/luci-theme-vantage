@@ -133,7 +133,8 @@ test('Low-power: a new wired host cannot keep failed hint lookups hot indefinite
 	assert.deepEqual(ticks('getHostHints').filter(t => t >= 150), [ 150, 155, 160 ], 'resume all three successful lookups');
 }));
 
-for (const count of [ 4, 32 ]) test('uplink subtracts all ' + count + ' VLANs without exceeding the fast read budget', () =>
+const vlanBudgets = [ [ 4, 150, 12 ], [ 15, 480, 12 ], [ 16, 0, 36 ], [ 32, 0, 36 ] ];
+for (const [ count, named, snapshots ] of vlanBudgets) test('uplink subtracts all ' + count + ' VLANs without exceeding the fast read budget', () =>
 	dashboard('router', false, async (c, v) => {
 		const reads = [];
 		for (let s = 1; s <= 60; s++) {
@@ -144,9 +145,22 @@ for (const count of [ 4, 32 ]) test('uplink subtracts all ' + count + ' VLANs wi
 			reads.push(...devices);
 		}
 		assert.equal(v.m.uplink.minus.length, count);
-		assert.equal(reads.filter(r => r.params.name).length, count === 4 ? 150 : 0);
-		assert.equal(reads.filter(r => !r.params.name).length, count === 4 ? 12 : 36);
-		assert.deepEqual(v.st.uplinkRate, { rx: 3520000 - count * 8000, tx: 928000 - count * 8000 });
+		assert.equal(reads.filter(r => r.params.name).length, named);
+		assert.equal(reads.filter(r => !r.params.name).length, snapshots);
+		const expected = { rx: 3520000 - count * 8000, tx: 928000 - count * 8000 };
+		assert.deepEqual(v.st.uplinkRate, expected);
+		const last = () => v.st.hist.net['up:' + v.m.uplink.iface].at(-1)[0];
+		const at = last();
+		await c.step(62);
+		assert.equal(last(), at, 'one partial pair cannot produce a rate');
+		assert.equal(v.st.uplinkRate, null, 'no stale display while subtraction is incomplete');
+		await c.step(64);
+		assert.equal(last(), at, 'do not subtract a delta from a fabricated zero');
+		assert.equal(v.st.uplinkRate, null, 'wait for a fresh interval');
+		await c.step(65);
+		await c.step(66);
+		assert.ok(last() > at);
+		assert.deepEqual(v.st.uplinkRate, expected);
 	}, c => {
 		c.change = (object, method, data, params) => {
 			for (let i = 0; i < count; i++) {
@@ -154,6 +168,7 @@ for (const count of [ 4, 32 ]) test('uplink subtracts all ' + count + ' VLANs wi
 				if (object === 'network.interface') data.interface.push({ interface: 'vl' + i, up: true, device: name, l3_device: name, proto: 'static' });
 				if (object !== 'network.device') continue;
 				const vlan = { up: true, parent: 'eth1', type: '8021q', statistics: { rx_bytes: c.t * 1000, tx_bytes: c.t * 1000 } };
+				if (i === count - 1 && c.t === 62) delete vlan.statistics.rx_bytes;
 				const requested = params.name;
 				if (!requested) data[name] = vlan;
 				else if (requested === name) Object.assign(data, vlan);
