@@ -14,6 +14,8 @@ packages are listed at
   show their own addresses, gateways, DNS and uptime on each uplink.
 - **Languages.** Polish and Traditional Chinese are available for all six
   packages. Thanks to Payti and ting10688 for the new translations.
+  The client drawer and traffic chart now keep their own labels when
+  LuCI uses the same English words for network setup or file transfers.
 - **Vantage Updates.** The updater now checks all 42 packages if you
   have every translation installed. Above the limit it stops before
   offering a partial upgrade.
