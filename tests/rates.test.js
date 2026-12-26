@@ -276,6 +276,33 @@ test('a full poll that sees a reset first cannot restore the old two-second rate
 	assert.deepEqual(read(), [ undefined, undefined, undefined ]);
 }, { wan: true }));
 
+test('a half-reported port cannot seed a zero in the full or fast client poll', async () => {
+	for (const fast of [ false, true ]) await router(async c => {
+		const read = REPLIES['network.device status'];
+		let partial = false;
+		REPLIES['network.device status'] = async name => {
+			const x = await read(name);
+			if (partial && (!name || name === 'lan1')) delete (name ? x : x.lan1).statistics.tx_bytes;
+			return x;
+		};
+		c.pick = fast ? '2' : '5';
+		await c.poll();
+		const step = async bytes => {
+			c.t += fast ? 2000 : 5000;
+			c.bytes.lan1 = bytes;
+			if (fast) await c.lane(); else await c.poll();
+			return fast ? c.self.st.laneRates['dev lan1'] : c.self.st.devRates.lan1;
+		};
+		await step(1000);
+		assert.ok((await step(3000)).tx > 0);
+		partial = true;
+		assert.equal(await step(5000), undefined);
+		partial = false;
+		assert.equal(await step(7000), undefined, 'first complete reading is a baseline');
+		assert.deepEqual(await step(9000), fast ? { rx: 8000, tx: 24000 } : { rx: 3200, tx: 9600 });
+	});
+});
+
 test('a fast client reset clears station and port rates even when nobody else has a rate', async () => {
 	for (const mixed of [ false, true ]) await router(async c => {
 		await c.poll();
@@ -772,6 +799,8 @@ test('client rates every 2 s, per-device traffic: a slower plugin shows its own 
 test('client rates and a walk test both every 2 s: each station list read once, the walk takes its reading from the lane (#306)', () => router(async c => {
 	await c.poll();
 	const walk = load('vantage.walk');
+	global.L.require = async name => { assert.equal(name, 'vantage.walk'); return walk; };
+	assert.equal(await c.self.loadWalk(), true);
 	const w = c.self.walk = walk.create(A, 'abcd1234', c.t);
 	walk.take(w, { at: c.t, began: c.t - 60000, signal: -55, src: { ap: '', name: '', band: '5g', channel: null, ssid: 'S-wl0' } }, 15000);
 	w.fast = true;

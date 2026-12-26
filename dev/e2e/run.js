@@ -1053,6 +1053,91 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	await run('Network path keeps both address families and one global connection count, including on phones (#344)', async () => {
+		for (const [ width, suffix ] of [ [ 1440, '' ], [ 360, '' ], [ 360, '&theme=bootstrap' ], [ 390, '&text=200' ] ]) {
+			const page = await driver.newPage({ viewport: { width, height: 900 } });
+			try {
+				await page.goto(baseUrl + '/?scenario=summary' + suffix);
+				await waitReady(page);
+				const report = await page.evaluate(async () => {
+					const v = window.__vantageView;
+					document.querySelector('.vt-folded.vt-hero .vt-fold-btn')?.click();
+					await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+					const rows = Array.from(document.querySelectorAll('.vt-upstream')), meter = document.querySelector('.vt-connections');
+					const shown = rows.map(r => r.innerText);
+					const usage = meter.innerText;
+					const fits = () => [ ...rows, meter ].every(el => el.getClientRects().length && el.scrollWidth <= el.clientWidth + 1 &&
+						el.getBoundingClientRect().right <= innerWidth + 1);
+					const layout = fits();
+					document.querySelector('.vt-private-btn').click();
+					await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+					const masked = rows.every(r => Array.from(r.querySelectorAll('.vt-sens')).every(el => {
+						const s = getComputedStyle(el);
+						return s.color === 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'rgba(0, 0, 0, 0)' && !el.title;
+					}));
+					const plain = rows.map(r => {
+						const copy = r.cloneNode(true);
+						copy.querySelectorAll('.vt-sens').forEach(el => el.remove());
+						return copy.textContent;
+					});
+					document.querySelector('.vt-private-btn').click();
+					v.m.uplinks[0].families[1].addresses = [ '2001:0db8:ffff:ffff:ffff:ffff:ffff:ffff/128' ];
+					v.paintUpstreams();
+					return { shown, usage, layout, masked, plain, long: fits() };
+				});
+				assert.equal(report.shown.length, 2);
+				assert.match(report.shown[0], /203\.0\.113\.10\/24/);
+				assert.match(report.shown[1], /2001:db8:1::10\/64/);
+				assert.match(report.shown[1], /2001:db8:2::\/56/);
+				assert.match(report.shown[1], /fe80::1/);
+				assert.match(report.usage, /412 \/ 4096/);
+				assert.doesNotMatch(report.plain.join(' '), /203\.|2001:|fe80:/);
+				assert.ok(report.layout && report.long && report.masked, width + suffix + ' ' + JSON.stringify(report));
+				assert.deepEqual(page.pageErrors, []);
+			} finally { await page.close(); }
+		}
+	});
+
+	await run('walk module: failed and late requests leave other drawers usable', async () => {
+		const page = await driver.newPage({ viewport: { width: 390, height: 844 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=router');
+			await waitReady(page);
+			const result = await page.evaluate(async () => {
+				const v = window.__vantageView, original = L.require, mac = v.m.clients[0].mac;
+				let attempts = 0, release;
+				try {
+					L.require = function(name) {
+						if (name !== 'vantage.walk') return original.call(this, name);
+						if (++attempts === 1) return Promise.reject(new Error('offline'));
+						return new Promise(resolve => { release = () => resolve(original.call(this, name)); });
+					};
+					v.openDrawer('walk', mac);
+					await v.walkLoad;
+					const failed = v.el.drawerBody.textContent.includes('Could not load the walk test');
+					v.paintDrawer();
+					/* LuCI can cache a failed module promise for the life of this page. */
+					const reload = Array.from(v.el.drawerBody.querySelectorAll('button')).some(b => b.textContent === 'Reload page');
+					v.el.drawerBody.querySelector('button').click();
+					const back = v.ui.drawer.kind;
+					v.openDrawer('walk', mac);
+					const loading = v.walkLoad;
+					await Promise.resolve();
+					v.openDrawer('device', '');
+					const previous = v.el.drawerTitle.textContent;
+					release();
+					await loading;
+					const intact = previous === v.el.drawerTitle.textContent && !v.el.drawerBody.querySelector('.vt-walk');
+					v.openDrawer('walk', mac);
+					return { attempts, failed, reload, back, intact, open: !!v.el.drawerBody.querySelector('.vt-walk'), running: !!v.walk?.running };
+				} finally { L.require = original; }
+			});
+			assert.deepEqual(result, { attempts: 2, failed: true, reload: true, back: 'client', intact: true, open: true, running: false });
+			assert.deepEqual(page.consoleErrors, []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	const walkTest = (query, theme) => run('walk test on a phone, ' + theme + ': rooms by thumb, Hide details covers the client, a reload offers to resume, finishing clears the tab', async () => {
 		const page = await driver.newPage({ viewport: { width: 360, height: 740 } });
 		const mac = '00:00:5e:00:53:03';
@@ -1062,8 +1147,11 @@ async function runSuite(driver, baseUrl) {
 			const walked = await page.evaluate(async mac => {
 				const v = window.__vantageView, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 				const press = label => Array.from(document.querySelectorAll('.vt-drawer button')).find(b => b.textContent.trim() === label).click();
+				if (v.paintWalk) throw new Error('walk loaded on initial dashboard');
 				v.openDrawer('client', mac);
+				if (v.paintWalk || v.walkLoad) throw new Error('walk loaded on client details with no saved session');
 				press('Walk test');
+				if (!v.walkLoad || !await v.walkLoad) throw new Error('walk module not loaded on entry');
 				press('Start the walk');
 				await window.__vantageTriggerPoll();
 				const kitchen = Array.from(document.querySelectorAll('.vt-walk-room')).find(b => b.textContent === 'Kitchen');
@@ -1104,6 +1192,7 @@ async function runSuite(driver, baseUrl) {
 			await waitReady(page);
 			const after = await page.evaluate(async () => {
 				const v = window.__vantageView, labels = () => Array.from(document.querySelectorAll('.vt-walk button')).map(b => b.textContent.trim());
+				if (v.walkLoad) await v.walkLoad;
 				const press = label => Array.from(document.querySelectorAll('.vt-drawer button')).find(b => b.textContent.trim() === label).click();
 				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 				const offered = labels().includes('Resume'), running = v.walk.running;

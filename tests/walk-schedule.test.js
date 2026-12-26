@@ -21,7 +21,7 @@ async function dashboard(c, run) {
 	const attrs = { 'data-vt-rates': String(c.rates), 'data-vt-power': c.low ? 'low' : null };
 	global.document = { get hidden() { return c.hidden; }, documentElement: { getAttribute: k => attrs[k] === undefined ? null : attrs[k] } };
 	global.window = { setTimeout: () => 1 };
-	global.L = { env: { sessionid: 'abcdabcd12345678' }, resolveDefault: (p, d) => p.catch(() => d) };
+	global.L = { env: { sessionid: 'abcdabcd12345678' }, require: async name => load(name), resolveDefault: (p, d) => p.catch(() => d) };
 	const rpc = { declare: o => async (...args) => {
 		const { object, method } = o;
 		const params = Object.fromEntries((o.params || []).map((k, i) => [ k, args[i] ]));
@@ -34,8 +34,6 @@ async function dashboard(c, run) {
 		let answer = result.length === 1 ? result[0] : result[1];
 		if (object === 'file') answer = { data: 'cpu  ' + (5000 + c.t * 25) + ' 0 0 ' + (8000 + c.t * 75) + ' 0 0 0 0\n' };
 		if (object.startsWith('hostapd.')) answer = method === 'get_clients' ? { clients: {} } : { bssid: '02:00:5e:10:00:01' };
-		if (object === 'luci.vantage.ports') answer = { v: 1, state: 'none', ports: {} };
-		if (method === 'routes') answer = { routes: [ { family: 4, dev: 'eth1', metric: 0 } ] };
 		if (c.change) c.change(method, params.device, answer, c.t);
 		/* this router lists the client all along, also after it left */
 		if (method === 'assoclist' && answer && Array.isArray(answer.results))
@@ -64,6 +62,7 @@ async function dashboard(c, run) {
 		v.el = {};
 		v.ui = { drawer: null };
 		v.inputAt = v.fullAt = Date.now();
+		if (c.walking !== false) assert.equal(await v.loadWalk(), true);
 		v.walk = c.walking === false ? null : Object.assign(walk.create(MAC, '12345678', Date.now()), { fast: true });
 		c.step = async t => {
 			c.t = t;

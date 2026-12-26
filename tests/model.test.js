@@ -185,6 +185,12 @@ test('resolveUplink: router prefers wan, DSA offload uses conduit', () => {
 		eth0: { statistics: { rx_bytes: 0, tx_bytes: 1460972661 } }
 	});
 	assert.equal(ipq.statsDev, 'wan', 'blind RX conduit keeps DSA wan counters');
+	for (const statistics of [ undefined, {}, { tx_bytes: 5000 }, { rx_bytes: 100, tx_bytes: -1 }, { rx_bytes: NaN, tx_bytes: 100 } ]) {
+		const port = { devtype: 'dsa', 'hw-tc-offload': true, conduit: 'eth0', statistics: { rx_bytes: 50000, tx_bytes: 12000 } };
+		const mixed = model.resolveUplink(wanIfs, { wan: port, eth0: { statistics } });
+		assert.equal(mixed.statsDev, 'wan', 'an unusable conduit cannot displace two good port counters');
+		assert.deepEqual(mixed.stats, port.statistics);
+	}
 
 	/* symmetric blind TX conduit also keeps DSA wan counters */
 	const blindTx = model.resolveUplink(wanIfs, {
@@ -352,6 +358,33 @@ test('IPv4 route weights require a complete match to distinct live uplinks (#270
 	assert.deepEqual(weights(hops, { dev: 'eth1' }), none);
 	assert.deepEqual(weights(hops, {}, { devs: { eth2: { carrier: false } } }), none);
 	assert.deepEqual(weights(hops, {}, { routes: [] }), none);
+});
+
+test('upstream summary: each routed family keeps its own protocol, addresses, gateway, DNS and uptime (#344)', () => {
+	const v4 = wanIf('wan', 'eth1', 0, { uptime: 600 });
+	const v6 = { interface: 'wan6', l3_device: 'eth1', up: true, proto: 'dhcpv6', uptime: 90,
+		'ipv6-address': [ { address: '2001:db8:1::a', mask: 64 } ],
+		'ipv6-prefix': [ { address: '2001:db8:2::', mask: 56 } ],
+		'dns-server': [ '2001:db8::53' ],
+		route: [ { target: '::', mask: 0, table: 100, nexthop: 'fe80::a' },
+			{ target: '::', mask: 0, metric: 3000, nexthop: 'fe80::b' },
+			{ target: '::', mask: 0, nexthop: 'fe80::1' } ] };
+	const f4 = { family: 4, iface: 'wan', proto: 'dhcp', uptime: 600, metric: 0, addresses: [ '203.0.113.2/29' ],
+		prefixes: [], gateway: '203.0.113.1', dns: [ '203.0.113.53' ] };
+	const f6 = { family: 6, iface: 'wan6', proto: 'dhcpv6', uptime: 90, metric: 1024, addresses: [ '2001:db8:1::a/64' ],
+		prefixes: [ '2001:db8:2::/56' ], gateway: 'fe80::1', dns: [ '2001:db8::53' ] };
+	for (const order of [ [ v4, v6 ], [ v6, v4 ] ]) {
+		const [ main, backup ] = lines([ ...order, LAN, wanIf('cell', 'eth2', 20) ]);
+		assert.deepEqual(main.families, [ f4, f6 ]);
+		assert.deepEqual(backup.families.map(x => [ x.family, x.iface, x.gateway ]), [ [ 4, 'cell', '203.0.113.21' ] ]);
+		assert.deepEqual(main.dns, [ '203.0.113.53', '2001:db8::53' ]);
+	}
+	const dual = { ...v4, 'ipv6-address': v6['ipv6-address'], 'ipv6-prefix': v6['ipv6-prefix'],
+		'dns-server': [ ...f4.dns, ...f6.dns ], route: v4.route.concat(v6.route) };
+	assert.deepEqual(lines([ dual ])[0].families, [ f4, { ...f6, iface: 'wan', proto: 'dhcp', uptime: 600 } ]);
+	assert.deepEqual(lines([ { ...v6, 'ipv6-address': [], route: [ { target: '::', mask: 0 } ] } ])[0].families,
+		[ { ...f6, addresses: [], gateway: null } ], 'a delegated prefix alone is useful');
+	assert.deepEqual(lines([ { ...v6, up: false }, LAN ])[0].families, [], 'no active default route');
 });
 
 test('extraUplinks: two lines with equal metrics (mwan3) are both lines, wan the main one by name', () => {

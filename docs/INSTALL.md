@@ -993,6 +993,10 @@ How it works:
 1. **Check for updates** refreshes the package lists and compares every
    installed `luci-(theme|app|i18n)-vantage*` package against the signed
    repository, showing a table of installed vs available versions.
+   The updater checks up to 42 installed Vantage packages together,
+   enough for all six packages and all six languages. The 1.4.1
+   updater handles 32. If you have more than your updater supports,
+   use the package manager to review them together.
 2. **Upgrade** asks for confirmation listing the exact packages to be
    upgraded, then runs `apk upgrade -- <pkgs>` (or `apk add --upgrade --`
    for packages that were hash-pinned in `/etc/apk/world` by an earlier
