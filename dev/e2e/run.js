@@ -976,6 +976,79 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	const walkTest = (query, theme) => run('walk test on a phone, ' + theme + ': rooms by thumb, Hide details covers the client, a reload offers to resume, finishing clears the tab', async () => {
+		const page = await driver.newPage({ viewport: { width: 360, height: 740 } });
+		const mac = '00:00:5e:00:53:03';
+		try {
+			await page.goto(baseUrl + '/?' + query);
+			await waitReady(page);
+			const walked = await page.evaluate(async mac => {
+				const v = window.__vantageView, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				const press = label => Array.from(document.querySelectorAll('.vt-drawer button')).find(b => b.textContent.trim() === label).click();
+				v.openDrawer('client', mac);
+				press('Walk test');
+				press('Start the walk');
+				await window.__vantageTriggerPoll();
+				const kitchen = Array.from(document.querySelectorAll('.vt-walk-room')).find(b => b.textContent === 'Kitchen');
+				kitchen.click();
+				const input = document.querySelector('.vt-walk-add input');
+				input.value = 'Attic';
+				/* two readings of this router's lists are 2 s apart at least */
+				await new Promise(r => setTimeout(r, 2100));
+				await window.__vantageTriggerPoll();
+				await frame();
+				const typed = document.querySelector('.vt-walk-add input') === input && input.value === 'Attic';
+				/* Hide details for screenshots: the client's name and address covered, none of them in plain text */
+				const priv = document.querySelector('.vt-private-btn');
+				priv.click();
+				await frame();
+				const covered = Array.from(document.querySelectorAll('.vt-drawer .vt-sens')).filter(el => el.getClientRects().length && el.textContent.trim());
+				const plain = document.querySelector('.vt-drawer').cloneNode(true);
+				plain.querySelectorAll('.vt-sens').forEach(el => el.remove());
+				const client = v.m.clients.find(x => x.mac === mac);
+				const hidden = { covered: covered.length > 0, shown: covered.filter(el => { const s = getComputedStyle(el); return s.color !== 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'rgba(0, 0, 0, 0)'; }).length,
+					plain: [ mac, mac.toUpperCase(), client && client.name ].filter(x => x && plain.textContent.includes(x)),
+					tips: document.querySelectorAll('.vt-drawer .vt-sens[title], .vt-drawer [data-vt-tip="sens"][title]').length };
+				priv.click();
+				try { localStorage.removeItem('vantage.private.v1'); } catch (e) {}
+				const body = document.querySelector('.vt-drawer-body'), rooms = Array.from(document.querySelectorAll('.vt-walk-room'));
+				return { typed, hidden, samples: v.walk.samples.length, hash: location.hash, stored: !!sessionStorage.getItem('vantage.walk.v1'),
+					small: rooms.filter(b => b.getBoundingClientRect().height < 44).length,
+					fits: body.scrollWidth <= body.clientWidth + 1,
+					pressed: Array.from(document.querySelectorAll('.vt-walk-room[aria-pressed="true"]')).map(b => b.textContent),
+					room: document.querySelector('.vt-walk-sumroom').textContent };
+			}, mac);
+			assert.match(walked.room, /^Kitchen5 GHzmedian −\d+ dBm, weakest −\d+ dBm/);
+			delete walked.room;
+			assert.deepEqual(walked, { typed: true, hidden: { covered: true, shown: 0, plain: [], tips: 0 }, samples: 2, hash: '#walk=' + encodeURIComponent(mac), stored: true, small: 0, fits: true, pressed: [ 'Kitchen' ] });
+
+			await page.evaluate(() => { location.reload(); });
+			await new Promise(r => setTimeout(r, 500));
+			await waitReady(page);
+			const after = await page.evaluate(async () => {
+				const v = window.__vantageView, labels = () => Array.from(document.querySelectorAll('.vt-walk button')).map(b => b.textContent.trim());
+				const press = label => Array.from(document.querySelectorAll('.vt-drawer button')).find(b => b.textContent.trim() === label).click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				const offered = labels().includes('Resume'), running = v.walk.running;
+				press('Resume');
+				const waiting = document.querySelector('.vt-walk-now').textContent;
+				/* a poll that was already out when the walk resumed is no fresh reading: until the next one's */
+				for (let i = 0; i < 20 && v.walk.samples.length < 3; i++) {
+					await window.__vantageTriggerPoll();
+					await new Promise(r => setTimeout(r, 50));
+				}
+				const out = { offered, running, waiting, samples: v.walk.samples.length, gaps: v.walk.gaps.map(g => g[2]), drawn: document.querySelectorAll('.vt-walk-gap').length };
+				press('Finish');
+				return Object.assign(out, { stored: sessionStorage.getItem('vantage.walk.v1'), done: labels().includes('Export as JSON') });
+			});
+			assert.deepEqual(after, { offered: true, running: false, waiting: '—The walk was interruptedWaiting for a fresh reading', samples: 3, gaps: [ 'paused' ], drawn: 1, stored: null, done: true });
+			assert.deepEqual(page.consoleErrors.filter(e => theme !== 'Bootstrap' || !/404 \(Not Found\)/.test(e)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+	await walkTest('scenario=router', 'Vantage');
+	await walkTest('scenario=router&theme=bootstrap', 'Bootstrap');
+
 	await run('Multi-WAN: a custom-named second line keeps its own address through failover', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {

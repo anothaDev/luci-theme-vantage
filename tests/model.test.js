@@ -1229,6 +1229,34 @@ test('build: a VLAN id the bridge\'s table gives a host still decides its networ
 	assert.deepEqual(plain.wiredHosts.map(x => x.network), [ 'lan', 'lan', 'lan', 'lan', 'lan', 'lan' ]);
 });
 
+test('build: when a wired MAC ties on age across VLANs on a trunk port, the VLAN holding its address wins (#347)', () => {
+	const base = bridgeVlans();
+	const mac = '00:00:5e:00:53:03'; /* 203.0.113.30, on guest (br-lan.20) */
+	const tied = model.build(Object.assign({}, base, {
+		fdb: [
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 },
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 0 }
+		]
+	}));
+	assert.deepEqual([ tied.wiredHosts[0].network, tied.wiredHosts[0].vlan, tied.wiredHosts[0].ips ], [ 'guest', 20, [ '203.0.113.30' ] ]);
+	/* reverse order still picks guest */
+	const rev = model.build(Object.assign({}, base, {
+		fdb: [
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 0 },
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 }
+		]
+	}));
+	assert.deepEqual([ rev.wiredHosts[0].network, rev.wiredHosts[0].vlan, rev.wiredHosts[0].ips ], [ 'guest', 20, [ '203.0.113.30' ] ]);
+	/* a strictly fresher FDB entry still wins over an older one even if hints lag */
+	const fresher = model.build(Object.assign({}, base, {
+		fdb: [
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 30 },
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 }
+		]
+	}));
+	assert.deepEqual([ fresher.wiredHosts[0].network, fresher.wiredHosts[0].vlan ], [ 'lan', 1 ]);
+});
+
 /* #178: a router whose networks sit on the adapters themselves (lan on
    eth0, lan1 on eth2, PPPoE on eth1): no bridge, so no forwarding
    database; luci.vantage wired gives the kernel's neighbours instead */

@@ -691,6 +691,63 @@ percent smaller than the text around it so it looks the same size.
   a line to the internet (link, proto, addresses, counters, rates) and
   the device (model, firmware, uptime, load). The device's other
   interfaces (its own networks, a VPN) have no inspector.
+- **Wi-Fi walk test** (#306, `walk.js`): a view of the details drawer,
+  opened from a Wi-Fi client's details (`#walk=<mac>`), for carrying that
+  client from room to room. It makes no call of its own kind and changes
+  no ACL.
+  - **Readings** come from the full poll's samples, every 5 s, every
+    10 s on a stable Low-power dashboard (#331), every 30 s on one left
+    idle: iwinfo's station lists
+    for this router, the collector's reports for paired access points
+    (asked every 30 s on a Low-power router). A report counts once, by its
+    own time (the answer's less its `age`). Every 2 s is a choice for a
+    client on this router's own radios: `iwinfo assoclist` of its
+    interfaces, 16 at most, one call at a time, ten times as long a wait
+    after a slow answer. Never on a Low-power router. Where Client rates
+    is every 2 s too, its lane reads these lists in the same call. The
+    2 s lane leaves a tick to a full poll that is out or due then, so the
+    walk reads no list twice in a tick, and two readings of this router
+    are 2 s apart at least (less a quarter second of timer drift).
+    Nothing is taken while the tab is hidden, also a reply to a call made
+    before; shown again, a reading asked since ends the gap.
+  - **Which list has the client.** An access point can list a station for
+    minutes after it left. Where several lists hold it, the association
+    that began last counts, by `connected`. Two that began within 3 s, or
+    one that does not say, give no reading. Once the list the client was
+    on is missing or has dropped it, an older association on another list
+    is one left from before: a gap, not a move. This router's own lists are
+    read together, so there the stronger link counts (Wi-Fi 7). Where the
+    client is is the full poll's to decide, from the lists alone, not from
+    the time of the last reading: once it found the client on an access
+    point, the 2 s lane takes nothing from this router's lists, which may
+    still hold it. A report of the move made before the last reading
+    here opens a gap until the next report, since when it moved is not
+    known.
+  - **Gaps.** None of the lists has the client, a list could not be read,
+    no fresh reading for 15 s (on a Low-power router 30 s, or 40 s where
+    the page was idle since the last one: an idle poll and two ticks, so a
+    poll a tick late is no gap; an access point: 35 s, on a Low-power
+    router 95 s), lists that cannot be told apart, a
+    hidden tab, or an interrupted walk. A gap ends with the first reading made after it and
+    is drawn as a field without a line.
+  - **Rooms** are marked with buttons of at least 44 px. A reading belongs
+    to the room marked before the reading was made. A room shows the
+    median and the weakest signal for each band, the access points seen
+    and their changes. With 2.4 GHz alone it says "5 GHz not observed
+    here", which is not that there is none. A change across a gap is
+    counted, but in no room.
+  - **Kept** in the tab's `sessionStorage` (`vantage.walk.v1`) while it is
+    unfinished: 2,000 readings, 300 gaps, 200 marks and 24 rooms at most;
+    a full walk stops, whichever limit it reached. The six usual rooms
+    keep their places, the ones added follow them. It comes back paused and offers to resume. Another
+    LuCI session discards it, as does the Vantage login page. Finishing or
+    discarding clears it. Without storage it works in memory. Closing the
+    view pauses it.
+  - **Export** is a JSON file made in the browser. It names rooms and
+    access points. The client's MAC and name and the SSIDs are left out
+    unless the box for them is ticked, which a new or discarded walk
+    clears. Hide details for screenshots covers the client's name and
+    address and the access points' names in the view.
 - **Client names**: every client gets a human label, resolved in order:
   user alias (rename in the inspector, stored in `/etc/config/vantage`),
   reverse DNS (`network.rrdns`, optional grant; an answer is kept with

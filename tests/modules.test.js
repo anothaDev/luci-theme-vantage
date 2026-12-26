@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { load, RES } = require('./luci-stub');
 
-const FEATURE_MODULES = [ 'vantage.grid', 'vantage.hero', 'vantage.chart', 'vantage.clients', 'vantage.drawer' ];
+const FEATURE_MODULES = [ 'vantage.grid', 'vantage.hero', 'vantage.chart', 'vantage.clients', 'vantage.drawer', 'vantage.walk' ];
 
 test('extracted modules: baseclass prototype model, plain .methods maps, zero method-name collisions', () => {
 	const kit = load('vantage.kit');
