@@ -2841,7 +2841,7 @@ const TRAFFIC_PINS = [
 		'let tmp = DIR + \'/\' + name + \'.new\', file = DIR + \'/\' + name;',
 		'if (writefile(tmp, text) == length(text) && lstat(tmp)?.size === length(text) && chmod(tmp, 0600) && rename(tmp, file) === true)',
 		'unlink(tmp);',
-		'return put(\'state.json\', sprintf(\'%J\', { v: 3, at: now, flows, totals }));',
+		'return put(\'state.json\', join(\'\', [ { v: 3, at: now, flows, totals } ]));',
 		'if (!r.saved || !put(\'answer.json\', text)) {'
 	] ],
 	/* One read at a time. Only the monotonic start and bounded retry

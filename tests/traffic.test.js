@@ -675,6 +675,36 @@ test('traffic plugin: every entry the read before saw is kept, at the most entri
 	assert.ok(sum(e, 'rx') - sum(d, 'rx') > 16384 * 4000000000, 'the second, no longer kept, counts whole again: what the cap costs');
 });
 
+test('traffic plugin: large v3 snapshots decode in blocks, retain exact bytes and reject a damaged tail', { skip: NO_UCODE }, () => {
+	const source = fs.readFileSync(PLUGIN, 'utf8');
+	/* Instrument the native decoder in the executable copy. A second,
+	   whole table in json-c was the peak allocation on a steady read. */
+	const checked = source.replace(/\bjson\(/g, 'bounded_json(').replace("'use strict';", "'use strict';\n" +
+		'function bounded_json(s) { if (length(s) > 262144) die("oversize decode"); return json(s); }');
+	const dir = setup(checked), state = path.join(dir, 'state/state.json');
+	const neigh = neighOf(100), table1 = table(5000, 100, 1), table2 = table(5000, 100, 2);
+	const [ first ] = calls([ call(table1, 0, { neigh }) ], dir);
+	const text = fs.readFileSync(state, 'utf8');
+	assert.ok(text.length > 262144);
+	const [ gap, next ] = calls([ call([], 5000, { neigh }), call(table2, 10000, { neigh }) ], dir);
+	assert.equal(sum(gap, 'rx'), sum(first, 'rx'), 'all hosts survive a missed read');
+	assert.deepEqual([ sum(next, 'rx') - sum(first, 'rx'), sum(next, 'tx') - sum(first, 'tx') ], [ 500000, 5000000 ]);
+	const old = source.replace("join('', [ { v: 3, at: now, flows, totals } ])", "sprintf('%J', { v: 3, at: now, flows, totals })");
+	assert.notEqual(old, source, 'the old writer was substituted');
+	const legacy = setup(old);
+	calls([ call(table1, 0, { neigh }) ], legacy);
+	assert.deepEqual(fs.readFileSync(path.join(legacy, 'state/state.json'), 'utf8'), text, 'same v3 writer output');
+	const tail = text.lastIndexOf(' ], "', text.indexOf(' }, "totals": {'));
+	assert.ok(tail > 262144);
+	let now = 10000;
+	for (const bad of [ text.slice(0, -3), text.slice(0, tail) + ', -1' + text.slice(tail), text.slice(0, tail) + '?' + text.slice(tail) ]) {
+		fs.writeFileSync(state, bad);
+		const [ cleared ] = calls([ call([], now += 5000, { neigh }) ], dir);
+		assert.deepEqual(cleared.reply.hosts, [], 'all or nothing');
+		assert.equal(Object.keys(JSON.parse(fs.readFileSync(state, 'utf8')).flows).length, 0);
+	}
+});
+
 test('traffic plugin: the largest state it can write is within MAX_STATE, and read back whole', { skip: NO_UCODE }, () => {
 	const { MAX_STATE, MAX_ENTRIES, MAX_HOSTS } = limits();
 	const dir = setup(), r = exec(dir, [ 'test-largest' ]);
@@ -937,7 +967,7 @@ test('traffic benchmark: its counting and state code is the plugin\'s, byte for 
 		assert.ok(m, name);
 		return m[0];
 	};
-	for (const name of [ 'now_ms', 'count', 'kv', 'zone', 'parse', 'parse_slow', 'norm', 'add', 'feed', 'put', 'entry_ok', 'load_state', 'save_state' ]) assert.equal(block(bench, name), block(plugin, name), name);
+	for (const name of [ 'now_ms', 'count', 'kv', 'zone', 'parse', 'parse_slow', 'norm', 'add', 'feed', 'put', 'entry_ok', 'decode_state', 'load_state', 'save_state' ]) assert.equal(block(bench, name), block(plugin, name), name);
 	for (const c of [ 'MAX_ENTRIES', 'MAX_HOSTS', 'MAX_KEY', 'MAX_STATE', 'STOP_MS', 'CHECK_EVERY', 'KEEP_MS', 'KEEP_BYTES', 'SEEN_MS', 'PROTO', 'RE_MAC' ])
 		assert.equal(new RegExp('^const ' + c + ' = [^\\n]*(\\n\\t[^\\n]*)*', 'm').exec(bench)[0], new RegExp('^const ' + c + ' = [^\\n]*(\\n\\t[^\\n]*)*', 'm').exec(plugin)[0], c);
 	assert.doesNotMatch(bench, /^import .*'(rtnl|uci|ubus)'/m, 'only what a stock OpenWrt has: ucode and its fs module');

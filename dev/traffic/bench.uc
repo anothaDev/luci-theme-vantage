@@ -260,15 +260,27 @@ function feed(f, neigh, now, stop, st) {
 	// when one sees it again: by less than KEEP_BYTES, once. Lookups and
 	// short exchanges that ended stay one read or SEEN_MS, not KEEP_MS,
 	// on a router where connections come and go
-	let gone = [], recent = [], older = [], kept = 0;
+	// Reserve places for single misses first. Remove each expired key
+	// at the iterator instead of copying the entire table's keys.
+	let recent = 0, kept = 0;
 	for (let k, v in flows)
-		if (v[2] != now)
-			push((v[2] == before) ? recent : (now - v[2] < SEEN_MS) ? older : (!partial && v[0] + v[1] < KEEP_BYTES) ? gone : (now - v[2] < KEEP_MS) ? older : gone, k);
-	for (let k in [ ...recent, ...older ])
-		if (++kept > MAX_ENTRIES)
-			push(gone, k);
-	for (let k in gone)
+		if (v[2] == before)
+			recent++;
+	let room = MAX_ENTRIES - recent;
+	for (let k, v in flows) {
+		if (v[2] == now)
+			continue;
+		if (v[2] == before) {
+			if (++kept <= MAX_ENTRIES)
+				continue;
+		}
+		else if (room > 0 && (now - v[2] < SEEN_MS ||
+		    ((partial || v[0] + v[1] >= KEEP_BYTES) && now - v[2] < KEEP_MS))) {
+			room--;
+			continue;
+		}
 		delete flows[k];
+	}
 }
 
 function put(name, text) {
@@ -286,10 +298,43 @@ function entry_ok(v) {
 	return a === +a && b === +b && c === +c && a >= 0 && b >= 0 && c >= 0;
 }
 
+// Read only the writer's large flat maps this way. Every chunk is
+// parsed by json(), at an entry boundary within the flows object.
+function decode_state(text) {
+	let prefix = '{ "v": 3, "at": ', head = ', "flows": { ', tail = ' }, "totals": { ';
+	if (length(text) < 262144 || substr(text, 0, length(prefix)) != prefix || index(text, '\\') >= 0)
+		return json(text);
+
+	let start = index(substr(text, 0, 100), head), end = rindex(text, tail);
+	if (start < 0 || end <= start + length(head))
+		return json(text);
+
+	let pos = start + length(head);
+	let state = json(substr(text, 0, pos) + substr(text, end));
+	if (type(state?.flows) != 'object' || length(state.flows))
+		return null;
+
+	while (pos < end) {
+		let n = end - pos;
+		if (n > 65536) {
+			// Include the closing bracket but skip the comma and space.
+			n = rindex(substr(text, pos, 65536), ' ], "');
+			if (n < 0)
+				return null;
+			n += 2;
+		}
+		let part = json('{' + substr(text, pos, n) + '}');
+		for (let k, v in part)
+			state.flows[k] = v;
+		pos += n + 2;
+	}
+	return state;
+}
+
 function load_state() {
 	let text = readfile(DIR + '/state.json', MAX_STATE + 1), st = null;
 	if (type(text) == 'string' && length(text) <= MAX_STATE)
-		try { st = json(text); } catch (err) { st = null; }
+		try { st = decode_state(text); } catch (err) { st = null; }
 	let ok = type(st) == 'object' && st.v == 3 && type(st.flows) == 'object' && type(st.totals) == 'object' &&
 		(st.at == null || st.at === +st.at) && length(st.totals) <= MAX_HOSTS;
 	for (let k, v in (ok ? st.flows : {}))
@@ -309,7 +354,8 @@ function load_state() {
 }
 
 function save_state(now) {
-	return put('state.json', sprintf('%J', { v: 3, at: now, flows, totals }));
+	// One string buffer. sprintf with %J builds a second full copy.
+	return put('state.json', join('', [ { v: 3, at: now, flows, totals } ]));
 }
 
 /* -------------------------------------------------------- the bench */

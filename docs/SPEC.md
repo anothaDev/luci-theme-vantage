@@ -2585,6 +2585,10 @@ measured on few devices so far.
   a write that fails leaves nothing beside it, and the answer is written
   only after the state it comes from (without it the call gets `{}`, and
   the next read counts from the state the last answer came from). The
+  reader decodes large flow maps from the v3 writer in blocks at
+  entry boundaries. A malformed block invalidates the whole snapshot.
+  At cleanup it reserves space for the previous read's entries before
+  pruning older ones in place. The v3 file format stays the same. The
   largest state the plugin can write is its bound for reading one back,
   `MAX_STATE`, about 7.4 MiB: 2 × 16,384 entries with keys of 160
   characters (the table's are 115 at most; a longer one is not counted)
