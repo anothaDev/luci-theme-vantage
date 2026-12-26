@@ -691,7 +691,10 @@ percent smaller than the text around it so it looks the same size.
   a line to the internet (link, proto, addresses, counters, rates) and
   the device (model, firmware, uptime, load). The device's other
   interfaces (its own networks, a VPN) have no inspector.
-- **Wi-Fi walk test** (#306, `walk.js`): a view of the details drawer,
+- **Wi-Fi walk test** (#306, `walk.js`). LuCI loads the module on first
+  use, including a direct link or a client drawer with a saved walk in
+  this tab. Loading the module starts no measurement. The test is a view
+  of the details drawer,
   opened from a Wi-Fi client's details (`#walk=<mac>`), for carrying that
   client from room to room. It makes no call of its own kind and changes
   no ACL.

@@ -799,6 +799,8 @@ test('client rates every 2 s, per-device traffic: a slower plugin shows its own 
 test('client rates and a walk test both every 2 s: each station list read once, the walk takes its reading from the lane (#306)', () => router(async c => {
 	await c.poll();
 	const walk = load('vantage.walk');
+	global.L.require = async name => { assert.equal(name, 'vantage.walk'); return walk; };
+	assert.equal(await c.self.loadWalk(), true);
 	const w = c.self.walk = walk.create(A, 'abcd1234', c.t);
 	walk.take(w, { at: c.t, began: c.t - 60000, signal: -55, src: { ap: '', name: '', band: '5g', channel: null, ssid: 'S-wl0' } }, 15000);
 	w.fast = true;

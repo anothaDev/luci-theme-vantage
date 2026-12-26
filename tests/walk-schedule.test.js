@@ -21,7 +21,7 @@ async function dashboard(c, run) {
 	const attrs = { 'data-vt-rates': String(c.rates), 'data-vt-power': c.low ? 'low' : null };
 	global.document = { get hidden() { return c.hidden; }, documentElement: { getAttribute: k => attrs[k] === undefined ? null : attrs[k] } };
 	global.window = { setTimeout: () => 1 };
-	global.L = { env: { sessionid: 'abcdabcd12345678' }, resolveDefault: (p, d) => p.catch(() => d) };
+	global.L = { env: { sessionid: 'abcdabcd12345678' }, require: async name => load(name), resolveDefault: (p, d) => p.catch(() => d) };
 	const rpc = { declare: o => async (...args) => {
 		const { object, method } = o;
 		const params = Object.fromEntries((o.params || []).map((k, i) => [ k, args[i] ]));
@@ -62,6 +62,7 @@ async function dashboard(c, run) {
 		v.el = {};
 		v.ui = { drawer: null };
 		v.inputAt = v.fullAt = Date.now();
+		if (c.walking !== false) assert.equal(await v.loadWalk(), true);
 		v.walk = c.walking === false ? null : Object.assign(walk.create(MAC, '12345678', Date.now()), { fast: true });
 		c.step = async t => {
 			c.t = t;
