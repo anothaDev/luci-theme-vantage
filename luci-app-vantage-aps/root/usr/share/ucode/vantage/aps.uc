@@ -744,6 +744,8 @@ function normalize(r) {
 	// Older APs cannot distinguish a full list from a truncated one.
 	if (r.incomplete === true || (type(r.stations) == 'array' && length(r.stations) >= MAX_STATIONS))
 		out.incomplete = true;
+	if (r.wired_incomplete === true || (type(r.wired) == 'array' && length(r.wired) >= MAX_WIRED))
+		out.wired_incomplete = true;
 
 	// its own addresses (#167); a report from before them has none
 	for (let m in ((type(r.macs) == 'array') ? r.macs : [])) {
@@ -862,6 +864,9 @@ function port_rate(p, q, dt) {
 function owners(r) {
 	let out = {};
 
+	if (r?.wired_incomplete)
+		return out;
+
 	for (let x in (r?.wired ?? []))
 		out[x.port] = (r.ports[x.port]?.hosts == 1 && out[x.port] == null) ? x.mac : false;
 
@@ -894,6 +899,7 @@ function view(r, prev, dt) {
 	return {
 		name: r.name, model: r.model, uptime: r.uptime, mac: r.mac, macs: r.macs,
 		...(r.incomplete === true ? { incomplete: true } : {}),
+		...(r.wired_incomplete === true ? { wiredIncomplete: true } : {}),
 		ssids: map(r.ssids, (x) => ({
 			ifname: x.ifname, bssid: x.bssid, ssid: x.ssid, freq: primary_freq(x),
 			channel: x.channel, band: band(primary_freq(x)), ...radio_mode(x.htmode, x.txpower)

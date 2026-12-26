@@ -2311,7 +2311,7 @@ const REPORT_PINS = [
 		   interface and the MACs iwinfo named, both checked */
 		'let got = (dry && length(macs)) ? ubus.call(\'luci.vantage\', \'stations\', { device: dev, macs })?.stations : null;',
 		'let lan = null, gw = null, dump = ubus.call(\'network.interface\', \'dump\')?.interface;',
-		'let hosts = ubus.call(\'luci.vantage\', \'wired\')?.hosts, uplinks = {}, any = false;',
+		'let table = ubus.call(\'luci.vantage\', \'wired\'), hosts = table?.hosts, uplinks = {}, any = false;',
 		/* the switch chip's counters (#156): the dashboard's plugin runs ethtool, the report only asks */
 		'let hw = nports ? ubus.call(\'luci.vantage.ports\', \'counters\')?.ports : null;'
 	] ],

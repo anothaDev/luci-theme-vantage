@@ -2147,7 +2147,10 @@ dashboard package itself stays read-only.
   fullest report takes now (about 130,500 bytes), so that a field an
   access point adds later is not refused; a router of 1.1.0 or 1.1.1
   refuses a report over 131,072 bytes, so what an access point sends
-  must stay under that while such routers are about. A single optional
+  must stay under that while such routers are about. An optional
+  `wired_incomplete: true` marks a missing uplink or an incomplete
+  forwarding table, so one reported host cannot claim a port's traffic.
+  Separately, the optional
   `incomplete: true` marks a failed radio or station read or a capped
   station list. The collector also marks full legacy lists and any list
   it clips to the 1,024-station response limit. A missing or incomplete

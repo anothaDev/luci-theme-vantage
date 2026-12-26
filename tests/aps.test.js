@@ -1075,6 +1075,24 @@ test('report: unavailable radios, failed station lists and capped results cannot
 	assert.equal(runModule([ [ 'normalize', { ...none, incomplete: 'yes' } ] ])[0].incomplete, undefined);
 });
 
+test('paired wired hosts: a partial forwarding table cannot prove a port has one host', { skip: NO_UCODE }, () => {
+	const read = (wired, arp = [ [ '192.0.2.1', '0x1', '0x2', MAC(64), '*', 'br-lan' ] ]) =>
+		reportRun({ ubus: { ...REPORT_UBUS, 'luci.vantage wired': wired }, arp }).out;
+	const rows = REPORT_UBUS['luci.vantage wired'], ok = read(rows);
+	assert.equal(ok.wired_incomplete, undefined);
+	const crowd = Array.from({ length: 129 }, (_, i) => ({ mac: '02:00:5e:00:40:' + i.toString(16).padStart(2, '0'), port: 'lan2' }));
+	for (const out of [ read(null), read(rows, []), read({ ...rows, crowded: true }),
+		read({ ...rows, truncated: true }), read({ hosts: [ rows.hosts[0], ...crowd ] }) ]) {
+		assert.equal(out.wired_incomplete, true);
+		assert.equal(out.incomplete, undefined, 'the radio lists still stand');
+	}
+	const [ a, b ] = runModule([ [ 'normalize', ok ], [ 'normalize', read({ ...rows, truncated: true }) ] ]);
+	const withByte = (x, v) => ({ ...x, ports: { ...x.ports, lan2: { ...x.ports.lan2, rx_bytes: v, tx_bytes: v } } });
+	const seen = runModule([ [ a, a ], [ a, b ], [ b, a ] ].map(([ next, prev ]) => [ 'view', withByte(next, 4000), withByte(prev, 1000), 10 ]));
+	assert.equal(seen[2].wiredIncomplete, true);
+	assert.deepEqual(seen.map(r => [ r.wired[0].rx, r.wired[0].tx ]), [ [ 2400, 2400 ], [ null, null ], [ null, null ] ]);
+});
+
 test('report: SSIDs, stations, and the wired hosts past the uplink', { skip: NO_UCODE }, () => {
 	const { out, calls } = reportRun({ ubus: REPORT_UBUS, arp: [ [ '192.0.2.1', '0x1', '0x2', MAC(64), '*', 'br-lan' ], [ '192.0.2.99', '0x1', '0x0', MAC(65), '*', 'br-lan' ] ] });
 	assert.deepEqual(out, {
@@ -2051,6 +2069,11 @@ test('collector: the fullest report an access point can make now passes the coun
 	assert.equal(marked.match(/,/g).length, 8180, 'one optional bit still fits the v1 envelope');
 	const flagged = runCollector({ hosts: { '192.0.2.10': { out: marked } } }, [ ASK, wait(2), ASK ]).results[2].aps[0];
 	assert.deepEqual([ flagged.state, flagged.report.incomplete, flagged.report.stations.length ], [ 'ok', true, 256 ]);
+	const both = JSON.stringify({ ...max, incomplete: true, wired_incomplete: true });
+	assert.equal(both.match(/,/g).length, 8181);
+	assert.ok(Buffer.byteLength(both) <= 131072, 'legacy collector byte budget');
+	const covered = runCollector({ hosts: { '192.0.2.10': { out: both } } }, [ ASK, wait(2), ASK ]).results[2].aps[0];
+	assert.deepEqual([ covered.state, covered.report.incomplete, covered.report.wiredIncomplete ], [ 'ok', true, true ]);
 	for (const fill of [ 'x', '{', '[', ',' ]) {
 		const out = full(fill);
 		const { results } = runCollector({ hosts: { '192.0.2.10': { out } } }, [ ASK, wait(2), ASK ]);

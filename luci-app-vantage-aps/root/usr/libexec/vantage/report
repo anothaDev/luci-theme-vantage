@@ -15,7 +15,7 @@
 // this device that takes root runs a command of its own: a router's key
 // would run that there, and the router is to see that something is wrong.
 //
-//   { v: 1, name, model, uptime, mac, macs: [ mac ], [incomplete: true,]
+//   { v: 1, name, model, uptime, mac, macs: [ mac ], [incomplete: true,] [wired_incomplete: true,]
 //     ssids:    [ { ifname, bssid, ssid, freq, channel[, htmode, txpower] } ],
 //     stations: [ { mac, ifname, signal, rx_rate, tx_rate, rx_bytes, tx_bytes, connected,
 //                    rx_phy, tx_phy[, tx_packets, tx_retries, tx_failed] } ],
@@ -438,7 +438,8 @@ for (let ip in [ gw, client ])
 	if (type(ip) == 'string' && neigh[ip])
 		towards[neigh[ip]] = true;
 
-let hosts = ubus.call('luci.vantage', 'wired')?.hosts, uplinks = {}, any = false;
+let table = ubus.call('luci.vantage', 'wired'), hosts = table?.hosts, uplinks = {}, any = false;
+let clipped = type(hosts) != 'array' || table.truncated === true || table.crowded === true;
 let wires = {};                   // port -> its wire, looked up once
 let trunks = {}, heard = {};      // the uplinks' wires; the bridges with an uplink among their ports
 
@@ -461,8 +462,10 @@ for (let h in hosts) {
 let wired = [], ports = {}, nports = 0, seen = {};
 
 for (let h in (any ? hosts : [])) {
-	if (length(wired) >= MAX_WIRED)
+	if (length(wired) >= MAX_WIRED) {
+		clipped = true;
 		break;
+	}
 
 	let m = (type(h) == 'object') ? norm_mac(h.mac) : null, p = m ? netdev(h.port) : null;
 	let b = p ? netdev(h.bridge) : null;
@@ -471,8 +474,10 @@ for (let h in (any ? hosts : [])) {
 		continue;
 
 	if (!ports[p]) {
-		if (nports >= MAX_PORTS)
+		if (nports >= MAX_PORTS) {
+			clipped = true;
 			continue;
+		}
 
 		let speed = sysfs(p, 'speed');
 
@@ -509,5 +514,6 @@ print(sprintf('%J', {
 	model: text(board?.model, 64),
 	uptime: int_in(info?.uptime, 0, 0x7fffffff),
 	mac: self, macs: slice(sort(keys(own)), 0, MAX_OWN),
-	ssids, stations, ports, wired, ...(incomplete ? { incomplete: true } : {})
+	ssids, stations, ports, wired, ...(incomplete ? { incomplete: true } : {}),
+	...((clipped || !any) ? { wired_incomplete: true } : {})
 }), '\n');

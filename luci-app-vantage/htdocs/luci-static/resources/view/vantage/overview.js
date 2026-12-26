@@ -2020,7 +2020,7 @@ return view.extend(Object.assign({
 				var t = c.ap ? (sample ? sample.time : null) : now - (typeof c.port === 'string' && c.seen > 0 ? c.seen * 1000 : 0);
 				if (c.ap && seen[c.mac] && seen[c.mac].at != null && (t == null || t < seen[c.mac].at)) return;
 				seen[c.mac] = { at: t, ip: (c.ips && c.ips[0]) || null };
-				if (c.ap) seen[c.mac].ap = c.ap.id;
+				if (c.ap) { seen[c.mac].ap = c.ap.id; seen[c.mac].wired = typeof c.port === 'string'; }
 			});
 			Object.keys(seen).forEach(function(mac) { if (!aliases[mac]) delete seen[mac]; });
 		}
@@ -2032,11 +2032,13 @@ return view.extend(Object.assign({
 		   device can establish its absence. Other lists still stand. */
 		var covered = Object.create(null);
 		(m.accessPoints || []).forEach(function(a) {
-			if (a.state === 'ok' && !a.incomplete && samples[a.id]) covered[a.id] = samples[a.id].time;
+			if (a.state === 'ok' && samples[a.id]) covered[a.id] = a;
 		});
 		m.offline = m.offline.filter(function(c) {
 			var s = seen[c.mac];
-			if (!s || !s.ap || (covered[s.ap] != null && (s.at == null || covered[s.ap] > s.at))) return true;
+			if (!s || !s.ap) return true;
+			var a = covered[s.ap];
+			if (a && !(s.wired ? a.wiredIncomplete : a.incomplete) && (s.at == null || samples[s.ap].time > s.at)) return true;
 			m.clientsPartial = true;
 			return false;
 		});

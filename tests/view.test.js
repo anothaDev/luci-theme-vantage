@@ -3219,6 +3219,9 @@ test('paired access points: repeat reports keep one observation and lost coverag
 		const partial = poll(75000, hall({ age: 1 }, { incomplete: true, stations: [] }));
 		assert.ok(!partial.offline.some(c => c.mac === mac));
 		assert.equal(self.st.named[host].at, start + 74000);
+		const clipped = poll(80000, hall({ age: 0 }, { wiredIncomplete: true, stations: [], wired: [] }));
+		assert.ok(!clipped.offline.some(c => c.mac === host), 'missing wired coverage');
+		assert.ok(clipped.offline.some(c => c.mac === mac), 'complete Wi-Fi list');
 		const fresh = poll(85000, hall({ age: 2 }, { stations: [] }));
 		assert.equal(fresh.offline.find(c => c.mac === mac).lastSeen, start);
 		assert.equal(fresh.clientsPartial, false);
