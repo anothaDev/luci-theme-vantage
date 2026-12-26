@@ -2513,7 +2513,7 @@ msgstr[1] "Üblicher Netzwerkbetrieb: %d Regeln"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Starfield"
-msgstr "Sternenfeld"
+msgstr "Sterne"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "Start the walk"

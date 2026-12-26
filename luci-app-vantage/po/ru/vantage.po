@@ -2324,7 +2324,7 @@ msgstr "Отклонила ключ этого устройства"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reload page"
-msgstr "Перезагрузить страницу"
+msgstr "Обновить страницу"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Remove filter: %s"
@@ -2553,7 +2553,7 @@ msgstr "Станции появляются здесь, как только по
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Status"
-msgstr "Состояние"
+msgstr "Статус"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
