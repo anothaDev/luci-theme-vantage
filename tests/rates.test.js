@@ -717,6 +717,31 @@ test('client rates every 2 s, per-device traffic: a slower plugin shows its own 
 	}, { wan: true });
 });
 
+test('client rates and a walk test both every 2 s: each station list read once, the walk takes its reading from the lane (#306)', () => router(async c => {
+	await c.poll();
+	const walk = load('vantage.walk');
+	const w = c.self.walk = walk.create(A, 'abcd1234', c.t);
+	walk.take(w, { at: c.t, began: c.t - 60000, signal: -55, src: { ap: '', name: '', band: '5g', channel: null, ssid: 'S-wl0' } }, 15000);
+	w.fast = true;
+	/* a full poll began with this one (walkFullDue: the lane leaves its ticks alone) */
+	c.self.fullAt = c.t;
+	c.t += 2000;
+	c.asked = [];
+	await c.self.refreshWalk();
+	await flush();
+	assert.deepEqual(c.asked, [], 'no read of its own');
+	assert.deepEqual(await c.lane(), [ 'assoc wl0', 'assoc wl1', 'dev lan1' ], 'the lane\'s own calls, none twice');
+	assert.equal(w.samples.length, 2, 'a reading from the lane\'s answer');
+	/* Client rates every 5 s: the walk reads on its own */
+	c.pick = '5';
+	c.t += 2000;
+	c.asked = [];
+	await c.self.refreshWalk();
+	await flush();
+	assert.deepEqual(c.asked, [ 'assoc wl0', 'assoc wl1' ]);
+	assert.equal(w.samples.length, 3);
+}));
+
 test('client rates: the lane is registered with the fast lane, before the full poll, and its rules are where the spec says', () => {
 	const src = fs.readFileSync(path.join(RES, 'view/vantage/overview.js'), 'utf8');
 	const fast = src.indexOf('poll.add(L.bind(this.refreshFast, this), FAST_S);');
