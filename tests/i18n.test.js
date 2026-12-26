@@ -109,6 +109,27 @@ test('i18n: catalogues carry no private addresses, recorded identifiers or local
 	}
 });
 
+test('i18n: shared messages agree regardless of package load order', () => {
+	/* LuCI looks up all loaded catalogues together. A context or a
+	   plural index distinguishes entries, the package name does not. */
+	const seen = new Map(), conflicts = [];
+	for (const [ rel, , lang ] of catalogFiles()) {
+		if (!lang) continue;
+		for (const e of C.parsePo(fs.readFileSync(path.join(ROOT, rel), 'utf8'), rel)) {
+			if (!e.id || e.obsolete) continue;
+			e.str.forEach((value, i) => {
+				if (!value) return;
+				const key = JSON.stringify([ lang, e.ctxt, e.id, e.idPlural ? i : null ]);
+				const where = `${rel}:${e.line}`, prior = seen.get(key);
+				if (!prior) seen.set(key, { value, where });
+				else if (value !== prior.value)
+					conflicts.push(`${where} and ${prior.where} disagree on ${key}: ${value} / ${prior.value}`);
+			});
+		}
+	}
+	assert.deepEqual(conflicts, []);
+});
+
 /* LuCI's String.prototype.format placeholders, in order */
 const placeholders = s => (s.match(/%(?:%|[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z])/g) || []).filter(p => p !== '%%');
 
