@@ -3480,3 +3480,29 @@ test('resolveUplink: DSA hw-tc-offload uses conduit for statsDev while keeping p
 	assert.equal(up.vlanParent, null);
 	assert.equal(up.stats.rx_bytes, 120000000);
 });
+
+test('resolveUplink: ignores USB bus speed on devtype wwan (e.g. 480H)', () => {
+	const devs = {
+		wwan0: { devtype: 'wwan', up: true, carrier: true, speed: '480H',
+			'link-supported': [], 'link-partner-advertising': [] }
+	};
+	const wan = { interface: 'wan_lte', up: true, proto: 'modemmanager', device: 'wwan0', l3_device: 'wwan0',
+		'ipv4-address': [ { address: '198.51.100.2', mask: 24 } ],
+		route: [ { target: '0.0.0.0', mask: 0, nexthop: '198.51.100.1', metric: 20 } ] };
+	const up = model.resolveUplink([ wan ], devs, []);
+	assert.ok(up);
+	assert.equal(up.dev, 'wwan0');
+	assert.equal(up.carrier, true);
+	assert.equal(up.speed, null);
+});
+
+test('resolveUplink: keeps half-duplex speed on wired ethernet', () => {
+	const devs = {
+		eth1: { devtype: 'ethernet', up: true, carrier: true, speed: '100H' }
+	};
+	const wan = { interface: 'wan', up: true, proto: 'dhcp', device: 'eth1', l3_device: 'eth1',
+		'ipv4-address': [ { address: '203.0.113.2', mask: 24 } ],
+		route: [ { target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1', metric: 10 } ] };
+	const up = model.resolveUplink([ wan ], devs, []);
+	assert.deepEqual(up.speed, { mbps: 100, duplex: 'half' });
+});
