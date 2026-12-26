@@ -1023,7 +1023,7 @@ function reportRun(o) {
 	const made = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
 	if (o.refused) return { status: r.status, stdout: r.stdout, calls: made };
 	assert.equal(r.status, 0, r.stderr);
-	return { out: JSON.parse(r.stdout), calls: made };
+	return { out: JSON.parse(r.stdout), calls: made, stdout: r.stdout };
 }
 
 const REPORT_UBUS = {
@@ -2031,7 +2031,59 @@ test('collector: a report over 128 KiB is read, a field an access point may add 
 	}
 });
 
-/* The fullest report since each station carries its link (#155) and each port the switch's counters (#156): 256 stations
+test('report: large sites fit the AP wire budget with native ucode spacing and keep every link', { skip: NO_UCODE }, () => {
+	const bytes = Number.MAX_SAFE_INTEGER;
+	const radio = { rate: 100000000, bytes, mhz: 160, mcs: 11, nss: 16, vht: true, short_gi: true,
+		packets: 4294967295, retries: 4294967295, failed: 4294967295 };
+	const mac = i => '02:00:5e:10:' + [ i >> 8, i & 255 ].map(v => v.toString(16).padStart(2, '0')).join(':');
+	const devices = Array.from({ length: 16 }, (_, i) => 'radio' + String(i).padStart(10, '0'));
+	const ports = Array.from({ length: 32 }, (_, i) => 'port' + String(i).padStart(11, '0'));
+	const devs = Object.fromEntries(ports.map((p, i) => [ p, { address: mac(500 + i), speed: '1000000',
+		'statistics/rx_bytes': String(bytes), 'statistics/tx_bytes': String(bytes) } ]));
+	for (let i = 0; i < 32; i++) devs['own' + i] = mac(600 + i);
+	const hosts = Array.from({ length: 128 }, (_, i) => ({ mac: mac(300 + i), port: ports[i % 32] }));
+	const ubus = { ...REPORT_UBUS, 'system board': { model: ','.repeat(64) }, 'system info': { uptime: 2147483647 },
+		'iwinfo devices': { devices }, 'luci.vantage wired': { truncated: true, hosts: [ { mac: MAC(64), port: 'lan1' }, ...hosts ] },
+		'luci.vantage.ports counters': { ports: Object.fromEntries(ports.map(p => [ p, { rx_bytes: bytes, tx_bytes: bytes } ])) } };
+	for (const [ i, dev ] of devices.entries()) {
+		ubus['iwinfo info ' + dev] = { mode: 'Master', bssid: mac(800 + i), ssid: ','.repeat(32), frequency: 5180, channel: 36, htmode: 'VHT80+80', txpower: 23 };
+		ubus['iwinfo assoclist ' + dev] = { results: Array.from({ length: i === 15 ? 17 : 16 }, (_, j) =>
+			({ mac: mac(16 * i + j), signal: -120, connected_time: 2147483647, rx: radio, tx: radio })) };
+	}
+	const read = data => reportRun({ ubus: data, devs, arp: HW_ARP, hostname: ','.repeat(63) });
+	for (const n of [ 104, 105 ]) {
+		const partial = { ...ubus, 'iwinfo devices': { devices: devices.concat('extra') },
+			'iwinfo info extra': { mode: 'Master', ssid: 'Extra', bssid: mac(900) } };
+		for (const [ i, dev ] of devices.entries()) {
+			const key = 'iwinfo assoclist ' + dev;
+			partial[key] = { results: ubus[key].results.slice(0, Math.max(0, n - i * 16)) };
+		}
+		const { stdout, out } = read(partial);
+		assert.deepEqual([ out.stations.length, out.incomplete, out.wired_incomplete ], [ n, true, true ]);
+		assert.ok(stdout.match(/,/g).length <= 4096, n + ' stations fit the 1.1 comma limit');
+		assert.ok(Buffer.byteLength(stdout) <= 131072);
+		assert.equal(out.stations[0].rx_phy.ht, n === 104 ? false : undefined);
+		assert.equal(out.stations[0].tx_phy.sgi, true);
+	}
+	const { stdout, out } = read(ubus);
+	assert.deepEqual([ out.ssids.length, out.stations.length, out.wired.length, Object.keys(out.ports).length, out.macs.length ], [ 16, 256, 128, 32, 64 ]);
+	assert.deepEqual([ out.incomplete, out.wired_incomplete ], [ true, true ]);
+	assert.ok(Buffer.byteLength(stdout) <= 131072, Buffer.byteLength(stdout) + ' bytes on the wire');
+	assert.ok(stdout.match(/,/g).length <= 8192);
+	const actual = runCollector({ hosts: { '192.0.2.10': { out: stdout } } }, [ ASK, wait(2), ASK ]).results[2].aps[0];
+	assert.deepEqual([ actual.state, actual.report.stations.length, actual.report.wired.length ], [ 'ok', 256, 128 ]);
+	const [ received ] = runModule([ [ 'normalize', out ] ]);
+	assert.equal(received.stations.length, 256);
+	for (const s of received.stations) {
+		assert.equal(s.tx_failed, 4294967295);
+		assert.equal(s.rx_bytes, bytes);
+		for (const link of [ s.rx_phy, s.tx_phy ])
+			assert.deepEqual(link, { mhz: 160, mcs: 11, nss: 16, ht: false, vht: true, he: false, eht: false, sgi: true });
+	}
+});
+
+/* Keep accepting the dense representation from older reports, even with both coverage flags.
+   The fullest report since each station carries its link (#155) and each port the switch's counters (#156): 256 stations
    with rx_phy and tx_phy, 32 ports with hw_rx_bytes and hw_tx_bytes, 16 SSIDs, 128 wired hosts, every number at its
    longest, and the free text (name, model, SSIDs) full of braces or commas, which the counts take as they stand */
 test('collector: the fullest report an access point can make now passes the counts, whatever its free text holds', { skip: NO_UCODE }, () => {

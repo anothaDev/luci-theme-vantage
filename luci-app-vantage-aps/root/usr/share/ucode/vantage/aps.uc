@@ -622,10 +622,10 @@ function moved(error) {
 // 1.5 kB (128 KiB of "{}," took 66 MB). So the text may open at most
 // MAX_OPEN objects and arrays and hold at most MAX_COMMAS commas, counted
 // as bytes wherever they stand, in a string too. The fullest report an
-// access point can make has 950 and 7524 including 64 own addresses,
-// 16 radio modes and three counts per station. Its free text can add
-// 639 to either (8163 commas). 2048 objects take json() about as
-// much memory as that fullest report does (some 2.5 MB).
+// access point can make has 950 and 7542 including 64 own addresses,
+// 16 radio modes and powers, three counts per station and both coverage
+// flags. Free text can add 639 to either (8181 commas). 2048 objects
+// take json() about as much memory as that report does (some 2.5 MB).
 const MAX_OPEN = 2048;
 const MAX_COMMAS = 8192;
 const RE_NOT_OPEN = /[^[{]+/g;

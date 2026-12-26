@@ -2143,11 +2143,11 @@ dashboard package itself stays read-only.
   (the dashboard's slow poll, the pairing page) keeps it fetching for
   60 s, at most every 10 s per access point, each fetch killed after 15 s
   and its output capped by the shell (`ulimit -f`, just above the 256 KiB
-  a report may have: the files are in RAM). That is twice what the
-  fullest report takes now (about 130,500 bytes), so that a field an
-  access point adds later is not refused; a router of 1.1.0 or 1.1.1
-  refuses a report over 131,072 bytes, so what an access point sends
-  must stay under that while such routers are about. An optional
+  a report may have: the files are in RAM). A router running 1.1.0 or
+  1.1.1 requires both a report within 131,072 bytes and the smaller
+  structural limits below. The wire test uses the report command's
+  own JSON, including spaces, with 256 stations and 128 wired hosts.
+  An optional
   `wired_incomplete: true` marks a missing uplink or an incomplete
   forwarding table, so one reported host cannot claim a port's traffic.
   Separately, the optional
@@ -2222,11 +2222,16 @@ dashboard package itself stays read-only.
   text is counted before it is
   parsed (at most 2048 objects and arrays and 8192 commas): `json()`
   builds every value before a check can drop one, and 128 KiB of empty
-  objects took 66 MB. The fullest report has 950 objects and arrays and
-  7540 commas including the 64 addresses, radio modes, power and delivery counts.
-  Free text can add 639 to either. Routers of 1.1.0 and 1.1.1 refuse
-  more than 1280 and 4096, so an access point with more than about 150
-  stations has its reports refused by them. After a pause in looking, the last report stands
+  objects took 66 MB. The dense form has at most 950 objects and arrays
+  and 7542 commas including 64 addresses, radio modes, power, delivery
+  counts and both coverage flags. Free text can add 639 to either.
+  Routers running 1.1.0 or 1.1.1 refuse more than 1280 and 4096.
+  At 105 stations even the comma limit can be reached (1269 fixed
+  and up to 27 per station). From there the AP omits false PHY flags.
+  Collectors since 1.2 restore those flags as false and earlier ones
+  ignore PHY fields. Large reports can still exceed the 1.1 limits.
+  Update the collector first on those networks.
+  After a pause in looking, the last report stands
   until the next fetch has ended or could not be started; an access
   point whose fetch before the pause had failed waits for that fetch.
   An upgrade restarts the collector: the init script

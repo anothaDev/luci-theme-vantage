@@ -96,6 +96,17 @@ function phy(r) {
 	};
 }
 
+// Collectors before 1.2 ignore PHY fields. Later ones read absent
+// flags as false. Keep all numbers (including zero) and true flags.
+function sparse_phy(link) {
+	if (type(link) != 'object')
+		return;
+
+	for (let k, v in link)
+		if (v === false)
+			delete link[k];
+}
+
 // at most max bytes, cut before a character the cut would split
 function text(v, max) {
 	if (type(v) != 'string')
@@ -505,6 +516,15 @@ for (let p in keys(ports)) {
 	if (hr != null && ht != null) {
 		ports[p].hw_rx_bytes = hr;
 		ports[p].hw_tx_bytes = ht;
+	}
+}
+
+// A dense v1 report can use 1,269 commas plus 27 per station. From
+// station 105 it can cross the oldest collectors' 4,096-comma limit.
+if (length(stations) > 104) {
+	for (let s in stations) {
+		sparse_phy(s.rx_phy);
+		sparse_phy(s.tx_phy);
 	}
 }
 
