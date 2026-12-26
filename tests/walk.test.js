@@ -275,6 +275,16 @@ test('walk: a hidden tab is a gap that ends with a reading made since; so is a r
 	assert.deepEqual(w.open, [ 51000, 'missing' ]);
 }));
 
+test('walk: an incomplete or full legacy station list cannot confirm a departure', () => {
+	for (const report of [ { incomplete: true, stations: [] }, { stations: Array(256).fill({}) } ]) page(c => {
+		c.self.walkDo('start', MAC);
+		c.poll(1);
+		c.poll(6, { started: T0 + 6000, assoc: {}, collectorAt: T0 + 6000, collectorAsked: T0 + 6000,
+			collector: { aps: [ { id: A, state: 'ok', age: 1, report } ] } });
+		assert.deepEqual(c.self.walk.open, [ 1000, 'missing' ]);
+	});
+});
+
 test('walk: every 2 s only where asked, for a client on this router, and not on a Low-power router', () => page(c => {
 	c.self.walkDo('start', MAC);
 	const w = c.self.walk;

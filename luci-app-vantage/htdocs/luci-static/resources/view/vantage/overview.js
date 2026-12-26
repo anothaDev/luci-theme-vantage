@@ -690,6 +690,22 @@ function displayedRates(sample, shown) {
 	return out;
 }
 
+/* The collector ages its last report in whole seconds. A slow poll
+   can receive that same report again, with a little delivery jitter.
+   Keep one observation time per AP, in browser and chart time. */
+function apSamples(aps, raw, now, at, previous) {
+	var out = Object.create(null);
+	aps.forEach(function(a) {
+		if (a.state !== 'ok' || a.age == null || typeof raw.collectorAt !== 'number') return;
+		var t = raw.collectorAt - a.age * 1000, old = previous && previous[a.id];
+		/* The local poll may have finished before the collector. */
+		if (!isFinite(t) || t < 0 || t > Date.now()) return;
+		var earliest = typeof raw.collectorAsked === 'number' ? raw.collectorAsked - a.age * 1000 : t;
+		out[a.id] = old && earliest <= old.time + 1000 ? old : { time: t, chart: at - (now - t) };
+	});
+	return out;
+}
+
 /* Order the reads when dispatched. A slow reply can land after a newer
    sample, and the device and browser clocks need not agree. */
 function readOrder(view) {
@@ -1836,10 +1852,13 @@ return view.extend(Object.assign({
 		m.radios.forEach(function(r) { if (st.radioRates[r.id]) self.pushNet(r.id, at, st.radioRates[r.id]); });
 
 		/* per-station history */
+		st.apSamples = apSamples(m.accessPoints, raw, now, at, st.apSamples);
 		m.clients.forEach(function(c) {
+			var sample = c.ap && st.apSamples[c.ap.id];
+			if (c.ap && !sample) return;
 			var h = st.clientHist[c.mac] || (st.clientHist[c.mac] = []);
 			var r = st.staRates[c.mac];
-			series.push(h, [ at, c.signal != null ? -c.signal : NaN, r ? r.tx : NaN, r ? r.rx : NaN ], 10 * 60 * 1000, 150);
+			series.push(h, [ sample ? sample.chart : at, c.signal != null ? -c.signal : NaN, r ? r.tx : NaN, r ? r.rx : NaN ], 10 * 60 * 1000, 150);
 		});
 		/* shown from here on: the client lane's rates where it rates (the
 		   sums and histories above keep this poll's) */
@@ -1993,10 +2012,15 @@ return view.extend(Object.assign({
 	   entries to list, who is on its ports is not known, and nobody is
 	   said to be offline. */
 	markOffline: function(m, raw, now) {
-		var aliases = this.aliases || {}, seen = this.st.named;
+		var aliases = this.aliases || {}, seen = this.st.named, samples = this.st.apSamples || {};
 		if (now != null) {
 			m.clients.concat(m.wiredHosts).forEach(function(c) {
-				if (aliases[c.mac]) seen[c.mac] = { at: now - (typeof c.port === 'string' && c.seen > 0 ? c.seen * 1000 : 0), ip: (c.ips && c.ips[0]) || null };
+				if (!aliases[c.mac]) return;
+				var sample = c.ap && samples[c.ap.id];
+				var t = c.ap ? (sample ? sample.time : null) : now - (typeof c.port === 'string' && c.seen > 0 ? c.seen * 1000 : 0);
+				if (c.ap && seen[c.mac] && seen[c.mac].at != null && (t == null || t < seen[c.mac].at)) return;
+				seen[c.mac] = { at: t, ip: (c.ips && c.ips[0]) || null };
+				if (c.ap) seen[c.mac].ap = c.ap.id;
 			});
 			Object.keys(seen).forEach(function(mac) { if (!aliases[mac]) delete seen[mac]; });
 		}
@@ -2004,6 +2028,18 @@ return view.extend(Object.assign({
 		m.wiredPartial = !!((raw && (raw.wiredPartial || raw.fdbCrowded)) || m.neighFull);
 		m.clientsPartial = !!(m.wifiMissing || m.wiredPartial || (raw && raw.clientsPartial));
 		if (m.clientsPartial) m.offline = [];
+		/* Only a later, complete report from the AP that last saw the
+		   device can establish its absence. Other lists still stand. */
+		var covered = Object.create(null);
+		(m.accessPoints || []).forEach(function(a) {
+			if (a.state === 'ok' && !a.incomplete && samples[a.id]) covered[a.id] = samples[a.id].time;
+		});
+		m.offline = m.offline.filter(function(c) {
+			var s = seen[c.mac];
+			if (!s || !s.ap || (covered[s.ap] != null && (s.at == null || covered[s.ap] > s.at))) return true;
+			m.clientsPartial = true;
+			return false;
+		});
 		m.offline.forEach(function(c) {
 			var s = seen[c.mac];
 			c.lastSeen = s ? s.at : null;

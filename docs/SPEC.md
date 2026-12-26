@@ -2147,7 +2147,16 @@ dashboard package itself stays read-only.
   fullest report takes now (about 130,500 bytes), so that a field an
   access point adds later is not refused; a router of 1.1.0 or 1.1.1
   refuses a report over 131,072 bytes, so what an access point sends
-  must stay under that while such routers are about. The call takes nothing from
+  must stay under that while such routers are about. A single optional
+  `incomplete: true` marks a failed radio or station read or a capped
+  station list. The collector also marks full legacy lists and any list
+  it clips to the 1,024-station response limit. A missing or incomplete
+  report cannot mark a named client last seen there offline. Repeating
+  a cached AP report adds no history point and keeps its observation
+  time for Last seen. Rates use consecutive readings on the same station
+  interface or the same exclusively owned wired port, with no known
+  reboot or association reset between them.
+  The call takes nothing from
   its caller: the method names one field, the session rpcd adds to a
   request that comes from a browser (ucode's ubus turns away a call that
   carries a field its method does not name), and never reads it.

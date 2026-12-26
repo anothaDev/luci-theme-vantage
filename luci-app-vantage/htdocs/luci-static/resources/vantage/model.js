@@ -1112,6 +1112,11 @@ return baseclass.extend({
 			};
 			if (state === 'ok') {
 				var nodeOf = Object.create(null), seen = Object.create(null);
+				/* Older APs did not flag capped reports. The collector can
+				   hold its last answer past a fetch interval + timeout (10 + 15 s). */
+				if (rep.incomplete === true || x.error || a.age == null || a.age > 25 ||
+				    arr(rep.stations).length >= MAX_AP_STATIONS || total + arr(rep.stations).length > MAX_REMOTE_STATIONS)
+					a.incomplete = true;
 				arr(rep.macs).slice(0, MAX_AP_OWN).forEach(function(v) { var o = unicast(v); if (o && a.macs.indexOf(o) < 0) a.macs.push(o); });
 				arr(rep.ssids).slice(0, MAX_AP_SSIDS).forEach(function(s) {
 					s = obj(s);

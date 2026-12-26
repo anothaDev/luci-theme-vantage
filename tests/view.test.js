@@ -3188,6 +3188,46 @@ const hall = (extra, report) => Object.assign({ id: AP_ID, name: 'ap-hall', addr
 	stations: [ { mac: '00:00:5e:00:53:21', ifname: 'phy1-ap0', signal: -88, rxRate: 72200, txRate: 144400, rx: 8000, tx: 64000, connected: 60 } ],
 	wired: [ { mac: '00:00:5e:00:53:31', port: 'lan2', speed: 1000 }, { mac: '00:00:5e:00:53:41', port: 'lan3', speed: 100, rx: 4000, tx: 9000 } ] }, report) }, extra);
 
+test('paired access points: repeat reports keep one observation and lost coverage does not disconnect a named client', () => withFakeDom(() => {
+	const old = Date.now, saved = global.L, start = 1800000000000;
+	const mac = '00:00:5e:00:53:21', host = '00:00:5e:00:53:31', local = '00:00:5e:00:53:05';
+	const self = Object.assign(Object.create(dview), { resolveMore() {}, saveStore() {}, aliases: {
+		[mac]: { name: 'Phone' }, [host]: { name: 'Printer' }, [local]: { name: 'Local' }
+	} });
+	let tick = start;
+	Date.now = () => tick;
+	global.L = { env: {}, url: (...p) => '/' + p.join('/') };
+	function poll(ms, ap, took = ms, asked = took) {
+		tick = start + ms;
+		return self.ingest({ at: tick, started: tick, info: { uptime: 100 + ms / 1000 },
+			collector: ap ? { aps: [ ap ] } : null, collectorAt: start + took, collectorAsked: start + asked, wifi: {}, assoc: {}, devs: {}, ifaces: [] });
+	}
+	try {
+		self.initState({ raw: {} });
+		poll(0, hall({ age: 0 }));
+		poll(5000, hall({ age: 0 }), 0);
+		poll(8500, hall({ age: 5 }), 8500, 5000);
+		poll(30150, hall({ age: 30, error: 'timeout' }));
+		poll(60000, hall({ age: 60, error: 'timeout' }));
+		assert.deepEqual(self.st.clientHist[mac].map(p => p[0]), [ start ], 'the same report, including subsecond jitter');
+		assert.deepEqual([ self.st.named[mac].at, self.st.named[host].at ], [ start, start ]);
+		const gone = poll(65000, hall({ age: 65, state: 'offline', error: 'timeout', report: null }));
+		assert.deepEqual(gone.offline.map(c => c.mac), [ local ], 'keep ordinary local offline entries');
+		assert.equal(gone.clientsPartial, true);
+		assert.doesNotMatch(self.drawerClient(mac).body[0].textContent, /Not connected|not associated/);
+		assert.deepEqual(poll(70000, null).offline.map(c => c.mac), [ local ]);
+		const partial = poll(75000, hall({ age: 1 }, { incomplete: true, stations: [] }));
+		assert.ok(!partial.offline.some(c => c.mac === mac));
+		assert.equal(self.st.named[host].at, start + 74000);
+		const fresh = poll(85000, hall({ age: 2 }, { stations: [] }));
+		assert.equal(fresh.offline.find(c => c.mac === mac).lastSeen, start);
+		assert.equal(fresh.clientsPartial, false);
+		poll(95000, hall({ age: 1 }));
+		assert.equal(self.st.clientHist[mac].at(-1)[0], start + 94000);
+		assert.equal(self.st.named[mac].at, start + 94000);
+	} finally { Date.now = old; global.L = saved; }
+}));
+
 function hero(m) {
 	const self = Object.create(dview);
 	self.m = m;

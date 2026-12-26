@@ -2335,7 +2335,7 @@ const REPORT_PINS = [
 	/* one iwinfo call an interface, and no more of them a report than it could list networks and VLAN interfaces */
 	[ '\\bclassified\\b', [
 		'let ssids = [], stations = [], radios = {}, vlans = [], asked = [], listed = {}, classified = 0;',
-		'if (classified >= MAX_SSIDS + MAX_VLANS)',
+		'if (classified >= MAX_SSIDS + MAX_VLANS) {',
 		'classified++;'
 	] ],
 	[ '\\[\\s*[\'"]', [
@@ -2355,6 +2355,8 @@ function checkReportSource(src) {
 		assert.equal([ ...src.matchAll(new RegExp('\\b' + name + '\\s*=(?!=)', 'g')) ].length, 1, name + ' is defined once and never assigned');
 	}
 	checkPins(src, 'the report', REPORT_PINS);
+	assert.ok(src.includes('\n\tif (classified >= MAX_SSIDS + MAX_VLANS) {\n\t\tincomplete = true;\n\t\tcontinue;\n\t}\n\n\tclassified++;\n'),
+		'mark the report and skip the capped device before asking iwinfo');
 	/* the listeners are asked about before any other call, and the answer ends the run before anything is read */
 	assert.ok(src.includes('\nif (!ubus)\n\texit(1);\n'), 'no ubus, no report');
 	assert.ok(src.includes('\nlet services = ubus.call(\'service\', \'list\');\n\nif (type(services?.dropbear?.instances) != \'object\' || vaps.forced_listener(services))\n\texit(1);\n\nlet board = '), 'the listeners first, then the device');
@@ -2404,7 +2406,8 @@ test('add-on: the report reads and prints, and changes nothing but its own lock 
 		'OpenWrt\'s own dropbear service asked about alone': reportSrc.replace('let services = ubus.call(\'service\', \'list\');', 'let services = ubus.call(\'service\', \'list\', { name: \'dropbear\' });'),
 		'procd asked a second time': reportSrc.replace('\nlet board = ubus.call(', '\nlet again = ubus.call(\'service\', \'list\', { name: \'dropbear\' });\nlet board = ubus.call('),
 		'the device read before the listeners': reportSrc.replace('\nlet board = ubus.call(\'system\', \'board\'), info = ubus.call(\'system\', \'info\');\n', '\n').replace('\nlet services = ', '\nlet board = ubus.call(\'system\', \'board\'), info = ubus.call(\'system\', \'info\');\nlet services = '),
-		'no bound on the interfaces asked about': reportSrc.replace('\tif (classified >= MAX_SSIDS + MAX_VLANS)\n\t\tcontinue;\n\n', ''),
+		'no bound on the interfaces asked about': reportSrc.replace('\tif (classified >= MAX_SSIDS + MAX_VLANS) {\n\t\tincomplete = true;\n\t\tcontinue;\n\t}\n\n', ''),
+		'capped interfaces still probed': reportSrc.replace('\t\tincomplete = true;\n\t\tcontinue;', '\t\tincomplete = true;'),
 		'an interface asked about and not counted': reportSrc.replace('\tclassified++;\n\n', ''),
 		'a lock that waits': reportSrc.replace('lock.lock(\'xn\')', 'lock.lock(\'x\')'),
 		'a directory made elsewhere': add('mkdir(\'/etc/vantage-report\', 0700);'),

@@ -255,7 +255,9 @@ var METHODS = {
 		if (c && c.offline) return this.drawerOffline(c);
 		if (!c) return {
 			title: [ E('span', { 'class': 'vt-drawer-name' + (names.normMac(mac) ? ' vt-sens' : '') }, [ names.normMac(mac) ? fmt.mac(mac) : _('Unknown device', 'vantage') ]) ],
-			body: [ E('div', { 'class': 'vt-empty' }, [ icon('wifi'), E('p', { 'class': 'vt-empty-title' }, [ _('Not connected') ]), E('p', {}, [ _('This station is not associated right now.') ]) ]) ]
+			body: [ E('div', { 'class': 'vt-empty' }, [ icon('wifi'),
+				E('p', { 'class': 'vt-empty-title' }, [ this.m.clientsPartial ? _('Client list incomplete') : _('Not connected') ]),
+				E('p', {}, [ this.m.clientsPartial ? _('Some devices may be missing') : _('This station is not associated right now.') ]) ]) ]
 		};
 
 		var r = c.gone ? null : st.staRates[c.mac], hist = st.clientHist[c.mac] || [];

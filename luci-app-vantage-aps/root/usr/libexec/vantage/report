@@ -15,7 +15,7 @@
 // this device that takes root runs a command of its own: a router's key
 // would run that there, and the router is to see that something is wrong.
 //
-//   { v: 1, name, model, uptime, mac, macs: [ mac ],
+//   { v: 1, name, model, uptime, mac, macs: [ mac ], [incomplete: true,]
 //     ssids:    [ { ifname, bssid, ssid, freq, channel[, htmode, txpower] } ],
 //     stations: [ { mac, ifname, signal, rx_rate, tx_rate, rx_bytes, tx_bytes, connected,
 //                    rx_phy, tx_phy[, tx_packets, tx_retries, tx_failed] } ],
@@ -234,6 +234,9 @@ let board = ubus.call('system', 'board'), info = ubus.call('system', 'info');
 // mode, is a Wi-Fi port for the wired hosts below
 let ssids = [], stations = [], radios = {}, vlans = [], asked = [], listed = {}, classified = 0;
 let devs = ubus.call('iwinfo', 'devices')?.devices;
+// Keep positive observations. A failed or truncated list cannot prove
+// a departure. One flag for the report fits the v1 parser budget.
+let incomplete = type(devs) != 'array';
 
 for (let dev in ((type(devs) == 'array') ? devs : [])) {
 	dev = netdev(dev);
@@ -249,27 +252,38 @@ for (let dev in ((type(devs) == 'array') ? devs : [])) {
 	// whatever order iwinfo names the interfaces in. One iwinfo call an
 	// interface, and as many a report as it could list of both at most,
 	// whatever the interfaces are
-	if (classified >= MAX_SSIDS + MAX_VLANS)
+	if (classified >= MAX_SSIDS + MAX_VLANS) {
+		incomplete = true;
 		continue;
+	}
 
 	classified++;
 
 	let i = ubus.call('iwinfo', 'info', { device: dev });
 
-	if (type(i) != 'object')
+	if (type(i) != 'object' || type(i.mode) != 'string') {
+		incomplete = true;
 		continue;
+	}
 
 	// an interface of a network's VLAN: its network is looked up below,
 	// once they are all known
 	if (i.mode == 'Master (VLAN)') {
 		if (length(vlans) < MAX_VLANS)
 			push(vlans, { dev, bssid: norm_mac(i.bssid) });
+		else
+			incomplete = true;
 
 		continue;
 	}
 
-	if (i.mode != 'Master' || length(ssids) >= MAX_SSIDS)
+	if (i.mode != 'Master')
 		continue;
+
+	if (length(ssids) >= MAX_SSIDS) {
+		incomplete = true;
+		continue;
+	}
 
 	push(ssids, { ifname: dev, bssid: norm_mac(i.bssid), ssid: text(i.ssid, 32),
 		freq: int_in(i.frequency, 1, 100000), channel: int_in(i.channel, 1, 255),
@@ -284,6 +298,8 @@ for (let v in vlans) {
 
 	if (length(of) == 1)
 		push(asked, { dev: v.dev, ifname: of[0].ifname });
+	else
+		incomplete = true;
 }
 
 // the stations iwinfo lists on each, a MAC once. All of them, as this
@@ -320,7 +336,12 @@ for (let q in asked) {
 	let a = ubus.call('iwinfo', 'assoclist', { device: dev })?.results;
 	let rows = [], macs = [], dry = true;
 
-	for (let s in ((type(a) == 'array') ? a : [])) {
+	if (type(a) != 'array') {
+		incomplete = true;
+		continue;
+	}
+
+	for (let s in a) {
 		let m = (type(s) == 'object') ? norm_mac(s.mac) : null;
 
 		if (!m)
@@ -340,8 +361,10 @@ for (let q in asked) {
 	for (let s in rows) {
 		let m = norm_mac(s.mac), had = listed[m], sure = (s.authorized === true);
 
-		if (!had && length(stations) >= MAX_STATIONS)
+		if (!had && length(stations) >= MAX_STATIONS) {
+			incomplete = true;
 			continue;
+		}
 
 		let c = (dry && type(got) == 'object' && type(got[m]) == 'object') ? got[m] : {};
 		let rb = int_in(dry ? c.rx_bytes : s.rx?.bytes, 0, MAX_BYTES), tb = int_in(dry ? c.tx_bytes : s.tx?.bytes, 0, MAX_BYTES);
@@ -486,5 +509,5 @@ print(sprintf('%J', {
 	model: text(board?.model, 64),
 	uptime: int_in(info?.uptime, 0, 0x7fffffff),
 	mac: self, macs: slice(sort(keys(own)), 0, MAX_OWN),
-	ssids, stations, ports, wired
+	ssids, stations, ports, wired, ...(incomplete ? { incomplete: true } : {})
 }), '\n');
