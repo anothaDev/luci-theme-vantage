@@ -1920,6 +1920,18 @@ test('other lines: the uplink drawer shows the line asked for, its rates and rou
 	});
 });
 
+test('uplink drawer: neither family hides the other gateway or route metric on a dual-stack line (#344)', () => withDom(() => {
+	const self = Object.create(view);
+	const wan = LINE('wan', 'eth1', 10);
+	wan.gateway = '203.0.113.1';
+	wan.families = [ { family: 4, gateway: wan.gateway, metric: 10 }, { family: 6, gateway: 'fe80::1', metric: 1024 } ];
+	self.m = { uplink: wan, uplinks: [ wan, LINE('backup', 'eth2', 20) ] };
+	self.st = { uplinkRate: null, devRates: {}, hist: { net: {} } };
+	const shown = texts({ children: self.drawerUplink('').body });
+	assert.ok(shown.includes('fe80::1') && shown.includes(wan.gateway), 'both gateways');
+	assert.ok(shown.some(x => /IPv4 10.*IPv6 1024/.test(x)), 'both route preferences');
+}));
+
 test('uplink drawer: the delegated IPv6 prefix among the addresses, as text; no row where there is none', () => {
 	const self = Object.create(view);
 	const wan = LINE('wan', 'eth1', 10);
@@ -3260,6 +3272,33 @@ test('paired access points: an unnamed client drawer waits for complete coverage
 			assert.match(status(), /Not connected/);
 		}
 	} finally { Date.now = old; global.L = saved; }
+}));
+
+test('network path: visible family facts stay tied to their link and all identifiers are sensitive (#344)', () => withFakeDom(() => {
+	const self = Object.create(dview);
+	const line = { iface: 'fiber', families: [
+		{ family: 4, iface: 'fiber', addresses: [ '203.0.113.2/24' ], prefixes: [], gateway: '203.0.113.1', dns: [ '192.0.2.53' ], proto: 'dhcp', uptime: 125 },
+		{ family: 6, iface: 'fiber6', addresses: [ '2001:db8:1::a/64' ], prefixes: [ '2001:db8:2::/56' ], gateway: 'fe80::1', dns: [ '2001:db8::53' ], proto: 'dhcpv6', uptime: 67 }
+	] };
+	const e = self.el = { upstream: new FNode('div'), connections: new FNode('span'), connectionValue: new FNode('b'), connectionBar: new FNode('span') };
+	self.m = { uplinks: [ line, { iface: 'backup', families: [ { ...line.families[0], iface: 'backup', addresses: [ '198.51.100.1/24' ] } ] } ] };
+	self.connections = { count: 225, max: 200 };
+	self.paintUpstreams();
+	const rows = e.upstream.find('vt-upstream');
+	assert.equal(rows.length, 3);
+	assert.match(rows[0].textContent, /IPv4.*203\.0\.113\.2\/24/);
+	assert.match(rows[1].textContent, /IPv6.*2001:db8:1::a\/64.*2001:db8:2::\/56/);
+	assert.match(rows[2].textContent, /backup.*198\.51\.100\.1/);
+	for (const text of [ 'fiber', 'fiber6', 'backup', '203.0.113.2', '2001:db8:1::a', '2001:db8:2::', 'fe80::1', '192.0.2.53', '2001:db8::53' ])
+		assert.ok(e.upstream.find('vt-sens').some(n => n.textContent.includes(text)), text);
+	assert.equal(e.connectionValue.textContent, '225 / 200');
+	assert.equal(e.connectionBar.style.width, '100.00%');
+	self.connections = null;
+	self.m.uplinks = [];
+	self.paintUpstreams();
+	assert.equal(e.connections.hidden, true);
+	assert.equal(e.upstream.hidden, true);
+	assert.equal(e.upstream.textContent, '');
 }));
 
 function hero(m) {

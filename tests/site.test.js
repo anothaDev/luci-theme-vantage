@@ -12,6 +12,19 @@ const root = path.join(__dirname, '..');
 const out = buildSite(path.join(mkTmp('vantage-site-'), 'luci-theme-vantage')).out;
 const read = file => fs.readFileSync(path.join(out, file), 'utf8');
 
+test('Pages: the demo grants the upstream summary both aggregate counters and routes both families', () => {
+	const win = {};
+	new Function('window', 'Date', read('demo/demo-data.js'))(win, Date);
+	const call = (obj, method, args) => win.VantageDemoData.call('home', obj, method, args);
+	assert.deepEqual(call('session', 'access')[1]['access-group']['luci-mod-status-index'], [ 'read' ]);
+	const readCount = name => call('file', 'read', { path: '/proc/sys/net/netfilter/nf_conntrack_' + name });
+	assert.equal(readCount('count')[1].data.trim(), '412');
+	assert.equal(readCount('max')[1].data.trim(), '4096');
+	assert.deepEqual(call('file', 'read', { path: '/proc/net/nf_conntrack' }), [ 6 ]);
+	const main = load('vantage.model').resolveUplink(call('network.interface', 'dump')[1].interface, {});
+	assert.deepEqual(main.families.map(x => x.family), [ 4, 6 ]);
+});
+
 test('Pages: the wired demo supplies usable traffic counters and a conclusive no-switch reply', () => {
 	const model = load('vantage.model'), win = {};
 	let t = 1800000000000;

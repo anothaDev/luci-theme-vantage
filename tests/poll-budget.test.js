@@ -22,13 +22,13 @@ async function dashboard(scenario, low, run, setup) {
 		c.calls.push({ object, method, params });
 		/* No add-ons, an AP with two radios and three networks, or a
 		   router with a switch and a second WAN. */
-		if (object === 'session') return params.object ? false : { ubus: {} };
+		if (object === 'session' && (params.object || scenario !== 'summary')) return params.object ? false : { ubus: {} };
 		const req = { params: [ '', object, method, params ] };
 		const poll = 1 + c.t / 5;
 		const state = { baseS: start / 1000 - 5, tick: poll };
 		const { result } = handleUbus(req, state, { scenario, poll });
 		let answer = result.length === 1 ? result[0] : result[1];
-		if (object === 'file') answer = { data: 'cpu  ' + (5000 + c.t * 25) + ' 0 0 ' + (8000 + c.t * 75) + ' 0 0 0 0\n' };
+		if (object === 'file' && params.path === '/proc/stat') answer = { data: 'cpu  ' + (5000 + c.t * 25) + ' 0 0 ' + (8000 + c.t * 75) + ' 0 0 0 0\n' };
 		if (object.startsWith('hostapd.'))
 			answer = method === 'get_clients' ? { clients: {} } : { bssid: '02:00:5e:10:00:01' };
 		if (scenario === 'ap' && method === 'wireless') {
@@ -83,6 +83,23 @@ test('poll budget: active two-radio dashboard, measured CPU and uplink, no fast 
 		assert.deepEqual(v.st.uplinkRate, { rx: 3520000, tx: 928000 });
 		assert.equal(calls.filter(r => r.params.name === 'eth1').length, low ? 0 : 30);
 		assert.equal(calls.length, low ? 106 : 264);
+	});
+});
+
+test('network summary: connection reads follow the full scheduler and stop for hidden paths (#344)', async () => {
+	for (const low of [ false, true ]) await dashboard('summary', low, async (c, v) => {
+		const reads = [], counts = [ 'count', 'max' ].map(x => '/proc/sys/net/netfilter/nf_conntrack_' + x);
+		assert.deepEqual(v.connections, { count: 412, max: 4096 });
+		for (let s = 1; s <= 150; s++) {
+			v.hiddenHero = s > 60 && s <= 120;
+			const calls = await c.step(s);
+			const paths = calls.filter(r => r.object === 'file' && r.params.path !== '/proc/stat').map(r => r.params.path);
+			if (paths.length) {
+				assert.deepEqual(paths, counts);
+				reads.push(s);
+			}
+		}
+		assert.deepEqual(reads, low ? [ 30, 60, 150 ] : [ 15, 30, 45, 60, 125, 140 ]);
 	});
 });
 

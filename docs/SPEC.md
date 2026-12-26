@@ -1266,6 +1266,17 @@ percent smaller than the text around it so it looks the same size.
   rate shows it ↓ and ↑ (a radio and the Wired node too, as a port and
   an access point do), "idle" when nothing moves and a dash before the
   first counters.
+- **Network path, upstream summary** (#344). Below the diagram, list
+  the address, delegated IPv6 prefix, protocol, uptime, gateway and
+  DNS servers available for each routed address family on each line.
+  Keep the IPv6 companion's own settings. The gateway node opens
+  details. The Uplink health card goes to Network → Interfaces.
+  The heading shows the device's active connections and limit once,
+  even on multi-WAN. The slow poll reads both at most every 15 seconds
+  (30 seconds in Low-power mode), skips hidden paths after layout and
+  backs off a minute when either counter is unavailable. Omit the
+  count without the grant or a valid pair. Hide details covers the
+  interface names, addresses, prefixes, gateways and DNS servers.
 - **Network path, compact** (#157): under "Customize", beside the chart
   style, "Network path" picks Full (the default: the path's cards as
   they are) or "Compact, one line each", saved as the chart style
@@ -1585,7 +1596,11 @@ percent smaller than the text around it so it looks the same size.
   runs `swconfig dev <switch> show`, the switch name quoted; the view asks
   at most every 30 s for a switch used by an uplink or with hosts behind
   it); no
-  `file.exec`.
+  `file.exec`. For active connections the dashboard checks the
+  session's `luci-mod-status-index` read group before using LuCI's
+  grants for `/proc/sys/net/netfilter/nf_conntrack_count` and
+  `/proc/sys/net/netfilter/nf_conntrack_max`. The app grants neither
+  file. The browser does not request the connection table.
   `luci-app-vantage-rdns` (read, optional): `network.rrdns lookup`, kept
   apart because its caller chooses the DNS server and port; the view
   checks the grant and skips reverse DNS without it.

@@ -23,7 +23,8 @@
  *   function libiwinfo has for its NL80211 backend only, so on any other
  *   (MediaTek's mtwifi in the mt798x builds) the call kills rpcd (#124);
  *   the noise floor comes from luci.vantage survey instead;
- * - `file` is limited to the `read` method on /proc/stat: no exec, write,
+ * - the app grants only file.read on /proc/stat. Two aggregate reads
+ *   under LuCI's own status group are pinned separately. No exec, write,
  *   remove, list or stat, no cgi-io;
  * - uci is readable for `vantage` only and writable by nobody: no uci
  *   add/set/delete/commit/... method and no `uci` write list in any group;
@@ -355,7 +356,11 @@ const TILE_HELPER = "var tileCalls = {};\nfunction tileCall(id) {\n\tvar obj = '
 	"\tif (!tileCalls[obj]) tileCalls[obj] = rpc.declare({ object: obj, method: 'status', expect: { '': {} }, reject: true, nobatch: true });\n\treturn tileCalls[obj]();\n}\n";
 const TILE_ACLS = "var callAcls = rpc.declare({ object: 'session', method: 'access', expect: { '': {} } });";
 /* where the ids come from, and the one call: in askTiles and askTile */
-const TILE_FROM_ACL = "\t\tif (!this.tilesMay) this.tilesMay = callAcls().then(tileIds, function() { self.tilesMay = null; return []; });\n";
+const TILE_FROM_ACL = "\t\tif (!this.tilesMay) this.tilesMay = callAcls().then(function(acl) {\n" +
+	"\t\t\tvar status = acl && acl['access-group'] && acl['access-group']['luci-mod-status-index'];\n" +
+	"\t\t\tself.statusRead = Array.isArray(status) && status.indexOf('read') >= 0;\n" +
+	"\t\t\treturn tileIds(acl);\n" +
+	"\t\t}, function() { self.tilesMay = null; return []; });\n";
 const TILE_ASK = '\t\ts.call = tileCall(id).then(';
 /* ...and whole: tileIds reads the ACL's ubus part and nothing else; the
    ids it gives, as they are, are the only ones askTile is called with
@@ -377,6 +382,16 @@ const TILE_ASK_HEAD = TILE_ASK_DEF + "\n\t\tvar self = this, ts = this.tileState
 	"\t\tif (s.off || s.call) return null;\n\t\tif (s.wait && now >= s.wait.from && now < s.wait.until) return null;\n" +
 	"\t\tif (s.answered && this.tileHidden(id)) return null;\n\t\tvar asked = Date.now();\n" + TILE_ASK;
 const READ_FILES = { '/proc/stat': [ 'read' ] };
+/* The app ACL grants neither path. Only this one pair, under the
+   status group read above, may use LuCI's own grants. */
+const STATUS_READS = "\t\treturn Promise.all([\n" +
+	"\t\t\tL.resolveDefault(callRead('/proc/sys/net/netfilter/nf_conntrack_count'), null),\n" +
+	"\t\t\tL.resolveDefault(callRead('/proc/sys/net/netfilter/nf_conntrack_max'), null)\n" +
+	"\t\t]).then(function(r) {";
+const STATUS_GUARD = "\taskConnections: function(now) {\n" +
+	"\t\tvar self = this, age = now - this.connectionAt;\n" +
+	"\t\tif (!this.statusRead || this.hiddenHero || this.connectionBusy) return null;\n" +
+	"\t\tif (age >= 0 && age < (this.connections ? 15000 : 60000)) return null;\n";
 const RDNS_UBUS = { 'network.rrdns': [ 'lookup' ] };
 const WRITE_UBUS = { 'luci.vantage': [ 'set_alias', 'set_port', 'set_quiet' ] };
 const OBJECT_GLOBS = new Set([ 'hostapd.*' ]);
@@ -931,6 +946,12 @@ test('every declared call is granted and every grant is used', () => {
 function callProblems(srcs) {
 	const out = [];
 	for (const { file, text } of srcs) {
+		const dash = file.endsWith('/view/vantage/overview.js');
+		const at = dash ? text.indexOf(STATUS_READS) : -1;
+		if (dash && (at < 0 || !text.includes(TILE_FROM_ACL) || !text.includes(STATUS_GUARD) ||
+			text.indexOf(STATUS_GUARD) > at || text.indexOf('\n\t},', text.indexOf(STATUS_GUARD)) < at ||
+			(text.match(/\bstatusRead\b/g) || []).length !== 2))
+			out.push(file + ': status reads must be guarded by the session read grant');
 		/* a declared function is local to its file: check each file
 		   against its own declarations, read from its own text, so two
 		   files declaring the same name cannot vouch for each other */
@@ -945,7 +966,8 @@ function callProblems(srcs) {
 				const arg = m[2].trim();
 				if (d.obj === 'uci' && arg !== (file.endsWith(FIREWALL_VIEW) ? "'firewall'" : "'vantage'"))
 					out.push(`${file}: ${v}(${arg}) (uci ${d.method})`);
-				if (d.obj === 'file' && !(/^'[^']+'$/.test(arg) && Object.prototype.hasOwnProperty.call(READ_FILES, arg.slice(1, -1))))
+				const status = at >= 0 && v === 'callRead' && m.index > at && m.index < at + STATUS_READS.length;
+				if (d.obj === 'file' && !status && !(/^'[^']+'$/.test(arg) && Object.prototype.hasOwnProperty.call(READ_FILES, arg.slice(1, -1))))
 					out.push(`${file}: ${v}(${arg}) not a literal granted path`);
 			}
 		}
@@ -1020,6 +1042,17 @@ function requireProblems(srcs) {
 
 test('uci calls name the vantage config; file.read names a granted path; declared calls are only called directly', () => {
 	assert.deepEqual(callProblems(sources), []);
+});
+
+test('only the two status aggregates can use LuCI file grants, under the status read group', () => {
+	for (const edit of [
+		s => s.replace('!this.statusRead || ', ''),
+		s => s.replace("['luci-mod-status-index']", "['luci-app-vantage']"),
+		s => s.replace('/proc/sys/net/netfilter/nf_conntrack_count', '/proc/net/nf_conntrack'),
+		s => s.replace('/proc/sys/net/netfilter/nf_conntrack_max', '/proc/sys/net/netfilter/nf_conntrack_acct'),
+		s => s + "\ncallRead('/proc/sys/net/netfilter/nf_conntrack_count');",
+		s => s + '\nthis.statusRead = true;'
+	]) assert.ok(callProblems(mutate('view/vantage/overview.js', edit)).length);
 });
 
 test('the firewall overview requires only its pinned modules; no app file loads other configs through LuCI', () => {
@@ -1349,7 +1382,7 @@ test('negative controls: another form, object, method or argument of the provide
 		[ 'a provider object named elsewhere', add(DASH, "var callT = rpc.declare({ object: 'vantage.tile.dns', method: 'status' });"), /overview\.js: var callT = rpc\.declare\(\{ object: 'vantage\.tile\.dns'/ ],
 		[ 'the ACL asked about an object', edit(TILE_ACLS, TILE_ACLS.replace("method: 'access',", "method: 'access', params: [ 'scope', 'object' ],")), /overview\.js: var callAcls = .*params|0 declares of the session's ACL/ ],
 		[ 'the ACL read twice', add(DASH, 'callAcls();'), /overview\.js: callAcls\(\)/ ],
-		[ 'the ACL with an argument', edit('callAcls().then(tileIds', "callAcls('ubus').then(tileIds"), /overview\.js: callAcls\('ubus'\)/ ],
+		[ 'the ACL with an argument', edit('callAcls().then(function(acl)', "callAcls('ubus').then(function(acl)"), /overview\.js: callAcls\('ubus'\)/ ],
 		[ 'another session method', add(DASH, "var callSess = rpc.declare({ object: 'session', method: 'get' });"), /overview\.js: var callSess = /],
 		[ 'the helper\'s declares filled elsewhere', add(DASH, "tileCalls['vantage' + '.tile.dns'] = callRead;"), /overview\.js: tileCalls used outside the helper/ ],
 		[ 'the id check changed', add(DASH, 'TILE_OBJ.test = function() { return true; };'), /overview\.js: TILE_OBJ\.test = function/ ]
