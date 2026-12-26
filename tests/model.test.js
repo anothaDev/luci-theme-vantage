@@ -185,6 +185,12 @@ test('resolveUplink: router prefers wan, DSA offload uses conduit', () => {
 		eth0: { statistics: { rx_bytes: 0, tx_bytes: 1460972661 } }
 	});
 	assert.equal(ipq.statsDev, 'wan', 'blind RX conduit keeps DSA wan counters');
+	for (const statistics of [ undefined, {}, { tx_bytes: 5000 }, { rx_bytes: 100, tx_bytes: -1 }, { rx_bytes: NaN, tx_bytes: 100 } ]) {
+		const port = { devtype: 'dsa', 'hw-tc-offload': true, conduit: 'eth0', statistics: { rx_bytes: 50000, tx_bytes: 12000 } };
+		const mixed = model.resolveUplink(wanIfs, { wan: port, eth0: { statistics } });
+		assert.equal(mixed.statsDev, 'wan', 'an unusable conduit cannot displace two good port counters');
+		assert.deepEqual(mixed.stats, port.statistics);
+	}
 
 	/* symmetric blind TX conduit also keeps DSA wan counters */
 	const blindTx = model.resolveUplink(wanIfs, {

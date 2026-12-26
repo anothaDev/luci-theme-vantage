@@ -311,6 +311,15 @@ function prefixes(list) {
 	});
 	return out;
 }
+function bytePair(s) {
+	return !!s && finite(s.rx_bytes) && finite(s.tx_bytes) && s.rx_bytes >= 0 && s.tx_bytes >= 0;
+}
+
+function blindCounter(parent, port) {
+	return parent && port && ((num(parent.rx_bytes) === 0 && num(port.rx_bytes) > 0) ||
+		(num(parent.tx_bytes) === 0 && num(port.tx_bytes) > 0));
+}
+
 /* Two lines on DSA ports of one switch: the conduit carries both (and
    the other ports), so each keeps its own port's counters. */
 function ownConduits(lines) {
@@ -740,8 +749,7 @@ return baseclass.extend({
 		var phys = (vlanParent && devs[vlanParent]) || counted || d;
 		if (vlanParent && devs[vlanParent] && devs[vlanParent]['hw-tc-offload']) {
 			var ps = devs[vlanParent].statistics, vs = counted && counted.statistics;
-			if (ps && finite(ps.rx_bytes) && finite(ps.tx_bytes) && ps.rx_bytes >= 0 && ps.tx_bytes >= 0 &&
-				!(vs && ((!ps.rx_bytes && num(vs.rx_bytes) > 0) || (!ps.tx_bytes && num(vs.tx_bytes) > 0)))) {
+			if (bytePair(ps) && !blindCounter(ps, vs)) {
 				statsDev = vlanParent;
 				counted = devs[vlanParent];
 			}
@@ -751,8 +759,8 @@ return baseclass.extend({
 		   blind in a direction the port is actively counting (e.g. IPQ60xx, #266). */
 		if (!under && d && d.devtype === 'dsa' && d['hw-tc-offload'] && d.conduit && devs[d.conduit]) {
 			var cs = devs[d.conduit].statistics, ws = d.statistics;
-			var blind = !!(cs && ws && ((num(cs.rx_bytes) === 0 && num(ws.rx_bytes) > 0) || (num(cs.tx_bytes) === 0 && num(ws.tx_bytes) > 0)));
-			if (!blind) statsDev = d.conduit;
+			/* With neither baseline yet, still probe the expected conduit. */
+			if ((bytePair(cs) || !bytePair(ws)) && !blindCounter(cs, ws)) statsDev = d.conduit;
 		}
 
 		var route = defRoute(pick), hop = route && route.nexthop;
