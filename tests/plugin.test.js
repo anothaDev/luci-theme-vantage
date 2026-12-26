@@ -1099,6 +1099,23 @@ test('ucode plugin: wired dumps again only when the hosts move, or after FDB_DUM
 	const twiceVlan = twice.map(n => n && n.dev === 'lan2' && n.lladdr === '00:00:5e:00:53:01' ? Object.assign({}, n, { vlan: 20 }) : n);
 	const [ , both ] = run([ { method: 'wired', fdb: twice, brforward: brforward(twice) }, { method: 'wired', fdb: twiceVlan, brforward: brforward(twice) } ]);
 	assert.deepEqual(both, shim.wired(twiceVlan), 'dumped again');
+	/* a MAC on two VLANs of the same trunk port (#347): one brforward key
+	   cannot tell the VLANs' ages apart either, so each VLAN keeps its own
+	   seen time instead of taking the younger VLAN's age on cached polls */
+	const trunk = [
+		fdb('00:00:5e:00:53:01', 'lan1', { vlan: 1, cacheinfo: { updated: 12000 } }),
+		fdb('00:00:5e:00:53:01', 'lan1', { vlan: 200, cacheinfo: { updated: 50 } })
+	];
+	const trunkNext = [
+		fdb('00:00:5e:00:53:01', 'lan1', { vlan: 1, cacheinfo: { updated: 12500 } }),
+		fdb('00:00:5e:00:53:01', 'lan1', { vlan: 200, cacheinfo: { updated: 100 } })
+	];
+	const [ , trunkSecond ] = run([
+		{ method: 'wired', fdb: trunk, brforward: brforward(trunk) },
+		{ method: 'wired', fdb: trunkNext, brforward: brforward(trunk) }
+	]);
+	assert.deepEqual(seen(trunkSecond), [ '00:00:5e:00:53:01 lan1 1 125', '00:00:5e:00:53:01 lan1 200 1' ],
+		'same trunk port across VLANs: dumped again with distinct ages');
 	/* over FDB_PARSE records the tables are only counted, so nothing tells whether the hosts moved: the last dump stands
 	   for FDB_DUMP_S as well. A LAN host that makes up a few hundred addresses must not have every call of every open
 	   dashboard dump the table in rpcd (on a DSA switch the dump reads the chip's own table too, under rtnl) */
