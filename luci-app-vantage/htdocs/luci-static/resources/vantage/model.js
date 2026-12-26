@@ -749,13 +749,10 @@ return baseclass.extend({
 		/* DSA with hardware flow offload usually counts offloaded traffic on
 		   its conduit, not the port itself; keep the port when the conduit is
 		   blind in a direction the port is actively counting (e.g. IPQ60xx, #266). */
-		if (!under && !vlanParent && d && d.devtype === 'dsa' && d['hw-tc-offload'] && d.conduit && devs[d.conduit]) {
+		if (!under && d && d.devtype === 'dsa' && d['hw-tc-offload'] && d.conduit && devs[d.conduit]) {
 			var cs = devs[d.conduit].statistics, ws = d.statistics;
 			var blind = !!(cs && ws && ((num(cs.rx_bytes) === 0 && num(ws.rx_bytes) > 0) || (num(cs.tx_bytes) === 0 && num(ws.tx_bytes) > 0)));
-			if (!blind) {
-				statsDev = d.conduit;
-				counted = devs[d.conduit];
-			}
+			if (!blind) statsDev = d.conduit;
 		}
 
 		var route = defRoute(pick), hop = route && route.nexthop;
@@ -1854,14 +1851,39 @@ return baseclass.extend({
 			return mac ? linePort(mac, l3) : null;
 		}, kernel).slice(0, MAX_LINES))) : [];
 		/* A VLAN uplink counted on its offloaded parent keeps the VLAN's own
-		   counters when another local interface lives untagged on that parent
-		   (router-on-a-stick) or when the VLAN belongs to a swconfig switch. */
+		   counters when the parent is bridged, carries another interface or a
+		   sibling VLAN (router-on-a-stick, where offloaded sibling traffic
+		   also bypasses its VLAN counters), or belongs to a swconfig switch. */
 		uplinks.forEach(function(u) {
 			var base = u.underDev || u.dev;
 			if (!u.vlanParent || u.statsDev !== u.vlanParent || u.statsDev === base) return;
+			var parent = u.statsDev;
 			var sw = raw.switches && (own(raw.switches, base) || own(raw.switches, u.dev));
-			var shared = upIfaces(raw.ifaces).some(function(i) {
-				return arr(u.ifaces).indexOf(i.interface) < 0 && (i.l3_device === u.statsDev || i.device === u.statsDev);
+			function usesParent(n) {
+				if (typeof n !== 'string' || !n) return false;
+				if (n === parent) return true;
+				if (n === base || n === u.dev || n === u.l3dev) return false;
+				var cur = n;
+				for (var k = 0; k < 4 && typeof cur === 'string'; k++) {
+					var cd = devs[cur], cm = VLAN_DEV.exec(cur);
+					var cp = (cd && typeof cd.parent === 'string' && cd.parent !== cur && devs[cd.parent]) ? cd.parent
+						: (cm && devs[cm[1]]) ? cm[1] : null;
+					if (!cp) break;
+					if (!((cd && (cd.devtype === 'vlan' || cd.type === 'VLAN' || cd.type === '8021q')) || cm)) break;
+					if (cp === parent) return true;
+					cur = cp;
+				}
+				return false;
+			}
+			var bridged = Object.keys(devs).some(function(bn) {
+				var bd = obj(devs[bn]);
+				return (bd.type === 'bridge' || bd.devtype === 'bridge' || Array.isArray(bd['bridge-members'])) && bd.up !== false && arr(bd['bridge-members']).some(usesParent);
+			});
+			var shared = bridged || upIfaces(raw.ifaces).some(function(i) {
+				if (arr(u.ifaces).indexOf(i.interface) >= 0) return false;
+				return [ i.l3_device, i.device ].some(function(n) {
+					return usesParent(n) || arr(obj(devs[n])['bridge-members']).some(usesParent);
+				});
 			});
 			if (sw || shared) {
 				u.statsDev = base;
