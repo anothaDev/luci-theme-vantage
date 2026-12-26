@@ -2141,7 +2141,9 @@ dashboard package itself stays read-only.
   key from pairing, so another device at that address is refused. It
   fetches only while someone looks: each `vantage.collector report` call
   (the dashboard's slow poll, the pairing page) keeps it fetching for
-  60 s, at most every 10 s per access point, each fetch killed after 15 s
+  60 s, at most every 10 s per access point. The collector starts up to
+  five fetches per two-second tick and shares the live interface list
+  only among checks in that tick. Each fetch is killed after 15 s
   and its output capped by the shell (`ulimit -f`, just above the 256 KiB
   a report may have: the files are in RAM). A router running 1.1.0 or
   1.1.1 requires both a report within 131,072 bytes and the smaller

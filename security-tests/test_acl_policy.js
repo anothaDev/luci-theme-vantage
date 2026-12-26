@@ -2473,7 +2473,7 @@ const COLLECTOR_PINS = [
 		'import { connect } from \'ubus\';',
 		'let aps = [], aps_text = null, st = {}, viewed = null, ticker = null, ubus = null;',
 		'let ifaces = ubus.call(\'network.interface\', \'dump\')?.interface;',
-		'let ifaces = ubus.call(\'network.interface\', \'dump\')?.interface;',
+		'let ifaces = batch.interfaces ??= ubus.call(\'network.interface\', \'dump\')?.interface;',
 		'ubus = connect();',
 		'if (!ubus || !ubus.publish(\'vantage.collector\', {',
 		'call: function(req) {'
@@ -2485,7 +2485,7 @@ const COLLECTOR_PINS = [
 		'let net = a.net ? vaps.network_named(a.net, ifaces) : vaps.network_of(a.addr, ifaces);',
 		'let to = net ? vaps.next_addr(a.mac, s.addr, s.tried, readfile(ARP, MAX_TABLE), leases(), net) : null;',
 		'if (a.net) {',
-		'let ifaces = ubus.call(\'network.interface\', \'dump\')?.interface;',
+		'let ifaces = batch.interfaces ??= ubus.call(\'network.interface\', \'dump\')?.interface;',
 		'let net = vaps.network_named(a.net, ifaces);',
 		'if (net && vaps.net_of(to, ifaces) !== a.net) {',
 		'to = vaps.next_addr(a.mac, s.addr, s.tried, readfile(ARP, MAX_TABLE), leases(), net);'
@@ -2567,6 +2567,13 @@ function checkCollectorSource(src) {
 		assert.equal([ ...src.matchAll(new RegExp('\\b' + name + '\\s*=(?!=)', 'g')) ].length, 1, name + ' is defined once and never assigned');
 	}
 	checkPins(src, 'the collector', COLLECTOR_PINS);
+	assert.deepEqual(linesWith(codeOf(src, 'the collector'), 'batch'), [
+		'function fetch(a, batch) {',
+		'let ifaces = batch.interfaces ??= ubus.call(\'network.interface\', \'dump\')?.interface;',
+		'let batch = {}, left = BATCH;',
+		'fetch(a, batch);'
+	], 'one local list for a batch, never a global interface cache');
+	assert.ok(src.includes('\n\tlet batch = {}, left = BATCH;\n'), 'the cache is local to the tick');
 	/* a report is read up to MAX_OUT bytes, and the shell lets dbclient write just over that (1/16 more), not less */
 	assert.match(src, /\nconst MAX_OUT = 262144;\n/, 'MAX_OUT = 262144');
 	assert.equal([ ...src.matchAll(/\bMAX_OUT\s*=(?!=)/g) ].length, 1, 'MAX_OUT is defined once and never assigned');
@@ -2585,6 +2592,8 @@ test('add-on: the collector pins the host key and runs nothing but dbclient', ()
 	const add = code => collectorSrc.replace(at, at + '\t' + code + '\n');
 	const MUTANTS = {
 		'unknown host keys accepted': collectorSrc.replace('\'StrictHostKeyChecking=yes\'', '\'StrictHostKeyChecking=accept-new\''),
+		'interface list saved between ticks': collectorSrc.replace('let batch = {}, left = BATCH;', 'let batch = st, left = BATCH;'),
+		'interface list from another object in a batch': collectorSrc.replace('batch.interfaces ??= ubus.call(\'network.interface\', \'dump\')', 'batch.interfaces ??= ubus.call(\'luci-rpc\', \'getNetworkDevices\')'),
 		'host key checking off, spelled otherwise': collectorSrc.replace('\'StrictHostKeyChecking=yes\'', '\'stricthostkeychecking=no\''),
 		'-y': collectorSrc.replace('DBCLIENT, \'-T\',', 'DBCLIENT, \'-T\', \'-y\','),
 		'-yy': collectorSrc.replace('DBCLIENT, \'-T\',', 'DBCLIENT, \'-T\', \'-yy\','),
