@@ -2028,17 +2028,9 @@ return view.extend(Object.assign({
 		m.wiredPartial = !!((raw && (raw.wiredPartial || raw.fdbCrowded)) || m.neighFull);
 		m.clientsPartial = !!(m.wifiMissing || m.wiredPartial || (raw && raw.clientsPartial));
 		if (m.clientsPartial) m.offline = [];
-		/* Only a later, complete report from the AP that last saw the
-		   device can establish its absence. Other lists still stand. */
-		var covered = Object.create(null);
-		(m.accessPoints || []).forEach(function(a) {
-			if (a.state === 'ok' && samples[a.id]) covered[a.id] = a;
-		});
 		m.offline = m.offline.filter(function(c) {
 			var s = seen[c.mac];
-			if (!s || !s.ap) return true;
-			var a = covered[s.ap];
-			if (a && !(s.wired ? a.wiredIncomplete : a.incomplete) && (s.at == null || samples[s.ap].time > s.at)) return true;
+			if (!s || !s.ap || model.apObservedAfter(m.accessPoints, samples, s)) return true;
 			m.clientsPartial = true;
 			return false;
 		});

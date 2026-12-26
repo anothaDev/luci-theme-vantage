@@ -1047,6 +1047,16 @@ return baseclass.extend({
 
 	/* --------------------------------------------- paired access points */
 
+	/* Only a later, complete list from the AP that last saw this
+	   device can establish that it is no longer there. */
+	apObservedAfter: function(aps, samples, last) {
+		var sample = samples && samples[last.ap];
+		if (!sample || (last.at != null && sample.time <= last.at)) return false;
+		return arr(aps).some(function(a) {
+			return a.id === last.ap && a.state === 'ok' && !(last.wired ? a.wiredIncomplete : a.incomplete);
+		});
+	},
+
 	/* vantage.collector report -> the paired access points, checked again
 	   here (types, ranges, MACs, caps), whatever the collector did:
 	   [ { id, name, addr, state, error, age, info: { name, model, uptime }

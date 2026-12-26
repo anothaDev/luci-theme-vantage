@@ -2154,7 +2154,9 @@ dashboard package itself stays read-only.
   `incomplete: true` marks a failed radio or station read or a capped
   station list. The collector also marks full legacy lists and any list
   it clips to the 1,024-station response limit. A missing or incomplete
-  report cannot mark a named client last seen there offline. Repeating
+  report cannot mark a named client last seen there offline. An open
+  client drawer remembers its own source even for an unnamed device
+  until the drawer closes, without adding it to name history. Repeating
   a cached AP report adds no history point and keeps its observation
   time for Last seen. Rates use consecutive readings on the same station
   interface or the same exclusively owned wired port, with no known

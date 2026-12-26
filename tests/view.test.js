@@ -3231,6 +3231,37 @@ test('paired access points: repeat reports keep one observation and lost coverag
 	} finally { Date.now = old; global.L = saved; }
 }));
 
+test('paired access points: an unnamed client drawer waits for complete coverage of its own list', () => withFakeDom(() => {
+	const old = Date.now, saved = global.L, start = 1800000000000;
+	let tick = start;
+	Date.now = () => tick;
+	global.L = { env: {}, url: (...p) => '/' + p.join('/') };
+	try {
+		for (const wired of [ false, true ]) {
+			const mac = wired ? '00:00:5e:00:53:31' : '00:00:5e:00:53:21';
+			const self = Object.assign(Object.create(dview), { resolveMore() {}, saveStore() {}, el: {}, aliases: {} });
+			self.initState({ raw: {} });
+			function poll(ms, ap) {
+				tick = start + ms;
+				self.ingest({ at: tick, started: tick, info: { uptime: 100 + ms / 1000 },
+					collector: ap ? { aps: [ ap ] } : null, collectorAt: tick, collectorAsked: tick, wifi: {}, assoc: {}, devs: {}, ifaces: [] });
+			}
+			poll(0, hall({ age: 0 }));
+			self.ui.drawer = { kind: 'client', id: mac };
+			self.drawerClient(mac);
+			const status = () => self.drawerClient(mac).body[0].textContent;
+			poll(10000, null);
+			assert.match(status(), /Client list incomplete/);
+			assert.deepEqual(Object.keys(self.st.named), [], 'viewing a device adds no entry to the named history');
+			assert.equal(self.m.clientsPartial, false, 'no blanket warning for unrelated local clients');
+			poll(20000, hall({ age: 0 }, { wiredIncomplete: wired, incomplete: !wired, stations: [], wired: [] }));
+			assert.match(status(), /Client list incomplete/);
+			poll(30000, hall({ age: 0 }, { wiredIncomplete: !wired, incomplete: wired, stations: [], wired: [] }));
+			assert.match(status(), /Not connected/);
+		}
+	} finally { Date.now = old; global.L = saved; }
+}));
+
 function hero(m) {
 	const self = Object.create(dview);
 	self.m = m;
