@@ -1582,7 +1582,8 @@ test('deep links: moving from an open drawer to a client names the client', () =
 
 /* a tree of { tag, attrs, children } from E() stubs, as text and classes */
 function withDom(fn) {
-	const saved = { E: global.E, document: global.document };
+	const saved = { E: global.E, document: global.document, L: global.L };
+	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/'), ...saved.L };
 	const node = () => ({ setAttribute() {}, appendChild() {}, style: { setProperty() {} } });
 	global.document = { createElementNS: node };
 	global.E = (tag, attrs, children) => ({ tag, attrs: attrs || {}, children: [].concat(children == null ? [] : children), style: { setProperty() {} },
@@ -1591,6 +1592,7 @@ function withDom(fn) {
 	finally {
 		if (saved.E === undefined) delete global.E; else global.E = saved.E;
 		if (saved.document === undefined) delete global.document; else global.document = saved.document;
+		if (saved.L === undefined) delete global.L; else global.L = saved.L;
 	}
 }
 const texts = n => n == null || n === '' ? [] : typeof n === 'string' ? [ n ] : n.children ? n.children.flatMap(texts) : [];
