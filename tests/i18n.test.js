@@ -290,6 +290,17 @@ function* uiCatalogues(pkg) {
 	}
 }
 
+test('i18n: client details, rate directions and crash history do not reuse LuCI action and setup labels', () => {
+	const ids = [ 'Identity', 'Device name', 'Device type', 'Download', 'Upload', 'Restart' ];
+	for (const [ , get ] of uiCatalogues('luci-app-vantage'))
+		for (const id of ids) get(id, 'vantage');
+
+	/* A bare entry would also change LuCI's EAP, adapter or file form. */
+	const pot = fs.readFileSync(path.join(ROOT, 'luci-app-vantage/po/templates/vantage.pot'), 'utf8');
+	for (const e of C.parsePo(pot))
+		if (!e.obsolete && ids.includes(e.id)) assert.equal(e.ctxt, 'vantage', e.id);
+});
+
 test('i18n: navigation actions stay distinct in each theme catalogue', () => {
 	for (const [ lang, get ] of uiCatalogues('luci-theme-vantage')) {
 		const label = key => get(key, 'vantage-theme');

@@ -948,10 +948,12 @@ msgid "Device"
 msgstr "裝置"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device name"
 msgstr "裝置名稱"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device type"
 msgstr "裝置類型"
 
@@ -1004,6 +1006,7 @@ msgid "Down"
 msgstr "已中斷"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Download"
 msgstr "下載"
 
@@ -1353,6 +1356,7 @@ msgid "Icon"
 msgstr "圖示"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Identity"
 msgstr "身分識別"
 
@@ -2292,6 +2296,7 @@ msgid "Reset"
 msgstr "重設"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
 msgid "Restart"
 msgstr "重新啟動"
 
@@ -2904,6 +2909,7 @@ msgid "Uplink · %s"
 msgstr "上行連線 · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Upload"
 msgstr "上傳"
 

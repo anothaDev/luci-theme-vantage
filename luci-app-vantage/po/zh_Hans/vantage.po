@@ -950,10 +950,12 @@ msgid "Device"
 msgstr "设备"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device name"
 msgstr "设备名"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device type"
 msgstr "设备类型"
 
@@ -1006,6 +1008,7 @@ msgid "Down"
 msgstr "已下线"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Download"
 msgstr "下载"
 
@@ -1355,6 +1358,7 @@ msgid "Icon"
 msgstr "图标"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Identity"
 msgstr "身份"
 
@@ -2294,6 +2298,7 @@ msgid "Reset"
 msgstr "重置"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
 msgid "Restart"
 msgstr "重启"
 
@@ -2906,6 +2911,7 @@ msgid "Uplink · %s"
 msgstr "上行链路 · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Upload"
 msgstr "上传"
 
@@ -3908,20 +3914,8 @@ msgstr "−%d 分钟"
 #~ msgstr "设备"
 
 #~ msgctxt "vantage"
-#~ msgid "Device name"
-#~ msgstr "设备名"
-
-#~ msgctxt "vantage"
-#~ msgid "Device type"
-#~ msgstr "设备类型"
-
-#~ msgctxt "vantage"
 #~ msgid "Disabled"
 #~ msgstr "已禁用"
-
-#~ msgctxt "vantage"
-#~ msgid "Download"
-#~ msgstr "下载"
 
 #~ msgctxt "vantage"
 #~ msgid "Edit"
@@ -3942,10 +3936,6 @@ msgstr "−%d 分钟"
 #~ msgctxt "vantage"
 #~ msgid "IPv6"
 #~ msgstr "IPv6"
-
-#~ msgctxt "vantage"
-#~ msgid "Identity"
-#~ msgstr "身份"
 
 #~ msgctxt "vantage"
 #~ msgid "Interface"
@@ -4046,10 +4036,6 @@ msgstr "−%d 分钟"
 #~ msgctxt "vantage"
 #~ msgid "Traffic"
 #~ msgstr "流量"
-
-#~ msgctxt "vantage"
-#~ msgid "Upload"
-#~ msgstr "上传"
 
 #~ msgctxt "vantage"
 #~ msgid "Uptime"

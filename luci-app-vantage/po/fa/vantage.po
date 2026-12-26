@@ -972,10 +972,12 @@ msgid "Device"
 msgstr "دستگاه"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device name"
 msgstr "نام دستگاه"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device type"
 msgstr "نوع دستگاه"
 
@@ -1028,6 +1030,7 @@ msgid "Down"
 msgstr "پایین"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Download"
 msgstr "دانلود"
 
@@ -1377,6 +1380,7 @@ msgid "Icon"
 msgstr "نماد"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Identity"
 msgstr "هویت"
 
@@ -2319,6 +2323,7 @@ msgid "Reset"
 msgstr "بازنشانی"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
 msgid "Restart"
 msgstr "راه‌اندازی مجدد"
 
@@ -2932,6 +2937,7 @@ msgid "Uplink · %s"
 msgstr "خط اینترنت · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Upload"
 msgstr "بارگذاری"
 

@@ -971,10 +971,12 @@ msgid "Device"
 msgstr "Gerät"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device name"
 msgstr "Gerätename"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device type"
 msgstr "Gerätetyp"
 
@@ -1027,6 +1029,7 @@ msgid "Down"
 msgstr "Außer Betrieb"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Download"
 msgstr "Download"
 
@@ -1376,6 +1379,7 @@ msgid "Icon"
 msgstr "Symbol"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Identity"
 msgstr "Identität"
 
@@ -2318,6 +2322,7 @@ msgid "Reset"
 msgstr "Zurücksetzen"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
 msgid "Restart"
 msgstr "Neustart"
 
@@ -2931,6 +2936,7 @@ msgid "Uplink · %s"
 msgstr "Uplink · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Upload"
 msgstr "Upload"
 

@@ -994,10 +994,12 @@ msgid "Device"
 msgstr "Устройство"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device name"
 msgstr "Имя устройства"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Device type"
 msgstr "Тип устройства"
 
@@ -1050,8 +1052,9 @@ msgid "Down"
 msgstr "Не работает"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Download"
-msgstr "Скачать"
+msgstr "Загрузка"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgid "Download (to clients)"
@@ -1399,6 +1402,7 @@ msgid "Icon"
 msgstr "Значок"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
 msgid "Identity"
 msgstr "Идентификация"
 
@@ -2344,8 +2348,9 @@ msgid "Reset"
 msgstr "Сброс"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
 msgid "Restart"
-msgstr "Перезапустить"
+msgstr "Перезапуск"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Restarted after a crash: %s"
@@ -2958,8 +2963,9 @@ msgid "Uplink · %s"
 msgstr "Аплинк · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
 msgid "Upload"
-msgstr "Загрузить"
+msgstr "Отдача"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgid "Upload (from clients)"
