@@ -2573,7 +2573,12 @@ measured on few devices so far.
   bytes, read at ] }, totals: { mac: [ rx, tx, counted at ] } }`, `at`
   when the read that wrote it began; about 100 bytes an entry, 1.5 MiB
   at 16,384 entries), `answer.json` (the last answer) and a lock file,
-  0600 too. `v` is 3 since 1.2.2 (the keys hold the zone); a state of
+  0600 too. If a save fails, the held lock can record the scan's
+  monotonic start and retry interval. All viewers then wait one window
+  (at least five seconds, at most two minutes) for another scan. No
+  flow or host data goes into this marker. When accounting is off or
+  the table is unreadable, clearing state skips the old flow map.
+  `v` is 3 since 1.2.2 (the keys hold the zone); a state of
   another version is not used and the counting starts over. Both files
   are written 0600 beside the one they replace, checked to be all there,
   then put in its place, so a call rpcd kills leaves the last whole one;

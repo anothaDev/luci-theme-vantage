@@ -802,6 +802,22 @@ test('traffic plugin: one read at a time; a call while one runs gets the last an
 	assert.equal(next.reply.at, 9000);
 });
 
+test('traffic plugin: accounting off or a missing table clears counters without loading the old flow map', { skip: NO_UCODE }, () => {
+	const read = "let text = readfile(DIR + '/state.json', MAX_STATE + 1), st = null;";
+	const src = fs.readFileSync(PLUGIN, 'utf8');
+	assert.ok(src.includes(read));
+	const watch = src.replace(read, "if (global.NOW == 5000) die('read old state');\n\t" + read);
+	const t = [ line(at(OUT, { ob: 1, rb: 2 })) ];
+	for (const missing of [ call(t, 5000, { acct: '0\n' }), call(null, 5000) ]) {
+		const dir = setup(watch);
+		assert.ok(calls([ call(t, 0) ], dir)[0].reply.hosts.length);
+		const [ cleared ] = calls([ missing ], dir);
+		assert.deepEqual(cleared.reply.hosts, []);
+		const next = JSON.parse(fs.readFileSync(path.join(dir, 'state/state.json'), 'utf8'));
+		assert.deepEqual([ next.flows, next.totals ], [ {}, {} ]);
+	}
+});
+
 test('traffic plugin: no answer without the state it comes from, and nothing left beside a file it could not write', { skip: NO_UCODE }, () => {
 	const dir = setup(), state = path.join(dir, 'state');
 	/* state.json a directory: its text written, then not put in its place */
@@ -852,6 +868,35 @@ test('traffic plugin: a file that did not reach the disk whole does not take the
 	/* counted on from the state: the entry that ended is not lost with a restart */
 	const [ next ] = calls([ call([ t(2000, 7000) ], 15000) ], dir);
 	assert.deepEqual(of(next, M1), { mac: M1, rx: 2300, tx: 7400 });
+});
+
+test('traffic plugin: a short write backs off all viewers for one bounded window', { skip: NO_UCODE }, () => {
+	const write = 'writefile(tmp, text) == length(text)', src = fs.readFileSync(PLUGIN, 'utf8');
+	assert.ok(src.includes(write));
+	const fault = src.replace(write, '(global.STUB.short == name ? writefile(tmp, substr(text, 0, 20)) : writefile(tmp, text)) == length(text)');
+	const t = table(120, 3, 1);
+	for (const short of [ 'state.json', 'answer.json' ]) {
+		for (const [ power, rates, interval ] of [ [ null, null, 5000 ], [ 'low', null, 30000 ], [ null, '2', 5000 ] ]) {
+			const dir = setup(fault), state = path.join(dir, 'state'), rows = [];
+			for (let cycle = 0; cycle < 3; cycle++)
+				for (const delay of [ 0, 1000, 2000 ]) rows.push(call(t, cycle * interval + delay, { power, rates, short }));
+			const replies = calls(rows, dir);
+			assert.deepEqual(replies.map(r => r.dumps), [ 2, 0, 0, 2, 0, 0, 2, 0, 0 ], short + ' ' + interval);
+			assert.deepEqual(replies.map(r => r.reply.at ?? null), short === 'state.json' ? Array(9).fill(null) :
+				[ 0, null, null, interval, null, null, 2 * interval, null, null ], 'never present a failed read as current');
+			const lock = path.join(state, 'lock');
+			assert.ok(fs.statSync(lock).size <= 32);
+			assert.equal(fs.statSync(lock).mode & 0o777, 0o600);
+			assert.equal(calls([ call(t, interval * 3, { power, rates }) ], dir)[0].reply.at, interval * 3);
+		}
+	}
+	for (const marker of [ '1 5000', '20000 5000\n', 'x 5000\n', '1 5000\ninvalid', '0 999999\n' ]) {
+		const dir = setup(), state = path.join(dir, 'state');
+		fs.mkdirSync(state, { mode: 0o700 });
+		fs.writeFileSync(path.join(state, 'lock'), marker, { mode: 0o600 });
+		const now = marker.startsWith('0 ') ? 120001 : 500;
+		assert.equal(calls([ call(t, now) ], dir)[0].reply.at, now, 'ignore a torn, future or expired marker');
+	}
 });
 
 test('traffic plugin: a module that cannot load ends the call with no answer and no state, in its own process', { skip: NO_UCODE }, () => {

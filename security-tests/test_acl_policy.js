@@ -2813,7 +2813,7 @@ const TRAFFIC_PINS = [
 		'let text = readfile(DIR + \'/state.json\', MAX_STATE + 1), st = null;',
 		'let text = readfile(DIR + \'/answer.json\', MAX_ANSWER), a = null;',
 		'let acct = acct_on(), f = (acct !== false) ? open(TABLE, \'r\') : null;',
-		'let lock = open(DIR + \'/lock\', \'a\', 0600);'
+		'let lock = open(DIR + \'/lock\', \'a+\', 0600);'
 	] ],
 	[ '\\b(?:TABLE|ACCT|THEME|DIR)\\b', [
 		'const TABLE = \'/proc/net/nf_conntrack\';',
@@ -2830,7 +2830,7 @@ const TRAFFIC_PINS = [
 		'let text = readfile(DIR + \'/state.json\', MAX_STATE + 1), st = null;',
 		'let text = readfile(DIR + \'/answer.json\', MAX_ANSWER), a = null;',
 		'let acct = acct_on(), f = (acct !== false) ? open(TABLE, \'r\') : null;',
-		'let lock = open(DIR + \'/lock\', \'a\', 0600);'
+		'let lock = open(DIR + \'/lock\', \'a+\', 0600);'
 	] ],
 	/* the directory: its own (a directory, not a link, root's, closed to others) or none */
 	[ '\\bst(?:\\?)?\\.(?:type|mode|uid)\\b', [ 'return st?.type == \'directory\' && st.uid === 0 && !(st.mode & 0077);' ] ],
@@ -2842,10 +2842,20 @@ const TRAFFIC_PINS = [
 		'if (writefile(tmp, text) == length(text) && lstat(tmp)?.size === length(text) && chmod(tmp, 0600) && rename(tmp, file) === true)',
 		'unlink(tmp);',
 		'return put(\'state.json\', sprintf(\'%J\', { v: 3, at: now, flows, totals }));',
-		'put(\'answer.json\', text);'
+		'if (!r.saved || !put(\'answer.json\', text)) {'
 	] ],
-	/* one read at a time; the lock file 0600 */
-	[ '\\block\\b', [ 'let lock = open(DIR + \'/lock\', \'a\', 0600);', 'if (!lock || lock.lock(\'xn\') !== true)' ] ],
+	/* One read at a time. Only the monotonic start and bounded retry
+	   interval of a failed save can be written to the 0600 lock. */
+	[ '\\b(?:lock|retry|RE_RETRY|truncate|write)\\b', [
+		'const RE_RETRY = /^([0-9]{1,16}) ([0-9]{1,6})\\n$/;',
+		'let lock = open(DIR + \'/lock\', \'a+\', 0600);',
+		'if (!lock || lock.lock(\'xn\') !== true)',
+		'lock.seek(0);',
+		'let retry = match(lock.read(32) ?? \'\', RE_RETRY);',
+		'if (retry && t0 >= int(retry[1]) && t0 - int(retry[1]) < min(int(retry[2]), MAX_EVERY_MS))',
+		'if (lock.seek(0) && lock.truncate(0))',
+		'lock.write(sprintf(\'%d %d\\n\', t0, max(WINDOW_MS, every)));'
+	] ],
 	[ '\\bcursor\\b', [
 		'import { cursor } from \'uci\';',
 		'if (cursor().get(THEME, \'appearance\', \'power\') == \'low\')',
@@ -2920,13 +2930,15 @@ test('traffic: the plugin rules catch each breach', () => {
 		'a link taken': swap('return st?.type == \'directory\' && st.uid === 0 && !(st.mode & 0077);', 'return st?.type != \'file\' && st.uid === 0 && !(st.mode & 0077);'),
 		'another account\'s directory taken': swap('return st?.type == \'directory\' && st.uid === 0 && !(st.mode & 0077);', 'return st?.type == \'directory\' && !(st.mode & 0077);'),
 		'files others may read': swap('chmod(tmp, 0600)', 'chmod(tmp, 0644)'),
-		'a lock file others may read': swap('open(DIR + \'/lock\', \'a\', 0600)', 'open(DIR + \'/lock\', \'a\')'),
+		'a lock file others may read': swap('open(DIR + \'/lock\', \'a+\', 0600)', 'open(DIR + \'/lock\', \'a+\')'),
+		'flow data in the lock': swap('lock.write(sprintf(', 'lock.write(flows);\n\t\tlock.write(sprintf('),
+		'no bound on the retry marker': swap('lock.read(32)', 'lock.read(\'all\')'),
 		'a file written in place': swap('if (writefile(tmp, text) == length(text) && lstat(tmp)?.size === length(text) && chmod(tmp, 0600) && rename(tmp, file) === true)', 'if (writefile(file, text) == length(text) && chmod(file, 0600))'),
 		'a file put in place without its size checked': swap(' && lstat(tmp)?.size === length(text)', ''),
 		'another file removed': add('unlink(DIR + \'/../vantage\');'),
 		'the file removed, not what is beside it': swap('unlink(tmp);', 'unlink(file);'),
-		'a third file': swap('put(\'answer.json\', text);', 'put(\'answer.json\', text);\n\tput(\'flows.json\', sprintf(\'%J\', flows));'),
-		'the entries in the answer file': swap('put(\'answer.json\', text);', 'put(\'answer.json\', sprintf(\'%J\', flows));'),
+		'a third file': swap('if (!r.saved || !put(', 'put(\'flows.json\', sprintf(\'%J\', flows));\n\tif (!r.saved || !put('),
+		'the entries in the answer file': swap('put(\'answer.json\', text)', 'put(\'answer.json\', sprintf(\'%J\', flows))'),
 		'the state read unbounded': swap('readfile(DIR + \'/state.json\', MAX_STATE + 1)', 'readfile(DIR + \'/state.json\')'),
 		'no lock': swap('if (!lock || lock.lock(\'xn\') !== true)', 'if (!lock)'),
 		'the switch read unbounded': swap('readfile(ACCT, 8)', 'readfile(ACCT)'),
