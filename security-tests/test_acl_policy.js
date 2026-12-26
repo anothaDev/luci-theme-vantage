@@ -3321,6 +3321,11 @@ function checkUpdaterExec(src, kind) {
 		assert.ok(src.includes("if (action != 'check' && action != 'upgrade')\n"), 'fixed action values');
 		assert.ok(code.includes('prev.plan === updater.snapshot(diff)'), 'worker checks installed versions');
 		assert.ok(code.includes('prev.plan === updater.snapshot(updater.diff_packages(installed, query.available))'), 'worker rechecks cached index');
+		assert.ok(code.includes('const MAX_TARGETS = 42;'), 'bounded to six packages and six translations of each');
+		assert.ok(code.includes('return length(names) <= MAX_TARGETS ? sort(names) : null;'), 'no partial package queries');
+		assert.equal(code.split('let names = checked_names(installed);').length - 1, 2, 'same bound on check and revalidation');
+		assert.ok(code.includes('if (names == null || !length(names))'), 'reject an oversized check');
+		assert.ok(code.includes('let valid = names != null && length(names) > 0 &&'), 'reject an oversized upgrade');
 		assert.ok(src.includes("const APK_WORLD = '/etc/apk/world';\n"), 'fixed APK_WORLD path');
 		assert.ok(src.includes("let targets = slice(filter(diff.targets, n => updater.valid_pkg(n) && installed[n] != null), 0, MAX_TARGETS);\n"), 'upgrade targets checked against allowlist and installed');
 		assert.ok(src.includes("let pinned = updater.apk_pinned_pkgs(readfile(APK_WORLD, MAX_WORLD_BYTES), targets);\n"), 'pinned targets derived only from validated targets');
@@ -3386,6 +3391,9 @@ test('updater: the source rules catch each breach', () => {
 		'changed versions': updaterWorker.replace('prev.plan === updater.snapshot(diff)', 'true'),
 		'changed index': updaterWorker.replace('prev.plan === updater.snapshot(updater.diff_packages(installed, query.available))', 'true'),
 		'worker input': updaterWorker + '\nstdin.read(32);\n',
+		'larger package limit': updaterWorker.replace('const MAX_TARGETS = 42;', 'const MAX_TARGETS = 4096;'),
+		'truncated package list': updaterWorker.replace('length(names) <= MAX_TARGETS ? sort(names) : null', 'slice(sort(names), 0, MAX_TARGETS)'),
+		'unbounded recheck': updaterWorker.replace('names != null && length(names) > 0 &&', 'true &&'),
 		'unchecked targets': updaterWorker.replace("let targets = slice(filter(diff.targets, n => updater.valid_pkg(n) && installed[n] != null), 0, MAX_TARGETS);", 'let targets = diff.targets;'),
 		'unverified post-upgrade': updaterWorker.replace("let upgraded = filter(targets, n => after[n] != null && updater.cmp_ver(after[n], installed[n]) > 0);", 'let upgraded = targets;'),
 		'shell wrapper changed': updaterWorker.replace("const RUN_LOG_SH = 'log=$1; shift; exec \"$@\" >> \"$log\" 2>&1';", "const RUN_LOG_SH = 'eval \"$*\"';"),

@@ -2893,7 +2893,11 @@ measured on few devices so far.
   root-only). The worker only invokes `/usr/bin/apk` or `/bin/opkg`
   (never `--allow-untrusted` or `--force-*`) for already-installed
   packages matching `^luci-(theme|app|i18n)-vantage(-[a-z0-9]+)*$`, with
-  zero caller input reaching any command line. An upgrade requires a
+  zero caller input reaching any command line. Check and revalidation
+  both cover at most 42 installed Vantage packages (six packages and
+  six translations each). Above the limit the worker refuses the set
+  before running a package manager. It never checks a truncated list.
+  An upgrade requires a
   successful check within the last 30 minutes. Only `upgrade` takes an
   argument, a confirmation ID generated on the device for that check.
   Under the job lock the plugin matches the ID and the installed versions,
