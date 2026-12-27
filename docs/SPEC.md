@@ -102,8 +102,10 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   one, each kind is ranked on its own under its header and the part that
   holds the best match comes first (the pages on a tie, which then need
   no header). On a phone such a row has its second text under its name.
-  With no listener (any other page, the theme without the dashboard) it
-  lists pages only.
+  With a listener answering, the prompt mentions devices (`Jump to a
+  page, device or action…`); with no listener (any other page, the theme
+  without the dashboard) it asks for a page or action and lists pages
+  only.
 - **Indicators** as pills; the unsaved-changes count is prominent and
   opens the changes dialog. When the bar runs short of room the host
   chip gives way first, and at 900 px and below the pills shrink (the

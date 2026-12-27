@@ -163,11 +163,14 @@ function appearancePage(rpc = { declare: () => () => Promise.resolve({}) }) {
 		getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
 		removeAttribute(k) { delete this.attrs[k]; }
 		get name() { return this.attrs.name; }
-		get value() { return this.attrs.value; }
+		get value() { return this.attrs.value == null ? '' : this.attrs.value; }
+		set value(v) { this.attrs.value = String(v); }
 		get hidden() { return this.shut; }
 		/* what is hidden cannot keep the focus: it falls to the page */
 		set hidden(on) { this.shut = !!on; if (on && this.contains(doc.activeElement)) doc.activeElement = doc.body; }
 		appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
+		remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } }
+		scrollIntoView() {}
 		addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
 		fire(t, props) { (this.listeners[t] || []).forEach(f => f({ type: t, target: this, preventDefault() {}, stopPropagation() {}, ...props })); }
 		click() {
@@ -2459,4 +2462,38 @@ test('Appearance: retrying a failed switch save keeps its value and returns focu
 	assert.equal(shell.appearNote.hidden, true);
 	assert.equal(toggle.getAttribute('aria-checked'), 'true');
 	assert.equal(shell.root.getAttribute('data-vt-look-unfocused'), 'moving');
+});
+
+test('command palette: mentions devices in prompt and aria-label only when the page answers vantage:palette', () => {
+	const p = appearancePage(), shell = p.shell;
+	shell.entries = [ { title: 'Overview', path: 'Status', group: 'Status', segs: [ 'admin', 'status', 'overview' ] } ];
+	shell.hasDashboard = () => false;
+
+	/* no listener: pages and actions only */
+	shell.openPalette();
+	assert.equal(shell.pal.input.getAttribute('placeholder'), 'Jump to a page or action…');
+	assert.equal(shell.pal.input.getAttribute('aria-label'), 'Search pages');
+	shell.pal.input.value = 'zzz';
+	shell.filterPalette();
+	assert.equal(shell.pal.list.textContent, 'No matching pages');
+	shell.closePalette();
+
+	/* page answers vantage:palette (even with an empty list for a query) */
+	let active = true;
+	p.window.addEventListener('vantage:palette', ev => {
+		if (active && ev.detail && typeof ev.detail.add === 'function') ev.detail.add([]);
+	});
+	shell.openPalette();
+	assert.equal(shell.pal.input.getAttribute('placeholder'), 'Jump to a page, device or action…');
+	assert.equal(shell.pal.input.getAttribute('aria-label'), 'Search pages and devices');
+	shell.pal.input.value = 'zzz';
+	shell.filterPalette();
+	assert.equal(shell.pal.list.textContent, 'Nothing found');
+	/* if the listener stops answering, the prompt reverts */
+	active = false;
+	shell.filterPalette();
+	assert.equal(shell.pal.input.getAttribute('placeholder'), 'Jump to a page or action…');
+	assert.equal(shell.pal.input.getAttribute('aria-label'), 'Search pages');
+	assert.equal(shell.pal.list.textContent, 'No matching pages');
+	shell.closePalette();
 });

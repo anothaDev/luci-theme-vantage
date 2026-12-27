@@ -75,8 +75,6 @@ login's data and permissions.
   local signal warnings from weak stations observed elsewhere.
 - **Sort on phones.** Offer order, direction and grouping by network
   when cards replace table headings. Reuse each list's saved sort order.
-- **Search discovery.** Mention devices in the command palette prompt
-  when the current page can search them.
 - **Support summary.** Preview and copy selected software versions,
   observed capabilities, sampling mode and aggregate counts. Keep it
   local and exclude addresses, SSIDs, names, arbitrary errors and provider

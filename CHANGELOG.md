@@ -9,6 +9,9 @@ packages are listed at
 
 ## Unreleased
 
+- **Command palette.** Pages that answer device search (such as the
+  dashboard) now mention devices in the command palette prompt and its
+  accessible label.
 - **Network path** (#344). See the active connection count and limit
   when your login can read LuCI's status counters. IPv4 and IPv6 now
   show their own addresses, gateways, DNS and uptime on each uplink.
