@@ -61,20 +61,25 @@ tabs.forEach((tab, index) => {
 
 const dialog = $('#media');
 const image = $('#media img');
-const video = $('#media video');
+/* WebKit can request the video in a hidden dialog even with preload=none. */
+let video;
 function showMedia(shot) {
 	image.hidden = !shot;
-	video.hidden = !!shot;
 	$('#media-title').textContent = shot ? shot.alt : 'Vantage 1.5 in 27 seconds';
 	if (shot) image.src = shot.currentSrc || shot.src;
-	else if (!video.poster) video.poster = video.dataset.poster;
+	else if (!video) {
+		video = document.importNode($('#tour').content.querySelector('video'), true);
+		video.poster = video.dataset.poster;
+		dialog.appendChild(video);
+	}
+	if (video) video.hidden = !!shot;
 	dialog.showModal();
 	if (!shot) video.play().catch(() => {});
 }
 $('#video-h').addEventListener('click', () => showMedia(null));
 image.addEventListener('click', () => image.classList.toggle('zoom'));
 dialog.addEventListener('close', () => {
-	video.pause();
+	if (video) video.pause();
 	image.classList.remove('zoom');
 	dialog.scrollTo(0, 0);
 });

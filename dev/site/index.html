@@ -109,7 +109,7 @@
 				<button type="button" role="tab" id="tab-luci" aria-selected="false" aria-controls="panel-luci" tabindex="-1"><svg><use href="#pulse"/></svg> Status</button>
 			</div>
 			<button type="button" id="video-h" aria-haspopup="dialog"><svg><use href="#play"/></svg> Watch tour <span>0:27</span></button>
-			<noscript><a href="screenshots/vantage-promo.mp4">Watch tour</a></noscript>
+			<noscript>Watch tour · <a href="screenshots/vantage-promo.mp4">MP4</a> · <a href="screenshots/vantage-promo.webm">WebM</a></noscript>
 		</div>
 		<div class="panel" role="tabpanel" id="panel-path" aria-labelledby="tab-path">
 			<div class="frame">
@@ -219,9 +219,12 @@
 			<form method="dialog"><button class="icon" aria-label="Close preview" autofocus><svg><use href="#close"/></svg></button></form>
 		</div>
 		<img alt="" hidden>
-		<video playsinline controls preload="none" data-poster="screenshots/vantage-promo-poster.png" width="1920" height="1080" aria-label="Vantage dashboard tour" hidden>
-			<source src="screenshots/vantage-promo.mp4" type="video/mp4">
-		</video>
+		<template id="tour">
+			<video playsinline muted controls preload="auto" data-poster="screenshots/vantage-promo-poster.png" width="1920" height="1080" aria-label="Vantage dashboard tour">
+				<source src="screenshots/vantage-promo.mp4" type='video/mp4; codecs="avc1.640029, mp4a.40.2"'>
+				<source src="screenshots/vantage-promo.webm" type='video/webm; codecs="vp9, vorbis"'>
+			</video>
+		</template>
 	</dialog>
 
 	<section id="whats-new" class="wrap split" aria-labelledby="new-h">

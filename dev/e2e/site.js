@@ -40,6 +40,29 @@ module.exports = async function checkSite(driver) {
 			assert.equal(text, [ setups[i < 16 ? 0 : 1], ...chosen ].join(' '));
 		});
 
+		/* A playable-looking poster can hide a missing decoder or a bad URL. */
+		const tour = await page.evaluate(async () => {
+			const dialog = document.getElementById('media');
+			const early = performance.getEntriesByType('resource').filter(r => r.name.includes('/screenshots/vantage-promo')).length;
+			document.getElementById('video-h').click();
+			const video = dialog.querySelector('video');
+			await new Promise((resolve, reject) => {
+				const fail = () => reject(new Error('Tour did not play: ' + video.currentSrc));
+				const timer = setTimeout(fail, 15000);
+				video.querySelector('source:last-of-type').addEventListener('error', fail, { once: true });
+				video.addEventListener('timeupdate', () => {
+					if (video.currentTime >= 0.5) { clearTimeout(timer); resolve(); }
+				});
+			});
+			const result = { early, open: dialog.open, seconds: Math.round(video.duration), width: video.videoWidth };
+			dialog.close();
+			return result;
+		});
+		assert.equal(tour.early, 0, 'no tour asset requested before opening the player');
+		assert.equal(tour.open, true);
+		assert.equal(tour.seconds, 27);
+		assert.ok(tour.width >= 1280);
+
 		const links = await page.evaluate(() => Array.from(document.querySelectorAll('#whats-new a'), a => a.href));
 		const feature = part => {
 			const link = links.find(url => url.includes(part));
