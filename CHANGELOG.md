@@ -9,6 +9,15 @@ packages are listed at
 
 ## Unreleased
 
+- **Theme palettes and custom colours.** Appearance now includes a
+  Colors tab with eight paired light/dark predefined palettes (Vantage,
+  OLED, Nord, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and
+  Solarized), quick accent presets, and custom colour overrides for
+  Accent, Active, Warning, Error, Info and Surface. Custom picks can
+  auto-adapt across dark and light modes (maintaining >= 4.5:1 contrast
+  for text, inks and hovered rows) or override Dark and Light
+  separately, apply on the login page before first paint, and save
+  router-wide in `/etc/config/vantage_theme` with no ACL changes.
 - **Proxies in the network path** (#7). Known proxy suites (OpenClash,
   PassWall, PassWall 2, Mihomo, Nikki, HomeProxy and sing-box) now
   appear with their running state on the main uplink in the Network path

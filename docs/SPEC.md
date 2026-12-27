@@ -140,12 +140,23 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   changes the page. It saves as Appearance does.
 - **Appearance** opens under the gear on the Display tab, with Theme,
   Text size, Logo label, Login background and Motion when unfocused.
+  The Colors tab offers eight paired light/dark predefined palettes
+  (Vantage, OLED, Nord, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and
+  Solarized), quick accent presets, and custom colour overrides for
+  Accent, Active, Warning, Error, Info and Surface in either Auto
+  (auto-adapted across dark and light modes for >= 4.5:1 contrast) or
+  separate Dark and Light scopes, with live preview and Reset.
+  Predefined palettes and custom colour overrides (`option palette` and
+  `option colors` in `/etc/config/vantage_theme`, passed as
+  `data-vt-look-palette` and `data-vt-look-colors` and applied before
+  first paint by `palette.js`) also apply to the login page and the
+  dashboard through the `--v-*` tokens.
   When LuCI's menu includes the dashboard, the Dashboard tab offers
   Network path background, Speed units, Client rates (with a button for
   help) and Low-power router. With focus on a tab, Left and Right move
   between tabs and Home and End go to the first and last. Escape closes
   the menu and returns focus to the gear.
-  Display and Dashboard settings are saved on the router for every
+  Display, Colors and Dashboard settings are saved on the router for every
   browser in `/etc/config/vantage_theme` (section `appearance`), by
   sessions holding the theme's rpcd group `luci-theme-vantage` (uci `set`,
   `commit` and `revert` on that config only; rpcd refuses commit and
@@ -2856,7 +2867,8 @@ measured on few devices so far.
   nothing about the device but the login page's hostname and the HTTPS
   ports its script may move to (none with `luci.main.vantage_https`
   `stay`), and of the
-  Appearance only the colour mode, the Text size, the login background,
+  Appearance only the colour mode, colour palette and validated custom
+  colour overrides, the Text size, the login background,
   whether Low-power router is on and Motion when unfocused. Not in the theme's control: LuCI's core
   `header.ut` prints `L = new LuCI({...})` after the theme header on every
   page, with the LuCI build and package-database time in the `luci.js`
