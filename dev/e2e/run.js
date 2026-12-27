@@ -1569,6 +1569,51 @@ async function runSuite(driver, baseUrl) {
 			const cleared = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
 			assert.equal(cleared, '#f2f4f7');
 
+			/* Appearance 4-tab header geometry: none of Display/Colors/Dashboard/Updates wrap onto two lines */
+			const tabsOk = await page.evaluate(() => {
+				const box = document.createElement('div');
+				box.className = 'vt-appearance';
+				box.style.top = '16px';
+				box.style.left = '16px';
+				const strip = document.createElement('div');
+				strip.className = 'vt-pref-tabs';
+				for (const title of [ 'Display', 'Colors', 'Dashboard', 'Updates' ]) {
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = 'vt-pref-tab';
+					const ico = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+					ico.setAttribute('width', '16');
+					ico.setAttribute('height', '16');
+					const sp = document.createElement('span');
+					sp.setAttribute('data-text', title);
+					sp.textContent = title;
+					btn.append(ico, sp);
+					strip.appendChild(btn);
+				}
+				box.appendChild(strip);
+				document.body.appendChild(box);
+				const stripRect = strip.getBoundingClientRect();
+				const labels = Array.from(strip.querySelectorAll('.vt-pref-tab > span')).map(sp => {
+					const r = sp.getBoundingClientRect();
+					const lh = parseFloat(getComputedStyle(sp).lineHeight) || 16;
+					return {
+						text: sp.textContent,
+						singleLine: r.height <= lh * 1.35,
+						clipped: r.right > stripRect.right + 1 || r.left < stripRect.left - 1,
+						overflow: sp.scrollWidth > sp.clientWidth + 1
+					};
+				});
+				const boxOverflow = box.scrollWidth > box.clientWidth + 1;
+				box.remove();
+				return { labels, boxOverflow };
+			});
+			assert.equal(tabsOk.boxOverflow, false, 'Appearance popover has no horizontal overflow');
+			for (const l of tabsOk.labels) {
+				assert.equal(l.singleLine, true, 'Appearance tab stays on one line: ' + l.text);
+				assert.equal(l.clipped, false, 'Appearance tab is not clipped: ' + l.text);
+				assert.equal(l.overflow, false, 'Appearance tab does not overflow: ' + l.text);
+			}
+
 			assert.deepEqual(page.consoleErrors, []);
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }

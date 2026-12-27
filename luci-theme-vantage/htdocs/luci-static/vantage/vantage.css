@@ -1331,8 +1331,8 @@ a.vt-crumb:hover { color: var(--text); }
 .vt-appearance {
 	position: fixed; z-index: 1100; container-type: inline-size;
 	display: flex; flex-direction: column;
-	width: 22rem; max-width: calc(100vw - 1rem);
-	overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-start: 3.5rem;
+	width: 22.5rem; max-width: calc(100vw - 1rem);
+	overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-start: 3.75rem;
 	border: 1px solid var(--line-2); border-radius: var(--r-xl);
 	background: var(--s2); box-shadow: var(--shadow-pop);
 }
@@ -1340,7 +1340,7 @@ a.vt-crumb:hover { color: var(--text); }
 .vt-appearance:lang(fa) { direction: rtl; text-align: start; }
 .vt-pref-tabs {
 	position: sticky; top: 0; z-index: 1; flex: none;
-	display: flex; gap: .375rem; padding-inline: .875rem;
+	display: flex; gap: .25rem; padding-inline: .5rem;
 	background: var(--s2); border-bottom: 1px solid var(--line);
 }
 .vt-pref-tab, .vt-pref-info, .vt-pref-switch {
@@ -1349,10 +1349,11 @@ a.vt-crumb:hover { color: var(--text); }
 	margin: 0; padding: 0; border: 0; cursor: pointer;
 }
 .vt-pref-tab {
-	flex: auto; min-width: 0; gap: .375rem; min-height: max(44px, 3rem);
-	font-weight: 500; padding: .5rem .25rem;
+	flex: 1 1 0; flex-direction: column; min-width: 0; gap: .1875rem;
+	min-height: max(44px, 3.25rem); padding: .4375rem .25rem;
+	font-size: var(--fs-sm); font-weight: 500; line-height: 1.2;
 }
-.vt-pref-tab > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.vt-pref-tab > span { display: grid; max-width: 100%; white-space: nowrap; }
 .vt-pref-tab > span::after {
 	content: attr(data-text) / ""; visibility: hidden; height: 0;
 	font-weight: 600; overflow: hidden; pointer-events: none; user-select: none;
@@ -1361,11 +1362,11 @@ a.vt-crumb:hover { color: var(--text); }
 .vt-pref-tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
 .vt-pref-tab[aria-selected="true"] svg { color: var(--accent-text); }
 .vt-pref-tab[aria-selected="true"]::after {
-	content: ""; position: absolute; inset: auto 0 -1px; height: .125rem;
+	content: ""; position: absolute; inset: auto .25rem -1px; height: .125rem;
 	border-radius: 1px; background: var(--accent-line);
 }
 .vt-pref-tab[data-vt-update]::before {
-	content: ""; position: absolute; top: .5rem; right: 0;
+	content: ""; position: absolute; top: .4375rem; inset-inline-end: .5rem;
 	background: var(--info); width: .375rem; height: .375rem; border-radius: 50%;
 }
 .vt-pref-tab:focus-visible { outline-offset: -.25rem; }
@@ -1526,14 +1527,17 @@ a.vt-crumb:hover { color: var(--text); }
 .vt-clr-clear svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Use the panel's own width, including large text and long translations. */
-@container (width < 20.5rem) {
+@container (width < 19rem) {
 	.vt-pref-tab svg { display: none; }
+	.vt-pref-tab { min-height: max(44px, 2.75rem); padding: .375rem .1875rem; }
 	.vt-pref-pane { padding: .9rem .65rem; }
-	.vt-pref-tabs { gap: 0; padding-inline: .25rem; }
+	.vt-pref-tabs { gap: .125rem; padding-inline: .25rem; }
 	.vt-appear-opt { padding-inline: .125rem; gap: .125rem; }
 }
 @container (width < 16rem) {
-	.vt-pref-tab, .vt-appear-opt { font-size: var(--fs-sm); }
+	.vt-pref-tab { font-size: var(--fs-micro); }
+	.vt-pref-tab > span { white-space: normal; overflow-wrap: break-word; }
+	.vt-appear-opt { font-size: var(--fs-sm); }
 	.vt-appear-opt svg { display: none; }
 	.vt-clr-presets { grid-template-columns: minmax(0, 1fr); }
 	.vt-clr-hex { width: 4.75rem; }
