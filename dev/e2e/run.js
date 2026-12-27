@@ -1591,8 +1591,17 @@ async function runSuite(driver, baseUrl) {
 					strip.appendChild(btn);
 				}
 				box.appendChild(strip);
+				/* Opening Colors puts native pickers inside Appearance. An
+				   empty tab strip alone didn't exercise WebKit's layout. */
+				const picker = document.createElement('input');
+				picker.type = 'color';
+				picker.className = 'vt-clr-pick';
+				picker.value = '#38bdf8';
+				box.appendChild(picker);
 				document.body.appendChild(box);
 				const stripRect = strip.getBoundingClientRect();
+				const pickerRect = picker.getBoundingClientRect();
+				const pickerVisible = pickerRect.width > 0 && pickerRect.height > 0;
 				const labels = Array.from(strip.querySelectorAll('.vt-pref-tab > span')).map(sp => {
 					const r = sp.getBoundingClientRect();
 					const lh = parseFloat(getComputedStyle(sp).lineHeight) || 16;
@@ -1605,8 +1614,9 @@ async function runSuite(driver, baseUrl) {
 				});
 				const boxOverflow = box.scrollWidth > box.clientWidth + 1;
 				box.remove();
-				return { labels, boxOverflow };
+				return { labels, boxOverflow, pickerVisible };
 			});
+			assert.equal(tabsOk.pickerVisible, true, 'native colour picker renders in Appearance');
 			assert.equal(tabsOk.boxOverflow, false, 'Appearance popover has no horizontal overflow');
 			for (const l of tabsOk.labels) {
 				assert.equal(l.singleLine, true, 'Appearance tab stays on one line: ' + l.text);
