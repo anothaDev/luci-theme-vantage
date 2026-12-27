@@ -757,6 +757,10 @@ msgstr "Спальня"
 msgid "Behind %s, its port %s"
 msgstr "За %s, её порт %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Busiest radio: %s of Wi-Fi traffic"
 msgstr "Самый загруженный радиомодуль: %s Wi-Fi-трафика"
@@ -923,6 +927,10 @@ msgstr "Скопировано"
 msgid "Copy"
 msgstr "Копировать"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Copy summary"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Core %d: %s"
 msgstr "Ядро %d: %s"
@@ -1004,6 +1012,10 @@ msgstr ""
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Device"
 msgstr "Устройство"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Device details"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -1629,6 +1641,10 @@ msgid "Loading…"
 msgstr "Загрузка…"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Local diagnostics for bug reports"
+msgstr ""
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Local time"
 msgstr "Местное время"
 
@@ -2233,6 +2249,10 @@ msgstr "Порты"
 msgid "Ports opened for IPv6 addresses are not listed here."
 msgstr "Порты, открытые для адресов IPv6, здесь не показаны."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Preview"
+msgstr ""
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "Private"
 msgstr "Частный"
@@ -2605,6 +2625,11 @@ msgstr "Сильный сигнал %s, канал %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Strong signal, %s"
 msgstr "Сильный сигнал, %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "Support summary"
+msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"

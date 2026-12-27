@@ -8329,3 +8329,159 @@ test('paired AP: observed link warning and frame counts reach the row and drawer
 	delete station.txFailed;
 	assert.doesNotMatch(draw().body.textContent, /Frames to device/);
 }));
+
+test('Support summary: includes versions, sampling, capabilities and counts, excludes sensitive/provider/error text, and marks hidden data unavailable', t => {
+	const savedL = global.L;
+	global.L = { env: { media: '/luci-static/vantage' }, url: (...p) => '/cgi-bin/luci/' + p.join('/') };
+	t.after(() => { global.L = savedL; });
+
+	/* deep links: #support and #support=<arbitrary> open support without taking arbitrary id */
+	assert.deepEqual(openFor('#support').opened, [ [ 'support', 'support' ] ]);
+	assert.deepEqual(openFor('#support=%3Cb%3Eevil').opened, [ [ 'support', 'support' ] ]);
+
+	withFakeDom(() => {
+		global.window.setTimeout = () => 0;
+		const self = Object.create(dview);
+		self.el = { drawerSay: new FNode('span'), drawerBody: new FNode('div') };
+		self.chartStyle = 'mirror';
+		self.pathForm = 'compact';
+		self.lay = { tier: 'wide' };
+		self.canWrite = true;
+		self.collectorPerm = true;
+		self.wgAnswered = true;
+		self.upnpAnswered = true;
+		self.statusRead = true;
+		self.connections = { count: 142, max: 16384 };
+		self.hwGot = true;
+		self.tileAll = [ 'tailnet', 'dns' ];
+		self.lastRaw = {};
+		self.m = {
+			wired: false,
+			device: {
+				model: 'Secret-Hardware-Model-9000',
+				hostname: 'my-private-router',
+				firmware: 'OpenWrt 25.12.6 r28427-6df0e3d02a',
+				kernel: '6.6.86',
+				target: 'mediatek/filogic',
+				system: 'Secret Board SoC'
+			},
+			uplinks: [ { iface: 'wan_secret', ipv4: [ '203.0.113.10/24' ], gateway: '203.0.113.1', dns: [ '198.51.100.53' ], tunnel: { iface: 'wg_priv', proto: 'wireguard' } } ],
+			networks: [ { name: 'lan_secret', ipv4: '192.0.2.1/24' }, { name: 'guest_secret', ipv4: '198.51.100.1/24' } ],
+			radios: [ { id: 'radio0', up: true }, { id: 'radio1', up: false } ],
+			ssids: [ { id: 'phy0-ap0', ssid: 'MySecretSSID-5G' } ],
+			clients: [
+				{ mac: '00:00:5e:00:53:01', name: 'Alices-Phone', ssid: 'MySecretSSID-5G', ips: [ '192.0.2.44' ] },
+				{ mac: '00:00:5e:00:53:02', name: 'Bobs-Laptop', ssid: 'MySecretSSID-5G', ips: [ '2001:db8::45' ], ap: { id: 'ap1', name: 'Hallway-AP', addr: '192.0.2.10' } }
+			],
+			wiredHosts: [ { mac: '00:00:5e:00:53:31', name: 'Basement-NAS', port: 'lan1', ips: [ '192.0.2.50' ] } ],
+			ports: [ { name: 'lan1', link: true }, { name: 'lan2', link: false } ],
+			accessPoints: [
+				{ id: 'ap1', name: 'Hallway-AP', addr: '192.0.2.10', state: 'ok' },
+				{ id: 'ap2', name: 'Attic-AP', addr: '192.0.2.11', state: 'offline', error: 'ssh-secret-error-detail' }
+			],
+			extra: [ 'xtailnet' ]
+		};
+		self.st = {
+			rdnsOff: false,
+			mdnsOff: false,
+			traffic: { acct: true },
+			wg: [ { name: 'wg_priv', peers: [ { name: 'peer-secret' }, { name: 'peer-two' } ] } ],
+			upnp: { maps: [ { extPort: 443, intClient: '192.0.2.99', descr: 'secret-forward' } ] },
+			temps: [ { name: 'cpu-secret-sensor', celsius: 55 } ],
+			crash: { pstore: true, last: { kind: 'oops', reason: 'Oops: secret-panic-msg', fn: 'secret_kernel_fn', module: 'secret_mod' } },
+			ext: { tailnet: { data: { title: 'SecretTailnet', summary: 'tailnet-secret.ts.net', rows: [ { label: 'node', value: 'secret-node' } ] } } },
+			lastErr: 'RPC secret failure message'
+		};
+
+		const text = self.supportSummary();
+		assert.match(text, /^Vantage: \d+\.\d+\.\d+/m);
+		assert.ok(text.includes('Firmware: OpenWrt 25.12.6 r28427-6df0e3d02a'));
+		assert.ok(text.includes('Kernel: 6.6.86'));
+		assert.ok(text.includes('Target: mediatek/filogic'));
+		assert.ok(text.includes('Theme: vantage'));
+		assert.ok(text.includes('- Power mode: standard'));
+		assert.ok(text.includes('- Client rates: 5s'));
+		assert.ok(text.includes('- Network path: compact'));
+		assert.ok(text.includes('- Chart style: mirror'));
+		assert.ok(text.includes('- Layout tier: wide'));
+		assert.ok(text.includes('- Device naming: available'));
+		assert.ok(text.includes('- Reverse DNS: available'));
+		assert.ok(text.includes('- Per-device traffic: active'));
+		assert.ok(text.includes('- Paired access points: active'));
+		assert.ok(text.includes('- WireGuard: active'));
+		assert.ok(text.includes('- UPnP: active'));
+		assert.ok(text.includes('- Status counters: active'));
+		assert.ok(text.includes('- Switch counters: active'));
+		assert.ok(text.includes('- Provider tiles: 1 active of 2 permitted'));
+		assert.ok(text.includes('- Uplinks: 1 (1 full-tunnel)'));
+		assert.ok(text.includes('- Radios: 2 (1 up)'));
+		assert.ok(text.includes('- Wi-Fi clients: 1 local, 1 via APs'));
+		assert.ok(text.includes('- Wired devices: 1'));
+		assert.ok(text.includes('- Ports: 2 (1 up)'));
+		assert.ok(text.includes('- Paired APs: 1 of 2 reporting'));
+		assert.ok(text.includes('- WireGuard: 1 tunnels, 2 peers'));
+		assert.ok(text.includes('- UPnP: 1 maps'));
+		assert.ok(text.includes('- Active connections: 142 of 16384'));
+		assert.ok(text.includes('- Provider tiles: 1 of 2'));
+		assert.ok(text.includes('- Thermal zones: 1'));
+
+		/* none of the sensitive identifiers, names, addresses, errors or provider text may appear */
+		for (const forbidden of [
+			'Secret-Hardware-Model-9000', 'my-private-router', 'Secret Board SoC',
+			'wan_secret', '203.0.113.10', '203.0.113.1', '198.51.100.53', 'wg_priv',
+			'lan_secret', 'guest_secret', '192.0.2.', '2001:db8::45', '00:00:5e',
+			'MySecretSSID-5G', 'Alices-Phone', 'Bobs-Laptop', 'Basement-NAS',
+			'Hallway-AP', 'Attic-AP', 'ssh-secret-error-detail',
+			'peer-secret', 'secret-forward', 'cpu-secret-sensor',
+			'secret-panic-msg', 'secret_kernel_fn', 'secret_mod',
+			'tailnet', 'SecretTailnet', 'secret-node', 'RPC secret failure message'
+		]) assert.ok(!text.includes(forbidden), `summary leaked "${forbidden}"`);
+
+		/* Copy button copies the preview text and updates button + screen-reader status */
+		let copied = null;
+		self.copyText = (s, node) => { copied = { s, node }; return { then: cb => { cb(true); } }; };
+		const drawer = self.drawerSupport();
+		const root = new FNode('div');
+		append(root, drawer.body);
+		self.el.drawerBody = root;
+		const copyBtn = root.find('vt-support-copy')[0];
+		assert.equal(copyBtn.textContent, 'Copy summary');
+		copyBtn.on.click();
+		assert.equal(copied.s, text);
+		assert.equal(copied.node.tag, 'pre');
+		assert.equal(copyBtn.textContent, 'Copied');
+
+		/* restricted login: every permission-hidden capability and count says unavailable, never 0 */
+		const restricted = Object.create(dview);
+		restricted.canWrite = false;
+		restricted.collectorPerm = false;
+		restricted.wgAnswered = false;
+		restricted.upnpAnswered = false;
+		restricted.statusRead = false;
+		restricted.tileAll = null;
+		restricted.m = { wired: true, device: {}, uplinks: [], networks: [], radios: [], ssids: [], clients: [], wiredHosts: [], ports: [], accessPoints: [], extra: [] };
+		restricted.st = { rdnsOff: true, mdnsOff: true, wg: [], upnp: null, crash: null, temps: [] };
+		const rText = restricted.supportSummary();
+		for (const line of [
+			'- Device naming: unavailable',
+			'- Reverse DNS: unavailable',
+			'- Per-device traffic: unavailable',
+			'- Paired access points: unavailable',
+			'- WireGuard: unavailable',
+			'- UPnP: unavailable',
+			'- Status counters: unavailable',
+			'- Provider tiles: unavailable',
+			'- mDNS: unavailable',
+			'- Kernel pstore: unavailable',
+			'- Paired APs: unavailable',
+			'- WireGuard: unavailable',
+			'- UPnP: unavailable',
+			'- Active connections: unavailable',
+			'- Provider tiles: unavailable'
+		]) assert.ok(rText.includes(line), `restricted summary missing "${line}"`);
+		/* builds locally without any RPC or fetch calls */
+		const drawerSrc = fs.readFileSync(path.join(RES, 'vantage/drawer.js'), 'utf8');
+		const block = drawerSrc.slice(drawerSrc.indexOf('supportSummary: function'), drawerSrc.indexOf('deviceNets: function'));
+		assert.doesNotMatch(block, /fetch|XMLHttpRequest|rpc\.|call[A-Z]\w*\(/);
+	});
+});

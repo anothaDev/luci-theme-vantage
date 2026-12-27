@@ -1423,6 +1423,43 @@ async function runSuite(driver, baseUrl) {
 	await phoneSortTest('scenario=router', 'Vantage');
 	await phoneSortTest('scenario=router&theme=bootstrap', 'Bootstrap');
 
+	const supportTest = (query, theme) => run(`Support summary (${theme}): previews clean local text on 320px phone at 150% text and copies`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 700 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?' + query + '&text=150');
+			await waitReady(page);
+			const res = await page.evaluate(async () => {
+				const open = document.querySelector('.vt-support-open');
+				const btnH = open.getBoundingClientRect().height;
+				open.click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				const pre = document.querySelector('.vt-support-pre');
+				const copy = document.querySelector('.vt-support-copy');
+				const body = document.querySelector('.vt-drawer-body');
+				const text = pre ? pre.textContent : '';
+				const fits = body ? body.scrollWidth <= body.clientWidth + 1 : false;
+				const copyH = copy ? copy.getBoundingClientRect().height : 0;
+				return {
+					btnH, copyH, fits, hash: location.hash,
+					hasVantage: /^Vantage: \d+\.\d+/m.test(text),
+					hasSampling: /Sampling:\n- Power mode:/.test(text),
+					hasCaps: /Capabilities:\n- Device naming:/.test(text),
+					hasCounts: /Counts:\n- Role:/.test(text),
+					leaked: [ '192.0.2.', '198.51.100.', '203.0.113.', '00:00:5E', 'DocNet', 'doc-ap-hall', 'doc-laptop' ].filter(s => text.includes(s))
+				};
+			});
+			assert.ok(res.btnH >= 44 && res.copyH >= 44, 'touch buttons >= 44px');
+			assert.equal(res.fits, true, 'preview wraps inside 320px drawer at 150% text');
+			assert.equal(res.hash, '#support');
+			assert.equal(res.hasVantage && res.hasSampling && res.hasCaps && res.hasCounts, true);
+			assert.deepEqual(res.leaked, []);
+			assert.deepEqual(page.consoleErrors.filter(e => theme !== 'Bootstrap' || !/404 \(Not Found\)/.test(e)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+	await supportTest('scenario=router', 'Vantage');
+	await supportTest('scenario=router&theme=bootstrap', 'Bootstrap');
+
 	await run('Bootstrap fallback (?theme=bootstrap): renders cleanly without Vantage theme CSS', async () => {
 		const page = await driver.newPage({ viewport: { width: 1280, height: 900 } });
 		try {

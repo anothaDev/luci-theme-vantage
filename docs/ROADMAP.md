@@ -73,10 +73,6 @@ login's data and permissions.
 - **Reporting coverage.** Show how many paired APs reported beside local
   health. Link to each last report, age and reason for a gap. Distinguish
   local signal warnings from weak stations observed elsewhere.
-- **Support summary.** Preview and copy selected software versions,
-  observed capabilities, sampling mode and aggregate counts. Keep it
-  local and exclude addresses, SSIDs, names, arbitrary errors and provider
-  text. Label data hidden by permissions as unavailable.
 
 ## Later
 

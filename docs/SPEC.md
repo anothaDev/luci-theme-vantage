@@ -692,8 +692,15 @@ percent smaller than the text around it so it looks the same size.
   its own identity, so a save that finishes late closes only its own):
   client (MAC, host hint, IP, radio/SSID, signal history for the session,
   rates, inactive time), radio (channel, width, noise when real, clients),
-  a line to the internet (link, proto, addresses, counters, rates) and
-  the device (model, firmware, uptime, load). The device's other
+  a line to the internet (link, proto, addresses, counters, rates),
+  the device (model, firmware, uptime, load) and the local **Support
+  summary** (`#support`, opened from the System tile footer or Device
+  details): previews and copies selected software versions (Vantage,
+  firmware, kernel, target, theme), sampling mode, observed capabilities
+  and aggregate counts, built purely from what the page already holds in
+  memory. Addresses, SSIDs, names, error details and provider text are
+  never included, and data hidden by permissions is marked
+  `unavailable`. The device's other
   interfaces (its own networks, a VPN) have no inspector.
 - **Wi-Fi walk test** (#306, `walk.js`). LuCI loads the module on first
   use, including a direct link or a client drawer with a saved walk in
