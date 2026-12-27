@@ -1761,7 +1761,14 @@ percent smaller than the text around it so it looks the same size.
   for; of two with the same metric the kernel keeps the one added last,
   and a VPN daemon may add its own: the network path needs the kernel's
   answer to tell whether a full-tunnel VPN or its line carries ordinary
-  traffic. Where `network.wireless status` answers with
+  traffic. `proxies` reads procd's `service list` over ubus inside rpcd,
+  filters strictly to an allowlist of known proxy suites (`openclash`,
+  `passwall`, `passwall2`, `mihomo`, `nikki`, `homeproxy`, `sing-box`)
+  and returns only `{ id, running }` booleans (never command arguments,
+  environment variables or other services); the network path shows each
+  present suite and its running state on the main uplink (linking to its
+  LuCI page only when the login's menu grants it) and lists them in the
+  uplink drawer (#7). Where `network.wireless status` answers with
   no radios at all, `wireless` reads the configuration too. Either way
   an interface in AP mode also names the interfaces hostapd made for its
   VLANs, where a password or RADIUS gives a station its VLAN (`vlans`,

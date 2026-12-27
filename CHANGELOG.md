@@ -9,6 +9,14 @@ packages are listed at
 
 ## Unreleased
 
+- **Proxies in the network path** (#7). Known proxy suites (OpenClash,
+  PassWall, PassWall 2, Mihomo, Nikki, HomeProxy and sing-box) now
+  appear with their running state on the main uplink in the Network path
+  and in the Uplink drawer, linking to their LuCI page when your login
+  has access. Adds one read-only, argument-free rpcd method
+  (`luci.vantage proxies`) that reads procd's `service list` inside rpcd
+  and returns only allowlisted `{ id, running }` pairs (no command
+  arguments, environment variables or other services).
 - **Support summary.** Open Support summary from the System tile footer
   or Device details to preview and copy a local plain-text summary of
   software versions, sampling mode, observed capabilities and aggregate

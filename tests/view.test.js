@@ -8485,3 +8485,57 @@ test('Support summary: includes versions, sampling, capabilities and counts, exc
 		assert.doesNotMatch(block, /fetch|XMLHttpRequest|rpc\.|call[A-Z]\w*\(/);
 	});
 });
+
+test('Proxies in the network path and uplink drawer: running/stopped badges, menu-gated links and poll stability (#7)', t => withFakeDom(() => {
+	const savedL = global.L;
+	global.L = { url: (...p) => '/cgi-bin/luci/' + p.join('/') };
+	t.after(() => { global.L = savedL; });
+	const self = Object.create(dview);
+	self.hasPage = page => Array.isArray(page) && page[2] === 'openclash';
+	self.pageLink = (page, label) => self.hasPage(page) ? E('a', { 'class': 'vt-btn', 'href': L.url.apply(L, page) }, [ label ]) : '';
+	const h = { proxies: new FNode('span'), proxySig: '' };
+	h.proxies.hidden = true;
+
+	/* empty: stays hidden */
+	self.paintProxies(h, []);
+	assert.equal(h.proxies.hidden, true);
+	assert.equal(h.proxies.children.length, 0);
+
+	/* suites: OpenClash linked (in menu), PassWall plain span (not in menu), sing-box plain span (no page) */
+	const suites = [
+		{ id: 'openclash', name: 'OpenClash', running: true, page: [ 'admin', 'services', 'openclash' ] },
+		{ id: 'passwall', name: 'PassWall', running: false, page: [ 'admin', 'services', 'passwall' ] },
+		{ id: 'sing-box', name: 'sing-box', running: true, page: null }
+	];
+	self.paintProxies(h, suites);
+	assert.equal(h.proxies.hidden, false);
+	assert.equal(h.proxies.children.length, 3);
+	assert.deepEqual(h.proxies.children.map(n => [ n.tag, n.getAttribute('href'), n.classList.contains('vt-link-proxy-on'), n.textContent ]), [
+		[ 'a', '/cgi-bin/luci/admin/services/openclash', true, 'OpenClashrunning' ],
+		[ 'span', null, false, 'PassWallstopped' ],
+		[ 'span', null, true, 'sing-boxrunning' ]
+	]);
+
+	/* unchanged poll preserves badge DOM nodes */
+	const firstKids = h.proxies.children.slice();
+	self.paintProxies(h, suites);
+	assert.ok(h.proxies.children.every((n, i) => n === firstKids[i]), 'unchanged proxies keep existing nodes');
+
+	/* Uplink drawer lists the suites and links only menu-permitted ones */
+	self.m = {
+		uplink: { iface: 'wan', dev: 'eth1', l3dev: 'eth1', up: true, carrier: true, proto: 'dhcp', ipv4: [ '203.0.113.10/24' ], ipv6: [], dns: [], stats: {} },
+		uplinks: [],
+		proxies: suites
+	};
+	self.m.uplinks = [ self.m.uplink ];
+	self.st = { uplinkRate: null, devRates: {}, hist: { net: {} } };
+	const root = new FNode('div');
+	append(root, self.drawerUplink('').body);
+	const rows = root.find('vt-dproxy');
+	assert.equal(rows.length, 3);
+	assert.equal(rows[0].children[0].tag, 'a');
+	assert.equal(rows[0].children[0].getAttribute('href'), '/cgi-bin/luci/admin/services/openclash');
+	assert.equal(rows[1].children[0].tag, 'span');
+	assert.match(rows[1].textContent, /PassWall.*stopped/);
+	assert.match(rows[2].textContent, /sing-box.*running/);
+}));

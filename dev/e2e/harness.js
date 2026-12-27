@@ -403,6 +403,11 @@ function handleUbus(calls, state, opts) {
 		else if (obj === 'luci.vantage' && method === 'routes' && opts.scenario === 'weighted')
 			res = { routes: [ { family: 4, dev: null, metric: 0, multipath: [ { dev: 'eth2.30', weight: 1 }, { dev: 'eth1', weight: 2 } ] } ] };
 		else if (obj === 'luci.vantage' && method === 'routes') res = { routes: routes(kernelLookup(fx.ifaces)) };
+		else if (obj === 'luci.vantage' && method === 'proxies') res = { suites: opts.scenario === 'proxies' ? [
+			{ id: 'openclash', running: true },
+			{ id: 'passwall', running: false },
+			{ id: 'sing-box', running: true }
+		] : [] };
 		else if (obj === 'luci.vantage' && method === 'survey') res = { results: survey(args.device, [
 			{ frequency: 2437, noise: -92 }, { frequency: 5180, noise: -94 }, { frequency: 6135, noise: -95 }
 		].map(survey_info => ({ survey_info })), name => !!fx.iwinfo[name]) };
@@ -579,7 +584,7 @@ ${themeHead}
 				return Promise.resolve(ok('', {
 					admin: ok('Admin', {
 						status: ok('Status', { overview: ok('Overview'), wireguard: ok('WireGuard'), processes: ok('Processes'), realtime: ok('Realtime Graphs') }),
-						services: ok('Services', { upnp: ok('UPnP') }),
+						services: ok('Services', Object.assign({ upnp: ok('UPnP') }, ${JSON.stringify(scenario === 'proxies')} ? { openclash: ok('OpenClash') } : {})),
 						network: ok('Network', { network: ok('Interfaces'), wireless: ok('Wireless') }),
 						system: ok('System', { system: ok('System') })
 					})

@@ -76,13 +76,6 @@ login's data and permissions.
 
 ## Later
 
-- **Proxies in the network path:** a full-tunnel VPN already shows on its
-  line; name known proxy suites (OpenClash,
-  PassWall, Mihomo, sing-box) with their running state, from a small
-  table of service names. Needs one read-only ACL addition (the list of
-  running services). Suite internals (nodes, rules) stay in their own
-  pages for now; reading them would mean API secrets and HTTP calls from
-  rpcd ([#7](https://github.com/anothaDev/luci-theme-vantage/issues/7)).
 - **One-click actions (v2):** restart a radio, disconnect or block a
   client, enable or disable an SSID. Each action gets its own narrow ACL
   group and a confirmation; the read-only dashboard stays the default.

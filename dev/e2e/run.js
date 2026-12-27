@@ -1460,6 +1460,61 @@ async function runSuite(driver, baseUrl) {
 	await supportTest('scenario=router', 'Vantage');
 	await supportTest('scenario=router&theme=bootstrap', 'Bootstrap');
 
+	const proxyTest = (query, theme) => run(`Proxies in network path (${theme}): badges, menu-gated link, phone/compact layout and uplink drawer (#7)`, async () => {
+		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
+		try {
+			await page.goto(baseUrl + '/?' + query);
+			await waitReady(page);
+			const readBadges = () => page.evaluate(() => {
+				const box = document.querySelector('.vt-link-proxies');
+				const items = Array.from(box.querySelectorAll('.vt-link-proxy')).map(n => ({
+					tag: n.tagName.toLowerCase(),
+					href: n.getAttribute('href'),
+					on: n.classList.contains('vt-link-proxy-on'),
+					name: n.querySelector('.vt-link-proxy-name').textContent,
+					state: n.querySelector('.vt-link-proxy-state').textContent
+				}));
+				return { hidden: box.hidden, overflow: document.documentElement.scrollWidth - window.innerWidth, items };
+			});
+			const desk = await readBadges();
+			assert.equal(desk.hidden, false);
+			assert.ok(desk.overflow <= 1);
+			assert.deepEqual(desk.items, [
+				{ tag: 'a', href: '/cgi-bin/luci/admin/services/openclash', on: true, name: 'OpenClash', state: 'running' },
+				{ tag: 'span', href: null, on: false, name: 'PassWall', state: 'stopped' },
+				{ tag: 'span', href: null, on: true, name: 'sing-box', state: 'running' }
+			]);
+			/* phone width and compact path keep zero overflow */
+			await page.setViewport(390, 844);
+			await waitLayout(page);
+			assert.ok((await readBadges()).overflow <= 1, 'phone overflow');
+			await page.evaluate(() => window.__vantageView.setPathForm('compact'));
+			await waitLayout(page);
+			assert.ok((await readBadges()).overflow <= 1, 'compact phone overflow');
+			/* Uplink drawer lists the suites */
+			const drawerProxies = await page.evaluate(async () => {
+				document.querySelector('.vt-node-gw').click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				return Array.from(document.querySelectorAll('.vt-drawer .vt-dproxy')).map(d => ({
+					linked: !!d.querySelector('a'),
+					text: d.textContent.trim()
+				}));
+			});
+			assert.deepEqual(drawerProxies, [
+				{ linked: true, text: 'OpenClash running' },
+				{ linked: false, text: 'PassWall stopped' },
+				{ linked: false, text: 'sing-box running' }
+			]);
+			assert.deepEqual(page.consoleErrors.filter(e => theme !== 'Bootstrap' || !/404 \(Not Found\)/.test(e)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally {
+			try { await page.evaluate(() => { localStorage.removeItem('vantage.path.v1'); }); } catch (e) {}
+			await page.close();
+		}
+	});
+	await proxyTest('scenario=proxies', 'Vantage');
+	await proxyTest('scenario=proxies&theme=bootstrap', 'Bootstrap');
+
 	await run('Bootstrap fallback (?theme=bootstrap): renders cleanly without Vantage theme CSS', async () => {
 		const page = await driver.newPage({ viewport: { width: 1280, height: 900 } });
 		try {
