@@ -512,6 +512,11 @@ msgstr "Nazwy hostów"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Hover to open sidebar"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "IP Sets"
 msgstr "Zbiory IP"
 
@@ -804,6 +809,11 @@ msgstr "Raz dziennie przeglądarka sprawdza listę pakietów projektu na GitHub 
 msgctxt "vantage-theme"
 msgid "Open from the internet"
 msgstr "Otwarte z internetu"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Open the collapsed desktop sidebar on hover with its submenus expanded. For this browser only."
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"

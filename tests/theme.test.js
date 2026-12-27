@@ -2402,28 +2402,33 @@ test('Appearance: dashboard access can arrive late, with one active tab and no u
 	assert.deepEqual(current(), [ tabs()[0] ]);
 });
 
-test('Appearance: switches follow their setting, including external changes and the local daily check', () => {
+test('Appearance: switches follow their setting, including external changes and browser-only toggles', () => {
 	const p = appearancePage(), shell = p.shell;
 	shell.hasDashboard = () => true;
 	shell.openAppearance(p.gear);
 	const tabs = shell.appear.all().filter(e => e.getAttribute('role') === 'tab');
 	assert.equal(tabs.length, 4);
-	for (const [ i, name, key, on ] of [ [ 0, 'vt-unfocused', 'vantage.unfocused.own', 'moving' ],
-		[ 2, 'vt-power', 'vantage.power.own', 'low' ], [ 3, 'vt-update', 'vantage.update.auto', 'on' ] ]) {
-		tabs[i].click();
+	const cases = [
+		[ 0, 0, 2, 'vt-unfocused', 'vantage.unfocused.own', 'moving', null ],
+		[ 0, 1, 2, 'vt-rail-hover', 'vantage.rail.hover', 'on', 'vt-rail-hover-help' ],
+		[ 2, 0, 1, 'vt-power', 'vantage.power.own', 'low', null ],
+		[ 3, 0, 1, 'vt-update', 'vantage.update.auto', 'on', 'vt-update-help' ]
+	];
+	for (const [ tabIdx, swIdx, swCount, name, key, on, helpId ] of cases) {
+		tabs[tabIdx].click();
 		const switches = shell.appear.all().filter(e => e.drawn && e.getAttribute('role') === 'switch');
-		assert.equal(switches.length, 1);
-		const toggle = switches[0];
+		assert.equal(switches.length, swCount);
+		const toggle = switches[swIdx];
 		assert.equal(toggle.getAttribute('aria-checked'), 'false');
 		assert.equal(p.radio(name, on).drawn, false);
-		if (i === 3) assert.equal(toggle.getAttribute('aria-describedby'), 'vt-update-help');
+		if (helpId) assert.equal(toggle.getAttribute('aria-describedby'), helpId);
 		toggle.click();
 		assert.equal(toggle.getAttribute('aria-checked'), 'true');
 		assert.equal(p.store[key], on);
 		assert.equal(p.radio(name, on).checked, true);
 		delete p.store[key];
-		if (i === 0) delete p.store['vantage.unfocused'];
-		if (i === 2) delete p.store['vantage.power'];
+		if (name === 'vt-unfocused') delete p.store['vantage.unfocused'];
+		if (name === 'vt-power') delete p.store['vantage.power'];
 		shell.syncAppearance();
 		assert.equal(toggle.getAttribute('aria-checked'), 'false');
 	}

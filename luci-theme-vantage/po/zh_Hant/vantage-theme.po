@@ -506,6 +506,11 @@ msgstr "主機名稱"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Hover to open sidebar"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "IP Sets"
 msgstr "IP 集合"
 
@@ -798,6 +803,11 @@ msgstr "此瀏覽器每天會讀取一次本專案在 GitHub Pages 上的套件�
 msgctxt "vantage-theme"
 msgid "Open from the internet"
 msgstr "對網際網路開放"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Open the collapsed desktop sidebar on hover with its submenus expanded. For this browser only."
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"

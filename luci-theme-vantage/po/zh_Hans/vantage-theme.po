@@ -506,6 +506,11 @@ msgstr "主机名映射"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
+msgid "Hover to open sidebar"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
 msgid "IP Sets"
 msgstr "IP 集"
 
@@ -798,6 +803,11 @@ msgstr "此浏览器每天读取一次本项目在 GitHub Pages 上的软件包�
 msgctxt "vantage-theme"
 msgid "Open from the internet"
 msgstr "对互联网开放"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Open the collapsed desktop sidebar on hover with its submenus expanded. For this browser only."
+msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Open updater"

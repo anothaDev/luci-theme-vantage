@@ -9,6 +9,12 @@ packages are listed at
 
 ## Unreleased
 
+- **Collapsed sidebar hover option** (#345). Appearance → Display now
+  includes a per-browser **Hover to open sidebar** toggle (off by
+  default). When enabled on desktop, hovering a category icon in the
+  collapsed rail opens its floating flyout with submenus already
+  expanded, while keeping the pinned sidebar and touch navigation
+  unchanged.
 - **Theme palettes and custom colours.** Appearance now includes a
   Colors tab with eight paired light/dark predefined palettes (Vantage,
   OLED, Nord, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and
