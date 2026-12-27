@@ -6158,6 +6158,108 @@ test('All clients: Link orders the displayed downlink alongside wired port speed
 	assert.deepEqual(order(), [ '01', '32', '33', '02' ]);
 }));
 
+test('Clients sort bar on narrow cards: order, direction, By network grouping and saved sorts per list', () => withClientsDom(() => {
+	const box = { v: null };
+	const savedStorage = global.window.localStorage, savedDocListen = global.document.addEventListener;
+	global.window.localStorage = { getItem: k => k === 'vantage.sort.v1' ? box.v : null, setItem: (k, v) => { if (k === 'vantage.sort.v1') box.v = String(v); } };
+	global.document.addEventListener = () => {};
+	try {
+		const m = offModel();
+		/* two distinct networks on Wi-Fi and two on Wired */
+		m.clients[0].network = 'lan'; m.clients[0].signal = -50;
+		m.clients[1].network = 'guest'; m.clients[1].signal = -78;
+		m.wiredHosts[0].network = 'lan'; m.wiredHosts[0].vlan = 3;
+		m.wiredHosts[1].network = 'iot'; m.wiredHosts[1].vlan = 20;
+		const self = Object.create(dview);
+		self.el = {};
+		self.ui = { sorts: { wifi: { key: 'name', dir: 1 }, wired: { key: 'name', dir: 1 }, all: { key: 'name', dir: 1 } }, kind: 'wifi', chip: 'all', filter: '', drawer: null };
+		self.st = { staRates: {}, devRates: {}, gone: [], named: Object.create(null) };
+		self.m = m;
+		self.aliases = OFF_NAMES;
+		self.quiet = {};
+		self.lastRaw = {};
+		m.clients.forEach(c => { c.exp = { score: 90, level: 'ok', grade: 'Excellent', reason: '', short: '' }; });
+		self.buildClients();
+		const insert = self.el.tbody.insertBefore.bind(self.el.tbody);
+		self.el.tbody.insertBefore = (n, ref) => { if (self.el.tbody.childNodes.includes(n)) self.el.tbody.removeChild(n); n.parentNode = self.el.tbody; return insert(n, ref); };
+		self.paintClients();
+
+		const macs = () => self.el.tbody.children.filter(tr => !tr.classList.contains('vt-group')).map(tr => tr.getAttribute('data-mac').slice(-2));
+		const groups = () => self.el.tbody.children.filter(tr => tr.classList.contains('vt-group')).map(tr => tr.find('vt-group-name')[0].textContent);
+
+		assert.equal(self.el.sortBar.hidden, false);
+		assert.deepEqual(self.el.sortSelect.children.map(o => o.getAttribute('value')), [ 'name', 'signal', 'ssid', 'rate', 'live', 'exp', 'time' ]);
+		assert.equal(self.el.sortSelect.value, 'name');
+		assert.equal(self.el.sortGroup.hidden, false, 'two Wi-Fi networks: By network shown');
+		assert.equal(self.el.sortGroup.getAttribute('aria-pressed'), 'false');
+
+		/* polling with the same columns does not rebuild the select options */
+		const optsBefore = self.el.sortSelect.children.slice();
+		self.paintClients();
+		assert.ok(self.el.sortSelect.children.every((o, i) => o === optsBefore[i]), 'options preserved across polls');
+
+		/* choose Signal from select -> strongest first (-50 before -78) */
+		self.el.sortSelect.value = 'signal';
+		self.el.sortSelect.on.change({ target: self.el.sortSelect });
+		assert.deepEqual(self.ui.sorts.wifi, { key: 'signal', dir: -1 });
+		assert.deepEqual(macs(), [ '01', '02' ]);
+		assert.equal(self.el.sortDir.getAttribute('aria-label'), 'Descending, reverse order');
+
+		/* flip direction -> weakest first */
+		self.el.sortDir.on.click();
+		assert.deepEqual(self.ui.sorts.wifi, { key: 'signal', dir: 1 });
+		assert.deepEqual(macs(), [ '02', '01' ]);
+		assert.equal(self.el.sortDir.getAttribute('aria-label'), 'Ascending, reverse order');
+
+		/* toggle By network ON -> groups appear, select reflects Network, persisted to localStorage */
+		self.el.sortGroup.on.click();
+		assert.deepEqual(self.ui.sorts.wifi, { key: 'ssid', dir: 1 });
+		assert.equal(self.el.sortSelect.value, 'ssid');
+		assert.equal(self.el.sortGroup.getAttribute('aria-pressed'), 'true');
+		assert.deepEqual(groups(), [ 'guest', 'lan' ]);
+		assert.deepEqual(JSON.parse(box.v).wifi, { key: 'ssid', dir: 1 });
+
+		/* flip direction while grouped -> reverses group order */
+		self.el.sortDir.on.click();
+		assert.deepEqual(groups(), [ 'lan', 'guest' ]);
+		assert.equal(self.el.sortGroup.getAttribute('aria-pressed'), 'true');
+
+		/* toggle By network OFF -> restores previous Signal ascending sort */
+		self.el.sortGroup.on.click();
+		assert.deepEqual(self.ui.sorts.wifi, { key: 'signal', dir: 1 });
+		assert.equal(self.el.sortSelect.value, 'signal');
+		assert.equal(self.el.sortGroup.getAttribute('aria-pressed'), 'false');
+		assert.deepEqual(groups(), []);
+		assert.deepEqual(macs(), [ '02', '01' ]);
+
+		/* switch to Wired: options rebuild for Wired columns and Wired keeps its own sort */
+		self.ui.kind = 'wired';
+		self.paintClients();
+		assert.deepEqual(self.el.sortSelect.children.map(o => o.getAttribute('value')), [ 'name', 'link', 'net', 'live', 'seen' ]);
+		assert.equal(self.el.sortSelect.value, 'name');
+		assert.equal(self.el.sortGroup.hidden, false);
+		self.el.sortGroup.on.click();
+		assert.deepEqual(self.ui.sorts.wired, { key: 'net', dir: 1 });
+		assert.deepEqual(groups(), [ 'iot', 'lan' ]);
+		assert.deepEqual(JSON.parse(box.v).wifi, { key: 'signal', dir: 1 }, 'Wi-Fi sort preserved in storage');
+
+		/* single-network list hides By network */
+		m.wiredHosts[1].network = 'lan'; m.wiredHosts[1].vlan = 3;
+		self.paintClients();
+		assert.equal(self.el.sortGroup.hidden, true);
+		assert.deepEqual(groups(), []);
+
+		/* Offline list hides the whole sort bar */
+		self.markOffline(m, {}, null);
+		self.ui.chip = 'offline';
+		self.paintClients();
+		assert.equal(self.el.sortBar.hidden, true);
+	} finally {
+		global.window.localStorage = savedStorage;
+		global.document.addEventListener = savedDocListen;
+	}
+}));
+
 test('offline: a quick filter beside the others, only while a named device is in neither list; its rows by name with the alias\'s name, icon and MAC', () => withClientsDom(() => {
 	const m = offModel(OFF_LEFT);
 	const self = clientsPage(m);

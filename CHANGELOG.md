@@ -9,6 +9,10 @@ packages are listed at
 
 ## Unreleased
 
+- **Clients on phones.** When narrow tiles switch the Clients table to
+  cards, a sort bar now offers order, direction and a "By network"
+  grouping toggle (when two or more networks are present), reusing each
+  list's saved sort order.
 - **Command palette.** Pages that answer device search (such as the
   dashboard) now mention devices in the command palette prompt and its
   accessible label.

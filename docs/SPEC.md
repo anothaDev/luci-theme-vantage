@@ -601,8 +601,10 @@ percent smaller than the text around it so it looks the same size.
   the end of the search box. The active filter appears as a tag.
   Each list starts in name order until a column header is clicked.
   The browser keeps that choice for each list in `localStorage` (#132: in order
-  of live traffic the rows changed places at every poll). The cards of
-  the narrow layout have no header and keep that order. Sorted by its
+  of live traffic the rows changed places at every poll). When cards
+  replace table headings on narrow tiles, a sort bar offers the same
+  order, direction and "By network" grouping toggle (when the list spans
+  two networks or more), reusing each list's saved sort order. Sorted by its
   Network column, a list that holds clients of two networks or more is
   grouped (#178): a heading a network (its name, the VLAN its rows show,
   the address this device has on it, how many of the rows shown are

@@ -1322,6 +1322,107 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	const phoneSortTest = (query, theme) => run(`Clients sort bar on phones (${theme}): order, direction, grouping, persistence and touch targets`, async () => {
+		const page = await driver.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?' + query);
+			await waitReady(page);
+			const res = await page.evaluate(() => {
+				const bar = document.querySelector('#vt-clients .vt-sort-bar');
+				const thead = document.querySelector('#vt-clients thead');
+				const sel = bar.querySelector('.vt-sort-select');
+				const dir = bar.querySelector('.vt-sort-dir');
+				const grp = bar.querySelector('.vt-sort-group');
+				const macs = () => Array.from(document.querySelectorAll('#vt-clients tbody tr.vt-row')).map(tr => tr.getAttribute('data-mac').slice(-2));
+				const initial = {
+					barDisplay: getComputedStyle(bar).display,
+					theadDisplay: getComputedStyle(thead).display,
+					grpHidden: grp.hidden,
+					selectH: sel.getBoundingClientRect().height,
+					dirH: dir.getBoundingClientRect().height,
+					overflow: document.documentElement.scrollWidth - window.innerWidth
+				};
+				/* sort Wi-Fi by Signal (strongest first: 07 is -46 dBm, 02 is -81 dBm) */
+				sel.value = 'signal';
+				sel.dispatchEvent(new Event('change', { bubbles: true }));
+				const sigDesc = [ macs()[0], macs()[macs().length - 1] ];
+				dir.click();
+				const sigAsc = [ macs()[0], macs()[macs().length - 1] ];
+
+				/* switch to Wired (has VLAN 3, VLAN 30 and untagged br-lan -> By network shown) */
+				const wiredBtn = Array.from(document.querySelectorAll('#vt-clients .vt-kind')).find(b => /Wired/.test(b.textContent));
+				wiredBtn.click();
+				const wiredGrpVisible = !grp.hidden && grp.getAttribute('aria-pressed') === 'false';
+				const grpH = grp.getBoundingClientRect().height;
+				grp.click();
+				const grouped = {
+					pressed: grp.getAttribute('aria-pressed'),
+					selectVal: sel.value,
+					heads: document.querySelectorAll('#vt-clients tbody tr.vt-group').length
+				};
+				grp.click();
+				const ungrouped = {
+					pressed: grp.getAttribute('aria-pressed'),
+					heads: document.querySelectorAll('#vt-clients tbody tr.vt-group').length,
+					overflow: document.documentElement.scrollWidth - window.innerWidth
+				};
+				return { initial, sigDesc, sigAsc, wiredGrpVisible, grpH, grouped, ungrouped };
+			});
+			assert.equal(res.initial.barDisplay, 'flex');
+			assert.equal(res.initial.theadDisplay, 'none');
+			assert.equal(res.initial.grpHidden, false, 'local lan stations + AP stations with unknown network -> By network shown');
+			assert.ok(res.initial.selectH >= 44 && res.initial.dirH >= 44, 'touch controls >= 44px');
+			assert.ok(res.initial.overflow <= 1 && res.ungrouped.overflow <= 1, 'no horizontal overflow');
+			assert.deepEqual(res.sigDesc, [ '07', '02' ]);
+			assert.deepEqual(res.sigAsc, [ '02', '07' ]);
+			assert.equal(res.wiredGrpVisible, true);
+			assert.ok(res.grpH >= 44, 'By network button >= 44px on touch');
+			assert.equal(res.grouped.pressed, 'true');
+			assert.equal(res.grouped.selectVal, 'net');
+			assert.ok(res.grouped.heads >= 2, 'group headings rendered on card layout');
+			assert.deepEqual({ pressed: res.ungrouped.pressed, heads: res.ungrouped.heads }, { pressed: 'false', heads: 0 });
+
+			/* narrow 320px phone with By network shown: still no horizontal overflow */
+			await page.setViewport(320, 700);
+			await waitLayout(page);
+			const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+			assert.ok(narrowOverflow <= 1, `320px overflow ${narrowOverflow}px`);
+
+			/* desktop width hides the sort bar and shows thead with the saved Wi-Fi sort intact */
+			await page.setViewport(1440, 900);
+			await waitLayout(page);
+			const desk = await page.evaluate(() => {
+				const wifiBtn = Array.from(document.querySelectorAll('#vt-clients .vt-kind')).find(b => /Wi-Fi/.test(b.textContent));
+				wifiBtn.click();
+				return {
+					barDisplay: getComputedStyle(document.querySelector('#vt-clients .vt-sort-bar')).display,
+					theadDisplay: getComputedStyle(document.querySelector('#vt-clients thead')).display,
+					sorted: document.querySelector('#vt-clients th.vt-th-signal').getAttribute('aria-sort')
+				};
+			});
+			assert.deepEqual(desk, { barDisplay: 'none', theadDisplay: 'table-header-group', sorted: 'ascending' });
+			/* saved sort survives reload, then clean up localStorage for later tests */
+			await page.setViewport(390, 844);
+			await page.goto(baseUrl + '/?' + query);
+			await waitReady(page);
+			const reloaded = await page.evaluate(() => {
+				const sel = document.querySelector('#vt-clients .vt-sort-select');
+				const dir = document.querySelector('#vt-clients .vt-sort-dir');
+				const macs = Array.from(document.querySelectorAll('#vt-clients tbody tr.vt-row')).map(tr => tr.getAttribute('data-mac').slice(-2));
+				try { localStorage.removeItem('vantage.sort.v1'); } catch (e) {}
+				return { val: sel.value, label: dir.getAttribute('aria-label'), ends: [ macs[0], macs[macs.length - 1] ] };
+			});
+			assert.deepEqual(reloaded, { val: 'signal', label: 'Ascending, reverse order', ends: [ '02', '07' ] });
+			assert.deepEqual(page.consoleErrors.filter(e => theme !== 'Bootstrap' || !/404 \(Not Found\)/.test(e)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally {
+			try { await page.evaluate(() => { localStorage.removeItem('vantage.sort.v1'); }); } catch (e) {}
+			await page.close();
+		}
+	});
+	await phoneSortTest('scenario=router', 'Vantage');
+	await phoneSortTest('scenario=router&theme=bootstrap', 'Bootstrap');
+
 	await run('Bootstrap fallback (?theme=bootstrap): renders cleanly without Vantage theme CSS', async () => {
 		const page = await driver.newPage({ viewport: { width: 1280, height: 900 } });
 		try {
