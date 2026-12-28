@@ -25,6 +25,7 @@ async function checkPhoneColors(driver, home, width, expectedRows) {
 			const measure = span => {
 				const range = document.createRange();
 				range.selectNodeContents(span);
+				if (span.scrollWidth > span.clientWidth + 1) throw new Error('Clipped label: ' + span.textContent);
 				return [ span.textContent, range.getClientRects().length ];
 			};
 			const options = name => {
@@ -68,6 +69,7 @@ module.exports = async function checkSite(driver) {
 		await checkPhoneColors(driver, home, 320, [ 4, 4 ]);
 		await checkPhoneColors(driver, home, 322, [ 4, 4 ]);
 		await checkPhoneColors(driver, home, 352, [ 8 ]);
+		await checkPhoneColors(driver, home, 376, [ 8 ]);
 		page = await driver.newPage({ viewport: { width: 390, height: 844 } });
 		await page.goto(home);
 		const commands = await page.evaluate(() => {
