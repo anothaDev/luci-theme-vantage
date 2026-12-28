@@ -93,6 +93,10 @@ A palette saved on the router also applies to the login page.
 On [a narrow phone with Polish labels](./colors-phone.png), the eight
 accent presets fit in two rows of four.
 
+Choose **Text size** in the Display tab to enlarge the dashboard. These
+[client filters](./clients-filters.png) and the [memory breakdown](./memory-phone.png)
+show how the layout fits a 320 px phone at 1.25×.
+
 [![Nord dashboard with the eight palette choices and custom colours open](colors.png)](colors.png)
 
 <table>
