@@ -153,6 +153,9 @@ async function launchCdpChromium(bin) {
 				async setViewport(w, h) {
 					await setViewport(w, h, !!opts.hasTouch);
 				},
+				async moveMouse(x, y) {
+					await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+				},
 				async forcedColors(on) {
 					await cdp.send('Emulation.setEmulatedMedia', { features: [ { name: 'forced-colors', value: on ? 'active' : 'none' } ] });
 				},
@@ -203,6 +206,7 @@ async function launchPlaywrightBrowser(pw, name) {
 				pageErrors,
 				async goto(url) { await page.goto(url, { waitUntil: 'load' }); },
 				async setViewport(w, h) { await page.setViewportSize({ width: Math.round(w), height: Math.round(h) }); },
+				async moveMouse(x, y) { await page.mouse.move(x, y); },
 				async forcedColors(on) { await page.emulateMedia({ forcedColors: on ? 'active' : 'none' }); },
 				async evaluate(fn, arg) { return arg === undefined ? page.evaluate(fn) : page.evaluate(fn, arg); },
 				async close() { await ctx.close(); }

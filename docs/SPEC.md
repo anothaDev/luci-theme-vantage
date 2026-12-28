@@ -143,8 +143,9 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   Hover to open sidebar (#345, off by default; when enabled for this
   browser in `localStorage` as `vantage.rail.hover`, hovering a category
   icon on the collapsed desktop sidebar opens its floating flyout with
-  its submenus already expanded, leaving the pinned sidebar, touch
-  controls and open crumb switcher untouched).
+  its pages, form shortcuts and nested tabs expanded. When LuCI supplies
+  the actual tabs, the flyout keeps branches the user closed folded.
+  The pinned sidebar, touch controls and open crumb switcher stay as they are).
   The Colors tab offers eight paired light/dark predefined palettes
   (Vantage, OLED, Nord, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine and
   Solarized), quick accent presets, and custom colour overrides for
