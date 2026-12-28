@@ -981,9 +981,15 @@ percent smaller than the text around it so it looks the same size.
   `vt-sens` element or in a tooltip while the setting is on.
 - **Lines to the internet**: every up interface with a default route in
   the main table is a line, the main one first and at most four beside it.
-  Lines rank by lowest metric; on a tie the kernel's own answer
-  (`luci.vantage routes`) decides, then the name. When the main IPv4
-  default route has multiple next hops, each participating line shows
+  Within an address family, lines rank by their lowest configured metric.
+  The kernel's answer (`luci.vantage routes`) breaks ties before the name.
+  A new main-table default outside netifd can also move another line to
+  the front when its metric beats every configured default in that family
+  and its L3 device identifies one live line. A cached answer cannot do
+  this. The drawer shows the effective metric and labels the configured
+  metric and gateway separately. The lookup does not report a next hop.
+  Tunnels, softwires and multipath keep their own selection rules.
+  When the main IPv4 default has multiple next hops, each line shows
   its **IPv4 weight** (#270). The main line must be one of them and
   each next hop must match a different up line by its L3 device. A
   missing match, lost carrier or failed lookup hides all the weights.
