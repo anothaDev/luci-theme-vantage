@@ -9,8 +9,8 @@ const mkTmp = require('../../tests/tmpdir');
 
 /* Use the real Appearance controls with long Polish labels. The static
    demo normally supplies English strings. */
-async function checkPhoneColors(driver, home) {
-	const page = await driver.newPage({ viewport: { width: 320, height: 800 }, hasTouch: true });
+async function checkPhoneColors(driver, home, width, expectedRows) {
+	const page = await driver.newPage({ viewport: { width, height: 800 }, hasTouch: true });
 	try {
 		await page.goto(home + 'demo/');
 		const layout = await page.evaluate(async () => {
@@ -32,6 +32,7 @@ async function checkPhoneColors(driver, home) {
 				return Array.from(track.querySelectorAll('.vt-appear-opt > span'), measure);
 			};
 			const display = options('vt-colour');
+			const displayOverflow = panel.scrollWidth > panel.clientWidth + 1;
 			document.getElementById('vt-tab-colors').click();
 			const tabs = Array.from(panel.querySelectorAll('.vt-pref-tab > span'), measure);
 			const rows = new Map();
@@ -41,19 +42,18 @@ async function checkPhoneColors(driver, home) {
 				rows.set(box.top, (rows.get(box.top) || 0) + 1);
 			}
 			return { tabs, display, colors: options('vt-clr-scope'), rows: Array.from(rows.values()),
-				overflow: panel.scrollWidth > panel.clientWidth + 1 };
+				overflow: displayOverflow || panel.scrollWidth > panel.clientWidth + 1 };
 		});
 		assert.deepEqual(layout, {
 			tabs: [ [ 'Wyświetlanie', 1 ], [ 'Kolory', 1 ], [ 'Pulpit', 1 ], [ 'Aktualizacje', 1 ] ],
 			display: [ [ 'Automatycznie', 1 ], [ 'Jasny', 1 ], [ 'Ciemny', 1 ] ],
 			colors: [ [ 'Automatycznie', 1 ], [ 'Ciemny', 1 ], [ 'Jasny', 1 ] ],
-			rows: [ 4, 4 ], overflow: false
+			rows: expectedRows, overflow: false
 		});
 		assert.deepEqual(page.consoleErrors, []);
 		assert.deepEqual(page.pageErrors, []);
 	} finally { await page.close(); }
 }
-
 
 /* Pages serves the demo under the repository name. An absolute URL would
    leave this directory and fail in the browser as it would on Pages. */
@@ -65,7 +65,9 @@ module.exports = async function checkSite(driver) {
 	const home = 'http://127.0.0.1:' + server.address().port + '/luci-theme-vantage/';
 	let page;
 	try {
-		await checkPhoneColors(driver, home);
+		await checkPhoneColors(driver, home, 320, [ 4, 4 ]);
+		await checkPhoneColors(driver, home, 322, [ 4, 4 ]);
+		await checkPhoneColors(driver, home, 352, [ 8 ]);
 		page = await driver.newPage({ viewport: { width: 390, height: 844 } });
 		await page.goto(home);
 		const commands = await page.evaluate(() => {

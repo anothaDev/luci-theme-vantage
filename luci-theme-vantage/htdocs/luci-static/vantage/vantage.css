@@ -1540,12 +1540,15 @@ a.vt-crumb:hover { color: var(--text); }
 @media (pointer: coarse) and (width < 352px), (width < 282px) {
 	.vt-clr-swatches { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
 }
+/* The icons take space from Light and Dark next to a long Auto label. */
+@media (width < 352px) {
+	.vt-appear-opt svg { display: none; }
+}
 @media (width < 322px) {
 	.vt-pref-tab svg { display: none; }
 	.vt-pref-tab { min-height: max(44px, 2.75rem); padding: .375rem .1875rem; }
 	.vt-pref-pane { padding: .9rem .65rem; }
 	.vt-pref-tabs { gap: .125rem; padding-inline: .25rem; }
-	.vt-appear-opt svg { display: none; }
 }
 @media (width < 274px) {
 	.vt-pref-tab { font-size: var(--fs-micro); }
