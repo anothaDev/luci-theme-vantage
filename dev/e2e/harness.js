@@ -129,6 +129,13 @@ function makeFixtures(state, opts) {
 		'phy2-ap0': { devtype: 'wlan', up: true, carrier: true, statistics: { rx_bytes: rx(60000000, 320000), tx_bytes: rx(110000000, 740000) } }
 	};
 	const switches = {}, switchState = {};
+	if (opts.scenario === 'shared-offload') {
+		devs['eth1.3'] = {
+			devtype: 'vlan', type: '8021q', parent: 'eth1', up: true, carrier: true,
+			statistics: { rx_bytes: rx(12000000, 120000), tx_bytes: rx(18000000, 440000) }
+		};
+		devs['br-lan']['bridge-members'] = [ 'eth1.3', 'lan1', 'lan2', 'lan3', 'lan4', 'lan5', 'phy0-ap0', 'phy1-ap0', 'phy2-ap0' ];
+	}
 	if (opts.scenario === 'summary') {
 		ifaces[0]['ipv6-address'] = [];
 		ifaces.push({ interface: 'wan6', l3_device: 'eth1', up: true, proto: 'dhcpv6', uptime: 121 + tick * 5,
@@ -400,12 +407,13 @@ function handleUbus(calls, state, opts) {
 		else if (obj === 'luci.vantage' && method === 'wired') res = { hosts: fx.fdbHosts, crowded: false, switches: fx.switches, neighbours: [] };
 		else if (obj === 'luci' && method === 'getSwconfigPortState') res = { result: fx.switchState[args.switch] || [] };
 		else if (obj === 'luci.vantage' && method === 'routes' && opts.scenario === 'failover')
-			res = { routes: [ fx.ifaces[0].up ? { family: 4, dev: 'eth1', metric: 0 } : { family: 4, dev: 'eth2.30', metric: 20 } ] };
+			res = { routes: [ fx.ifaces[0].up ? { family: 4, dev: 'eth1', metric: 0 } : { family: 4, dev: 'eth2.30', metric: 20 } ], offload: 'none' };
 		else if (obj === 'luci.vantage' && method === 'routes' && opts.scenario === 'preference' && state.tick === 2)
-			res = { routes: [ { family: 4, dev: 'eth2.30', metric: 3 } ] };
+			res = { routes: [ { family: 4, dev: 'eth2.30', metric: 3 } ], offload: 'none' };
 		else if (obj === 'luci.vantage' && method === 'routes' && opts.scenario === 'weighted')
-			res = { routes: [ { family: 4, dev: null, metric: 0, multipath: [ { dev: 'eth2.30', weight: 1 }, { dev: 'eth1', weight: 2 } ] } ] };
-		else if (obj === 'luci.vantage' && method === 'routes') res = { routes: routes(kernelLookup(fx.ifaces)) };
+			res = { routes: [ { family: 4, dev: null, metric: 0, multipath: [ { dev: 'eth2.30', weight: 1 }, { dev: 'eth1', weight: 2 } ] } ], offload: 'none' };
+		else if (obj === 'luci.vantage' && method === 'routes')
+			res = { routes: routes(kernelLookup(fx.ifaces)), offload: opts.offload !== undefined ? opts.offload : (opts.scenario === 'shared-offload' ? 'sw' : 'none') };
 		else if (obj === 'luci.vantage' && method === 'proxies') res = { suites: opts.scenario === 'proxies' ? [
 			{ id: 'openclash', running: true },
 			{ id: 'passwall', running: false },
@@ -545,7 +553,7 @@ ${themeHead}
 				var names = opts.params || [];
 				for (var i = 0; i < names.length; i++) params[names[i]] = arguments[i];
 				var payload = { jsonrpc: '2.0', id: rpcSeq++, method: 'call', params: [ 'e2e00001', opts.object, opts.method, params ] };
-				return fetch(UBUS_URL + '&poll=' + pollNumber, {
+				return fetch(UBUS_URL + '&poll=' + pollNumber + (window.__vantageOffload !== undefined ? '&offload=' + encodeURIComponent(window.__vantageOffload === null ? 'null' : window.__vantageOffload) : ''), {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify(payload)
@@ -691,7 +699,9 @@ function createServer() {
 					if (!states.has(key)) states.set(key, { tick: 0 });
 					const isUpnp = !Array.isArray(parsed) && parsed.params && parsed.params[1] === 'luci.upnp';
 					const respond = () => {
-						const out = handleUbus(parsed, states.get(key), { scenario, poll: Number(url.searchParams.get('poll')) });
+						const rawOff = url.searchParams.get('offload');
+						const offload = rawOff === null ? undefined : rawOff === 'null' ? null : rawOff;
+						const out = handleUbus(parsed, states.get(key), { scenario, poll: Number(url.searchParams.get('poll')), offload });
 						res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
 						res.end(JSON.stringify(out));
 					};

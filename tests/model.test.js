@@ -3706,3 +3706,67 @@ test('proxies: keeps allowlisted suites in canonical order, drops unknown ids an
 		{ id: 'shellcrash', name: 'ShellCrash', running: false, page: null }
 	], 'stopped ShellCrash suite still shown (#398)');
 });
+
+test('shared WAN and LAN port rates (#166): prefer dedicated WAN counters and check each direction separately by offload state', () => {
+	const s = { rx_bytes: 1000, tx_bytes: 500 };
+	const vlan = { type: '8021q', devtype: 'vlan', parent: 'eth0', statistics: s };
+	const lan = { interface: 'lan', up: true, proto: 'static', device: 'br-lan', l3_device: 'br-lan', route: [] };
+	const wanDhcp = { interface: 'wan', up: true, proto: 'dhcp', device: 'eth0', l3_device: 'eth0',
+		'ipv4-address': [ { address: '203.0.113.10', mask: 24 } ], route: [ { target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1' } ] };
+
+	/* PPPoE over shared eth0 + eth0.1: uses pppoe-wan alone when offload is known off, and eth0 - eth0.1 under sw offload */
+	const wanPpp = { ...wanDhcp, proto: 'pppoe', l3_device: 'pppoe-wan' };
+	const pppDevs = {
+		eth0: { devtype: 'ethernet', statistics: s },
+		'eth0.1': vlan,
+		'br-lan': { type: 'bridge', 'bridge-members': [ 'eth0.1' ], statistics: s },
+		'pppoe-wan': { statistics: { rx_bytes: 400, tx_bytes: 200 } }
+	};
+	const pppOff = model.build({ ifaces: [ lan, wanPpp ], devs: pppDevs, offload: 'none' }).uplink;
+	assert.deepEqual([ pppOff.statsDev, pppOff.minus, pppOff.unreliable ], [ 'pppoe-wan', [], null ], 'offload none: PPPoE session measures WAN alone');
+	const pppSw = model.build({ ifaces: [ lan, wanPpp ], devs: pppDevs, offload: 'sw' }).uplink;
+	assert.deepEqual([ pppSw.statsDev, pppSw.minus, pppSw.unreliable ], [ 'eth0', [ 'eth0.1' ], { rx: 'sw', tx: null } ], 'offload sw: falls back to underDev with rx unreliable');
+
+	/* DSA WAN port whose conduit eth0 also carries eth0.1: prefers switch MIB counters (dsa:wan), or wan netdev when offload is off */
+	const dsaWan = { ...wanDhcp, device: 'wan', l3_device: 'wan' };
+	const dsaDevs = {
+		eth0: { devtype: 'ethernet', statistics: s },
+		'eth0.1': vlan,
+		'br-lan': { type: 'bridge', 'bridge-members': [ 'eth0.1' ], statistics: s },
+		wan: { devtype: 'dsa', conduit: 'eth0', 'hw-tc-offload': true, statistics: { rx_bytes: 800, tx_bytes: 300 } }
+	};
+	const dsaChip = model.build({ ifaces: [ lan, dsaWan ], devs: dsaDevs, offload: 'hw', hw: { counters: { wan: { rx: 900, tx: 400, at: 100 } } } }).uplink;
+	assert.deepEqual([ dsaChip.statsDev, dsaChip.minus, dsaChip.chip, dsaChip.unreliable ],
+		[ 'wan', [], { dsa: 'wan', key: 'dsa:wan' }, null ], 'DSA switch MIB counter measures WAN alone even under hw offload');
+	const dsaOff = model.build({ ifaces: [ lan, dsaWan ], devs: dsaDevs, offload: 'none' }).uplink;
+	assert.deepEqual([ dsaOff.statsDev, dsaOff.minus, dsaOff.unreliable ], [ 'wan', [], null ], 'offload none: DSA port netdev measures WAN alone');
+
+	/* Untagged DHCP WAN on shared eth0 + eth0.1 without dedicated WAN counter: check each direction separately */
+	const sharedDevs = { eth0: { devtype: 'ethernet', statistics: s }, 'eth0.1': vlan, 'br-lan': { type: 'bridge', 'bridge-members': [ 'eth0.1' ], statistics: s } };
+	const rates = { eth0: { rx: 1000, tx: 500 }, 'eth0.1': { rx: 200, tx: 350 } };
+	const idleRates = { eth0: { rx: 400, tx: 400 }, 'eth0.1': { rx: 0, tx: 400 } };
+
+	const mNone = model.build({ ifaces: [ lan, wanDhcp ], devs: sharedDevs, offload: 'none' }).uplink;
+	assert.equal(mNone.unreliable, null);
+	assert.deepEqual(model.lineRate(mNone, rates), { rx: 800, tx: 150 });
+	assert.deepEqual(model.lineRate(mNone, idleRates), { rx: 400, tx: 0 });
+
+	const mSw = model.build({ ifaces: [ lan, wanDhcp ], devs: sharedDevs, offload: 'sw' }).uplink;
+	assert.deepEqual(mSw.unreliable, { rx: 'sw', tx: null });
+	assert.deepEqual(model.lineRate(mSw, rates), { rx: null, tx: 150 }, 'sw offload: download unavailable, upload reliable');
+	assert.deepEqual(model.lineRate(mSw, idleRates), { rx: null, tx: 0 }, 'sw offload: measured zero upload kept visible');
+
+	const mHw = model.build({ ifaces: [ lan, wanDhcp ], devs: sharedDevs, offload: 'hw' }).uplink;
+	assert.deepEqual(mHw.unreliable, { rx: 'hw', tx: 'hw' });
+	assert.deepEqual(model.lineRate(mHw, rates), { rx: null, tx: null });
+
+	const mUnknown = model.build({ ifaces: [ lan, wanDhcp ], devs: sharedDevs, offload: null }).uplink;
+	assert.deepEqual(mUnknown.unreliable, { rx: 'unknown', tx: 'unknown' }, 'missing offload status marks shared port directions unverified');
+	assert.deepEqual(model.lineRate(mUnknown, rates), { rx: null, tx: null });
+
+	/* Dedicated WAN port (minus empty): reliable in both directions regardless of offload or missing status */
+	for (const off of [ 'none', 'sw', 'hw', null ]) {
+		const ded = model.build({ ifaces: [ { ...wanDhcp, device: 'eth1', l3_device: 'eth1' } ], devs: { eth1: { devtype: 'ethernet', statistics: s } }, offload: off }).uplink;
+		assert.equal(ded.unreliable, null, String(off));
+	}
+});

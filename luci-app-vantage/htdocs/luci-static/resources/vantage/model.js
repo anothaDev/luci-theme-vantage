@@ -929,14 +929,35 @@ return baseclass.extend({
 		return p && p.alone ? { sw: sw.name, num: p.num, key: sw.name + ':' + p.num } : null;
 	},
 
+	/* Per-direction unreliability of a shared WAN + LAN VLAN port (where
+	   minus is non-empty and no dedicated WAN counter is active, #166):
+	   'sw' (software flow offloading leaves offloaded LAN uploads out of
+	   the VLAN's receive counter, so download includes upload while upload
+	   remains reliable), 'hw' (hardware flow offloading bypasses VLAN
+	   counters in both directions), 'unknown' (offload status could not be
+	   checked), or null when reliable. undefined preserves direct unit
+	   fixtures that omit offload. */
+	lineUnreliable: function(offload) {
+		if (offload === undefined || offload === 'none') return null;
+		if (offload === 'sw') return { rx: 'sw', tx: null };
+		if (offload === 'hw') return { rx: 'hw', tx: 'hw' };
+		return { rx: 'unknown', tx: 'unknown' };
+	},
+
 	/* a line's rate from the devices' (rates): its device's, less the
-	   VLANs lineVlans found on it; none while one of them has none */
+	   VLANs lineVlans found on it, checking each direction separately;
+	   null for an unreliable direction, none while a subtracted VLAN has
+	   no rate */
 	lineRate: function(line, rates) {
 		var r = line && rates ? rates[line.statsDev] : null, minus = line ? arr(line.minus) : [];
-		if (!r || !minus.length) return r || null;
+		var bad = line && line.unreliable;
+		if (!r || (!minus.length && !bad)) return r || null;
 		var rx = r.rx, tx = r.tx;
-		if (minus.some(function(n) { var v = rates[n]; if (!v) return true; rx -= v.rx; tx -= v.tx; return false; })) return null;
-		return { rx: Math.max(0, rx), tx: Math.max(0, tx) };
+		if (minus.length && minus.some(function(n) { var v = rates[n]; if (!v) return true; rx -= v.rx; tx -= v.tx; return false; })) return null;
+		return {
+			rx: bad && bad.rx ? null : minus.length ? Math.max(0, rx) : rx,
+			tx: bad && bad.tx ? null : minus.length ? Math.max(0, tx) : tx
+		};
 	},
 
 	/* A router's line to the internet whose address is not its own on
@@ -2053,7 +2074,30 @@ return baseclass.extend({
 		routeWeights(uplinks, kernel);
 		uplinks.forEach(function(u) {
 			u.minus = self.lineVlans(u, devs, raw.ifaces);
-			u.chip = self.lineChip(u, raw.switches);
+			/* Prefer a counter that measures the WAN alone when the port or
+			   conduit also carries a LAN VLAN (#166). */
+			if (u.minus.length && u.underDev && u.statsDev === u.underDev && raw.offload === 'none' &&
+				bytePair(u.ownStats) && !uplinks.some(function(o) { return o !== u && o.statsDev === u.l3dev; })) {
+				u.statsDev = u.l3dev;
+				u.stats = u.ownStats;
+				u.minus = [];
+			}
+			else if (u.minus.length && !u.underDev && u.dev !== u.statsDev && devs[u.dev] && devs[u.dev].devtype === 'dsa') {
+				var dsaHw = raw.hw && raw.hw.counters && raw.hw.counters[u.dev];
+				if (dsaHw) {
+					u.statsDev = u.dev;
+					u.stats = u.ownStats;
+					u.minus = [];
+					u.chip = { dsa: u.dev, key: 'dsa:' + u.dev };
+				}
+				else if (raw.offload === 'none' && bytePair(u.ownStats) && !uplinks.some(function(o) { return o !== u && o.statsDev === u.dev; })) {
+					u.statsDev = u.dev;
+					u.stats = u.ownStats;
+					u.minus = [];
+				}
+			}
+			if (!u.chip) u.chip = self.lineChip(u, raw.switches);
+			u.unreliable = u.minus.length ? self.lineUnreliable(raw.offload) : null;
 			var sw = self.switchOf(raw.switches, raw.switchState, u.dev) ||
 				self.switchOf(raw.switches, raw.switchState, u.statsDev);
 			if (!sw) return;
@@ -2670,6 +2714,7 @@ return baseclass.extend({
 			/* the main line first, then up to MAX_LINES others to the
 			   internet; networks leaves out only these */
 			uplinks: uplinks,
+			offload: raw.offload === 'none' || raw.offload === 'sw' || raw.offload === 'hw' ? raw.offload : null,
 			networks: this.networks(raw.ifaces, uplinks),
 			/* every network with the device's addresses on it, the lines' too (#213) */
 			addrNets: this.addrNets(raw.ifaces),

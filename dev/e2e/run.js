@@ -1796,6 +1796,87 @@ async function runSuite(driver, baseUrl) {
 	await proxyTest('scenario=proxies', 'Vantage');
 	await proxyTest('scenario=proxies&theme=bootstrap', 'Bootstrap');
 
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Shared WAN + LAN VLAN port under flow offloading (?scenario=shared-offload&theme=${theme}): Unavailable download, reliable upload, drawer explanation and source-change reset (#166)`, async () => {
+		const page = await driver.newPage({ viewport: { width: 390, height: 844 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=shared-offload&theme=' + theme);
+			await waitReady(page);
+			/* Collect a second poll so upload has two samples */
+			await page.evaluate(() => window.__vantageTriggerPoll());
+			await waitLayout(page);
+			const sw = await page.evaluate(async () => {
+				const v = window.__vantageView;
+				document.querySelector('.vt-folded.vt-chart .vt-fold-btn')?.click();
+				await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
+				const dn = document.querySelector('.vt-path > .vt-link-label .vt-link-down');
+				const up = document.querySelector('.vt-path > .vt-link-label .vt-link-up');
+				const note = document.querySelector('.vt-path > .vt-link-label .vt-link-note');
+				const mult = document.querySelector('.vt-mult');
+				const nows = Array.from(mult.querySelectorAll('.vt-mult-now b'), e => e.textContent.trim());
+				const dots = Array.from(mult.querySelectorAll('.vt-sk-dot'), e => e.className);
+				v.openDrawer('uplink', '');
+				await new Promise(f => requestAnimationFrame(f));
+				const drawerText = document.querySelector('.vt-drawer')?.textContent || '';
+				v.closeDrawer();
+				return {
+					dnText: dn.querySelector('b').textContent,
+					dnNa: dn.classList.contains('vt-link-na'),
+					dnTip: dn.getAttribute('title') || '',
+					upText: up.querySelector('b').textContent + ' ' + up.querySelector('small').textContent,
+					noteHidden: note.hidden,
+					noteText: note.textContent,
+					nows,
+					dots,
+					drawerText,
+					overflow: document.documentElement.scrollWidth - innerWidth
+				};
+			});
+			assert.equal(sw.dnText, 'Unavailable');
+			assert.equal(sw.dnNa, true);
+			assert.match(sw.dnTip, /software flow offloading is on: upload is counted as download too/);
+			assert.match(sw.upText, /^\d.*bit\/s$/, 'reliable upload rate remains visible: ' + sw.upText);
+			assert.equal(sw.noteHidden, false);
+			assert.equal(sw.noteText, 'shared port · flow offload');
+			assert.equal(sw.nows[0], '↓ Unavailable');
+			assert.match(sw.nows[1], /^↑ \d/);
+			assert.deepEqual(sw.dots, [ 'vt-sk-dot vt-dir-up' ], 'only reliable Upload has a live end-dot');
+			assert.match(sw.drawerText, /From networkUnavailable/);
+			assert.match(sw.drawerText, /software flow offloading is on: upload is counted as download too/);
+			assert.ok(sw.overflow <= 1, 'no horizontal overflow at 390px: ' + sw.overflow);
+
+			/* Switch to offload off -> starts fresh baseline, then measures both directions; then missing status -> both Unavailable */
+			const transitioned = await page.evaluate(async () => {
+				window.__vantageOffload = 'none';
+				await window.__vantageTriggerPoll();
+				const resetRate = window.__vantageView.st.uplinkRate;
+				await window.__vantageTriggerPoll();
+				await new Promise(f => requestAnimationFrame(f));
+				const both = [
+					document.querySelector('.vt-path > .vt-link-label .vt-link-down b').textContent,
+					document.querySelector('.vt-path > .vt-link-label .vt-link-up b').textContent,
+					document.querySelector('.vt-path > .vt-link-label .vt-link-note').hidden
+				];
+				window.__vantageOffload = null;
+				await window.__vantageTriggerPoll();
+				await new Promise(f => requestAnimationFrame(f));
+				const unknown = [
+					document.querySelector('.vt-path > .vt-link-label .vt-link-down b').textContent,
+					document.querySelector('.vt-path > .vt-link-label .vt-link-up b').textContent,
+					document.querySelector('.vt-path > .vt-link-label .vt-link-note').textContent
+				];
+				return { resetRate, both, unknown };
+			});
+			assert.equal(transitioned.resetRate, null, 'source change resets measurement immediately');
+			assert.match(transitioned.both[0], /^\d/);
+			assert.match(transitioned.both[1], /^\d/);
+			assert.equal(transitioned.both[2], true);
+			assert.deepEqual(transitioned.unknown, [ 'Unavailable', 'Unavailable', 'shared port · offload unknown' ]);
+
+			assert.deepEqual(page.consoleErrors.filter(e => theme !== 'bootstrap' || !/404/.test(e)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('Theme palettes & custom colours: predefined dark/light palettes, auto-adapted overrides and theme-color meta', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {

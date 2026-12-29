@@ -633,9 +633,10 @@ function checkPluginSource(src) {
 	assert.match(src, /^const NET = '\/sys\/class\/net';$/m);
 	assert.match(src, /^const BOARD = '\/etc\/board\.json';$/m);
 	assert.match(src, /^const PSTORE = '\/sys\/fs\/pstore';$/m);
+	assert.match(src, /^const OFFLOAD_REFCNT = '\/sys\/module\/nft_flow_offload\/refcnt';$/m);
 	const fsCalls = [ ...src.matchAll(/\b(lsdir|readfile|access|stat)\(([^,)]*)/g) ].map(m => m[1] + '(' + m[2]);
-	assert.ok(fsCalls.length >= 9, 'found the fs calls');
-	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)'|lsdir\(PSTORE$|readfile\(PSTORE \+ '\/' \+ n$|stat\(PSTORE \+ '\/' \+ n)$/, c);
+	assert.ok(fsCalls.length >= 10, 'found the fs calls');
+	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(OFFLOAD_REFCNT|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)'|lsdir\(PSTORE$|readfile\(PSTORE \+ '\/' \+ n$|stat\(PSTORE \+ '\/' \+ n)$/, c);
 	/* pstore: only the dmesg records' names, at most MAX_RECORDS of them
 	   and PSTORE_MAX bytes each; stat only for the record's mtime */
 	assert.deepEqual([ ...src.matchAll(/^.*\b(PSTORE|stat)\b.*$/gm) ].map(m => m[0].trim()).filter(l => !l.startsWith('//')), [
@@ -692,22 +693,24 @@ function checkPluginSource(src) {
 	assert.ok(src.includes("\nfunction plain_dev(d) {\n\treturn !access(NET + '/' + d + '/brforward') && !access(NET + '/' + d + '/phy80211');\n}\n"), 'plain_dev() is its one line, whole');
 	/* each path constant only in its definition and those calls, so no
 	   `let BOARD = ...` can shadow one; board.json read up to BOARD_MAX */
-	for (const [ name, uses ] of [ [ 'THERMAL', 4 ], [ 'NET', 6 ], [ 'BOARD', 2 ] ])
+	for (const [ name, uses ] of [ [ 'THERMAL', 4 ], [ 'NET', 6 ], [ 'BOARD', 2 ], [ 'OFFLOAD_REFCNT', 2 ] ])
 		assert.equal([ ...src.matchAll(new RegExp('\\b' + name + '\\b', 'g')) ].length, uses, `${name}: its definition and its ${uses - 1} fs calls${REWORD}`);
 	assert.match(src, /^const BOARD_MAX = 65536; /m);
 	assert.match(src, /\breadfile\(BOARD, BOARD_MAX\)/, 'board.json read with its bound');
+	assert.match(src, /\breadfile\(OFFLOAD_REFCNT, 16\)/, 'offload refcnt read with its bound');
 
-	/* uci: four cursors made without arguments, `uci` on CONFIG
+	/* uci: five cursors made without arguments, `uci` on CONFIG
 	   ('vantage': store_name, for set_alias and set_port, and store_quiet, for set_quiet), which it loads by its
 	   path alone (CONFIG_FILE: libuci keeps no staged changes for a config loaded so; by its name it
 	   reads in what others staged, and a commit writes that too) and never reverts (a revert drops
 	   every change staged for the config, whoever staged it), `wl`, which only loads
 	   WIRELESS ('wireless') and walks its qcawifi (whether Wi-Fi DS is
-	   turned off, for stations), wifi-device and wifi-iface sections, and `nw`, which only loads NETWORK
+	   turned off, for stations), wifi-device and wifi-iface sections, `fw`, which only loads
+	   FIREWALL ('firewall') and walks its defaults sections for the two offloading booleans, and `nw`, which only loads NETWORK
 	   ('network') and walks its switch_vlan sections; every other mention
 	   of these names is one of those calls */
-	assert.deepEqual([ ...src.matchAll(/^.*\bcursor\b.*$/gm) ].map(m => m[0].trim()), [ 'import { cursor } from \'uci\';', 'let wl = cursor();', 'let uci = cursor();', 'let uci = cursor();', 'let nw = cursor();' ],
-		`"cursor" may appear only on its import and the four cursor() lines${REWORD}`);
+	assert.deepEqual([ ...src.matchAll(/^.*\bcursor\b.*$/gm) ].map(m => m[0].trim()), [ 'import { cursor } from \'uci\';', 'let wl = cursor();', 'let uci = cursor();', 'let uci = cursor();', 'let fw = cursor();', 'let nw = cursor();' ],
+		`"cursor" may appear only on its import and the five cursor() lines${REWORD}`);
 	/* the names' file: read as text before its load and again before its commit, by store_name and by
 	   store_quiet, and nowhere else. Its override: a path in libuci's own directory of them, which holds
 	   the word; that one line, whole, and the one check */
@@ -743,6 +746,17 @@ function checkPluginSource(src) {
 	assert.equal(sws[0].split(walk).length, 2, 'the switch_vlan callback takes its section as s');
 	for (const m of sws[0].replace(walk, '').matchAll(/(?<!\\)\bs\b(\.\w+|\[|\))?/g))
 		assert.ok([ '.device', '.vid', '.vlan', '.ports' ].includes(m[1]), `"${m[0]}": a switch_vlan section is read as s.device, s.vid, s.vlan and s.ports only${REWORD}`);
+	assert.match(src, /^const FIREWALL = 'firewall';/m);
+	assert.deepEqual([ ...body.matchAll(/\bfw\b(?:\.(\w+)\(([^)]*?)(?:, \(|\)))?/g) ].map(m => m[0]), [ 'fw.load(FIREWALL)', 'fw.foreach(FIREWALL, \'defaults\', (' ],
+		`"fw" may appear only as fw.load(FIREWALL) and fw.foreach(FIREWALL, 'defaults', ...)${REWORD}`);
+	assert.equal([ ...src.matchAll(/\bFIREWALL\b/g) ].length, 3, 'FIREWALL: its definition and the two fw calls');
+	/* of a firewall defaults section, only the two offloading booleans are read */
+	const offl = /^function offload\(\) \{\n[\s\S]*?\n\}$/m.exec(src);
+	assert.ok(offl, 'offload()');
+	const fwWalk = 'fw.foreach(FIREWALL, \'defaults\', (s) => {';
+	assert.equal(offl[0].split(fwWalk).length, 2, 'the defaults callback takes its section as s');
+	for (const m of offl[0].replace(fwWalk, '').matchAll(/(?<!\\)\bs\b(\.\w+|\[|\))?/g))
+		assert.ok([ '.flow_offloading', '.flow_offloading_hw' ].includes(m[1]), `"${m[0]}": a firewall defaults section is read as s.flow_offloading and s.flow_offloading_hw only${REWORD}`);
 
 	/* ubus: two read-only connections, network.wireless status and service list */
 	assert.deepEqual([ ...src.matchAll(/^.*\b(connect|conn|disconnect)\b.*$/gm) ].map(m => m[0].trim()), [
@@ -848,6 +862,13 @@ test('the plugin source rules catch writes, other configs and calls, and names p
 		'nw writes': plugin.replace('\tif (nw.load(NETWORK))', '\tnw.set(NETWORK, \'lan\', \'proto\', \'none\');\n\tif (nw.load(NETWORK))'),
 		'another switch_vlan option': plugin.replace('let id = s.vid ?? s.vlan;', 'let id = s.vid ?? s.vlan ?? s.password;'),
 		'a whole section passed on': plugin.replace('out[dev] = { name: s.device,', 'out[dev] = { section: s, name: s.device,'),
+		'fw on wireless': plugin.replace('fw.load(FIREWALL)', 'fw.load(WIRELESS)'),
+		'fw walks rules': plugin.replace('fw.foreach(FIREWALL, \'defaults\'', 'fw.foreach(FIREWALL, \'rule\''),
+		'fw writes': plugin.replace('\tif (fw.load(FIREWALL)) {', '\tfw.set(FIREWALL, \'x\', \'flow_offloading\', \'0\');\n\tif (fw.load(FIREWALL)) {'),
+		'another defaults option': plugin.replace('uci_bool(s.flow_offloading)', 'uci_bool(s.flow_offloading ?? s.input)'),
+		'a whole defaults section passed on': plugin.replace('sw = true;', 'sw = s;'),
+		'unbounded refcnt read': plugin.replace('readfile(OFFLOAD_REFCNT, 16)', 'readfile(OFFLOAD_REFCNT)'),
+		'shadowed refcnt': plugin.replace('\tlet ref = trim(', '\tlet OFFLOAD_REFCNT = \'/etc/shadow\';\n\tlet ref = trim('),
 		'other file': plugin.replace('readfile(BOARD, BOARD_MAX)', 'readfile(\'/etc/shadow\', BOARD_MAX)'),
 		'shadowed path': plugin.replace('\tlet board = null, known = {}', '\tlet BOARD = \'/etc/shadow\';\n\tlet board = null, known = {}'),
 		'unbounded board read': plugin.replace('readfile(BOARD, BOARD_MAX)', 'readfile(BOARD)'),
