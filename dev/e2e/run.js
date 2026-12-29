@@ -550,6 +550,7 @@ async function runSuite(driver, baseUrl) {
 					allDotPainted: !transparent(allDot),
 					seriesDisplay: cs('.proton-temp-series-label').display,
 					cellLabel: getComputedStyle(document.querySelector('.proton-temp-metric-value'), '::before').content,
+					cellAttr: document.querySelector('.proton-temp-metric-value').getAttribute('data-label'),
 					overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
 				};
 			});
@@ -585,7 +586,8 @@ async function runSuite(driver, baseUrl) {
 			const phone = await inspect();
 			assert.equal(phone.svgHeight, 260);
 			assert.equal(phone.seriesDisplay, 'none');
-			assert.match(phone.cellLabel, /Current/);
+			assert.equal(phone.cellAttr, 'Current');
+			assert.match(phone.cellLabel, /Current|attr\(data-label\)/);
 			assert.ok(phone.overflow <= 0, 'no horizontal overflow at 320px');
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }
