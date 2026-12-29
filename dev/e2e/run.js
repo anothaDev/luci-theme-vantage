@@ -156,6 +156,17 @@ async function launchCdpChromium(bin) {
 				async moveMouse(x, y) {
 					await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
 				},
+				async dragMouse(x1, y1, x2, y2, steps) {
+					const n = Math.max(2, steps || 8);
+					await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x1, y: y1 });
+					await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x1, y: y1, button: 'left', buttons: 1, clickCount: 1 });
+					for (let i = 1; i <= n; i++) {
+						const x = x1 + (x2 - x1) * (i / n);
+						const y = y1 + (y2 - y1) * (i / n);
+						await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 });
+					}
+					await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x2, y: y2, button: 'left', buttons: 0, clickCount: 1 });
+				},
 				async forcedColors(on) {
 					await cdp.send('Emulation.setEmulatedMedia', { features: [ { name: 'forced-colors', value: on ? 'active' : 'none' } ] });
 				},
@@ -207,6 +218,12 @@ async function launchPlaywrightBrowser(pw, name) {
 				async goto(url) { await page.goto(url, { waitUntil: 'load' }); },
 				async setViewport(w, h) { await page.setViewportSize({ width: Math.round(w), height: Math.round(h) }); },
 				async moveMouse(x, y) { await page.mouse.move(x, y); },
+				async dragMouse(x1, y1, x2, y2, steps) {
+					await page.mouse.move(x1, y1);
+					await page.mouse.down();
+					await page.mouse.move(x2, y2, { steps: Math.max(2, steps || 8) });
+					await page.mouse.up();
+				},
 				async forcedColors(on) { await page.emulateMedia({ forcedColors: on ? 'active' : 'none' }); },
 				async evaluate(fn, arg) { return arg === undefined ? page.evaluate(fn) : page.evaluate(fn, arg); },
 				async close() { await ctx.close(); }

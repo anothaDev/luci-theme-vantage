@@ -1840,8 +1840,9 @@ return baseclass.extend({
 		row.classList.add('is-dragging');
 		slot.classList.add('is-reordering');
 
+		const samePointer = e => pointerId == null || e.pointerId == null || e.pointerId === pointerId;
 		const move = e => {
-			if (!this.pinDrag) return;
+			if (!this.pinDrag || !samePointer(e)) return;
 			const y = e.clientY, list = slot.parentNode;
 			if (list && list.scrollHeight > list.clientHeight && list.getBoundingClientRect) {
 				const lr = list.getBoundingClientRect(), edge = 32;
@@ -1849,12 +1850,16 @@ return baseclass.extend({
 				else if (y > lr.bottom - edge) list.scrollTop += Math.ceil((y - (lr.bottom - edge)) / 4);
 			}
 			const others = this.quickRows().filter(r => r !== row);
-			const before = others.find(other => {
+			const found = others.findIndex(other => {
 				const b = other.getBoundingClientRect();
 				return y < b.top + b.height / 2;
-			}) || null;
-			const cur = this.quickRows(), at = cur.indexOf(row), curNext = cur[at + 1] || null;
-			if (curNext !== before) slot.insertBefore(row, before);
+			});
+			const cur = this.quickRows(), at = cur.indexOf(row), next = cur[at + 1] || null, to = found < 0 ? others.length : found;
+			if (at < 0 || to === at) return;
+			/* Move the neighbours, never the dragged row: taking it out of the
+			   document would release its grip's pointer capture. */
+			if (to > at) others.slice(at, to).forEach(other => slot.insertBefore(other, row));
+			else others.slice(to, at).forEach(other => slot.insertBefore(other, next));
 		};
 
 		const finish = (cancel, keepFocus) => {
@@ -1864,8 +1869,12 @@ return baseclass.extend({
 				grip.removeEventListener('pointermove', move);
 				grip.removeEventListener('pointerup', onUp);
 				grip.removeEventListener('pointercancel', onCancel);
+				grip.removeEventListener('lostpointercapture', onLostCapture);
 			}
-			if (window.removeEventListener) window.removeEventListener('keydown', onKey, true);
+			if (window.removeEventListener) {
+				window.removeEventListener('keydown', onKey, true);
+				window.removeEventListener('blur', onBlur);
+			}
 			if (grip.releasePointerCapture && pointerId != null)
 				try { grip.releasePointerCapture(pointerId); } catch (e) {}
 			row.classList.remove('is-dragging');
@@ -1884,8 +1893,10 @@ return baseclass.extend({
 			if (keepFocus && row.parentNode === slot) grip.focus();
 		};
 
-		const onUp = () => finish(false, false);
-		const onCancel = () => finish(true, false);
+		const onUp = e => { if (samePointer(e)) finish(false, false); };
+		const onCancel = e => { if (samePointer(e)) finish(true, false); };
+		const onLostCapture = e => { if (samePointer(e)) finish(false, false); };
+		const onBlur = () => finish(true, false);
 		const onKey = e => {
 			if (e.key !== 'Escape') return;
 			e.preventDefault();
@@ -1897,7 +1908,9 @@ return baseclass.extend({
 		grip.addEventListener('pointermove', move);
 		grip.addEventListener('pointerup', onUp);
 		grip.addEventListener('pointercancel', onCancel);
+		grip.addEventListener('lostpointercapture', onLostCapture);
 		window.addEventListener('keydown', onKey, true);
+		window.addEventListener('blur', onBlur);
 	},
 
 	renderQuick() {

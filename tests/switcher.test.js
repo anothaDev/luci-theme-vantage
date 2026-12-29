@@ -580,17 +580,37 @@ test('navigation: pinned pages show a reorder grip when more than one is pinned,
 	grips()[0].dispatch('keydown', { key: 'End' });
 	assert.deepEqual(order(), [ r2, r1, r3 ]);
 
-	/* Pointer drag reorders and commits on pointerup */
+	/* Pointer drag reorders without moving the dragged row itself (keeps pointer capture) and commits on pointerup */
 	assignRects();
-	const thirdGrip = s.shell.quick.querySelector('[data-pin-row="' + r3 + '"]').querySelector('.vt-pin-move');
+	const thirdRow = s.shell.quick.querySelector('[data-pin-row="' + r3 + '"]');
+	const thirdGrip = thirdRow.querySelector('.vt-pin-move');
+	const origInsert = s.shell.quick.insertBefore.bind(s.shell.quick);
+	const movedNodes = [];
+	s.shell.quick.insertBefore = (node, ref) => { movedNodes.push(node); return origInsert(node, ref); };
 	thirdGrip.dispatch('pointerdown', { button: 0, pointerId: 1, clientY: 198 });
 	assert.equal(s.shell.quick.classList.contains('is-reordering'), true);
 	assignRects();
+	thirdGrip.dispatch('pointermove', { pointerId: 99, clientY: 105 });
+	assert.deepEqual(order(), [ r2, r1, r3 ], 'unrelated pointerId is ignored during drag');
 	thirdGrip.dispatch('pointermove', { pointerId: 1, clientY: 105 });
 	assert.deepEqual(order(), [ r3, r2, r1 ]);
+	assert.equal(movedNodes.includes(thirdRow), false, 'dragged row never leaves the DOM while dragging up');
 	thirdGrip.dispatch('pointerup', { pointerId: 1 });
 	assert.equal(s.shell.quick.classList.contains('is-reordering'), false);
 	assert.deepEqual(JSON.parse(storage.get(key)), [ r3, r2, r1 ]);
+
+	/* Dragging down also moves neighbours rather than the dragged row */
+	assignRects();
+	movedNodes.length = 0;
+	thirdGrip.dispatch('pointerdown', { button: 0, pointerId: 4, clientY: 118 });
+	assignRects();
+	thirdGrip.dispatch('pointermove', { pointerId: 4, clientY: 215 });
+	assert.deepEqual(order(), [ r2, r1, r3 ]);
+	assert.equal(movedNodes.includes(thirdRow), false, 'dragged row never leaves the DOM while dragging down');
+	s.window.dispatchEvent({ type: 'blur' });
+	assert.equal(s.shell.quick.classList.contains('is-reordering'), false, 'window blur cancels an active drag');
+	assert.deepEqual(order(), [ r3, r2, r1 ], 'window blur restores pre-drag order');
+	s.shell.quick.insertBefore = origInsert;
 
 	/* Pointer drag cancelled by Escape restores initial order and leaves storage untouched */
 	assignRects();
