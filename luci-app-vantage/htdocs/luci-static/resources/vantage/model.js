@@ -35,6 +35,7 @@ var MAX_LINES = 4;
 /* the paired access points (vantage.collector report), cut to the
    collector's own caps: the page never trusts a reply to be smaller */
 var MAX_APS = 16, MAX_AP_SSIDS = 16, MAX_AP_STATIONS = 256, MAX_REMOTE_STATIONS = 1024, MAX_AP_WIRED = 128, MAX_AP_OWN = 64;
+var MAX_AP_MOVES = 64, AP_MOVE_WINDOW_S = 1800, AP_BOUNCE_WINDOW_S = 300, AP_BOUNCE_MIN = 3;
 var AP_ID = /^[0-9a-f]{16}$/;
 /* luci.vantage.pair's rule for the name given at pairing */
 var AP_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
@@ -1298,6 +1299,51 @@ return baseclass.extend({
 		return out;
 	},
 
+	/* Inferred paired-AP association moves from vantage.collector report
+	   (#310). Returns null when the collector does not report a moves array
+	   (older collector or no reply), so the dashboard hides Recent moves. */
+	AP_BOUNCE_MIN: AP_BOUNCE_MIN,
+	collectorMoves: function(reply, aps) {
+		var r = obj(reply);
+		if (!Array.isArray(r.moves)) return null;
+		function unicast(v) {
+			var m = names.normMac(v);
+			return m && !names.isMulticastMac(m) && m !== '00:00:00:00:00:00' ? m : null;
+		}
+		var apById = Object.create(null);
+		arr(aps).forEach(function(a) { if (a && typeof a.id === 'string') apById[a.id] = a; });
+		var list = [], byMac = Object.create(null), recent5m = Object.create(null), gaps = [];
+		r.moves.slice(0, MAX_AP_MOVES).forEach(function(x) {
+			x = obj(x);
+			var mac = unicast(x.mac);
+			var from = typeof x.from === 'string' && own(apById, x.from) ? apById[x.from] : null;
+			var to = typeof x.to === 'string' && own(apById, x.to) && x.to !== x.from ? apById[x.to] : null;
+			var age = finite(x.age) && x.age >= 0 && x.age <= AP_MOVE_WINDOW_S ? Math.round(x.age) : null;
+			if (!mac || !from || !to || age == null) return;
+			list.push({
+				mac: mac,
+				from: from.id, fromName: from.name,
+				to: to.id, toName: to.name,
+				band: AP_BANDS.indexOf(x.band) >= 0 ? x.band : null,
+				age: age
+			});
+		});
+		list.sort(function(a, b) { return a.age - b.age; });
+		list.forEach(function(m) {
+			(byMac[m.mac] || (byMac[m.mac] = [])).push(m);
+			if (m.age <= AP_BOUNCE_WINDOW_S) recent5m[m.mac] = (recent5m[m.mac] || 0) + 1;
+		});
+		arr(r.moveGaps).slice(0, MAX_AP_MOVES).forEach(function(g) {
+			g = obj(g);
+			var age = finite(g.age) && g.age >= 0 && g.age <= AP_MOVE_WINDOW_S ? Math.round(g.age) : null;
+			var dur = finite(g.duration) && g.duration >= 1 && g.duration <= 86400 ? Math.round(g.duration) : null;
+			if (age == null || dur == null) return;
+			gaps.push({ age: age, duration: dur });
+		});
+		gaps.sort(function(a, b) { return a.age - b.age; });
+		return { list: list, byMac: byMac, recent5m: recent5m, gaps: gaps };
+	},
+
 	/* -------------------------------------------------------- WireGuard */
 
 	/* luci.wireguard getWgInstances ({ wg0: { name, listen_port, peers:
@@ -2209,7 +2255,7 @@ return baseclass.extend({
 		   device does not list itself, with the addresses who() gives
 		   it. Left out, an address the hints give one of them and one
 		   entry here would name both. */
-		var aps = this.collectorAps(raw.collector), ownMacs = Object.create(null);
+		var aps = this.collectorAps(raw.collector), apMoves = this.collectorMoves(raw.collector, aps), ownMacs = Object.create(null);
 		Object.keys(devs).forEach(function(n) { var m = names.normMac(obj(devs[n]).macaddr); if (m) ownMacs[m] = true; });
 		ssids.forEach(function(s) { var m = names.normMac(s.bssid); if (m) ownMacs[m] = true; });
 		/* Their addresses are this device's host hints on its own networks:
@@ -2559,6 +2605,10 @@ return baseclass.extend({
 			if (c.legacyOnRadio) c.ap.radioGen = n.radioGen;
 			clients.push(c);
 		});
+		clients.forEach(function(c) {
+			c.apMoves = apMoves ? (apMoves.byMac[c.mac] || []) : [];
+			c.apMoveCount5m = apMoves ? (apMoves.recent5m[c.mac] || 0) : 0;
+		});
 		/* wired hosts: the first access point to list one has it; another
 		   that lists it, or lists a station as its wired host, stays named
 		   too, unless this device hears the MAC elsewhere */
@@ -2732,6 +2782,7 @@ return baseclass.extend({
 			ports: this.ports(devs, raw.switches, raw.switchState, wlNames, wired, uplinks),
 			/* the paired access points (collectorAps), [] without any */
 			accessPoints: aps,
+			apMoves: apMoves,
 			apHosts: apHosts,
 			/* known proxy suites from luci.vantage proxies (#7) */
 			proxies: this.proxies(raw.proxies)

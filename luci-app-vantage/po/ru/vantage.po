@@ -730,6 +730,14 @@ msgstr "К этой сети может обращаться кто угодно
 msgid "Ascending, reverse order"
 msgstr "По возрастанию, сменить порядок"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "At least %d moves between paired access points in the last 5 minutes"
+msgstr "Не менее %d переходов между сопряжёнными точками доступа за последние 5 минут"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least %d moves between paired access points in the last 5 minutes."
+msgstr "Не менее %d переходов между сопряжёнными точками доступа за последние 5 минут."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "Автоматически"
@@ -1469,6 +1477,10 @@ msgstr "Занято"
 msgid "Include the client's name and MAC address and the Wi-Fi names"
 msgstr "Включить имя и MAC-адрес клиента и названия сетей Wi-Fi"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Inferred between paired access points over the last 30 minutes; this router’s own Wi-Fi is not included."
+msgstr "Определено между сопряжёнными точками доступа за последние 30 минут; собственный Wi-Fi этого маршрутизатора не учитывается."
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "Input"
@@ -1934,6 +1946,10 @@ msgstr "Зона, обращённая в интернет, не найдена"
 msgid "No link"
 msgstr "Нет канала"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "No moves recorded in the last 30 minutes."
+msgstr "За последние 30 минут переходов не зафиксировано."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No network interface with a route is up"
 msgstr "Нет работающего сетевого интерфейса с маршрутом"
@@ -2209,6 +2225,10 @@ msgstr "Пауза"
 msgid "Paused"
 msgstr "Пауза"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Paused for %s while no dashboard was open"
+msgstr "Приостановлено на %s, пока панель не была открыта"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "Приостановлено, пока скрыто"
@@ -2366,6 +2386,10 @@ msgstr "Получено"
 msgid "Received %s, sent %s"
 msgstr "Получено %s, отправлено %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Recent moves"
+msgstr "Недавние переходы"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
 msgid "Reconnecting…"
@@ -2421,6 +2445,11 @@ msgstr "Продолжить тест покрытия"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "Обратный DNS его адреса"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Roaming"
+msgstr "Частые переходы"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Robot vacuum"

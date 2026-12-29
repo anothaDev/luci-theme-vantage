@@ -686,6 +686,14 @@ msgstr "網際網路上的任何主機都能存取該網路。除非有意如此
 msgid "Ascending, reverse order"
 msgstr "遞增，反轉排序"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "At least %d moves between paired access points in the last 5 minutes"
+msgstr "過去 5 分鐘內在已配對的存取點之間至少切換 %d 次"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least %d moves between paired access points in the last 5 minutes."
+msgstr "過去 5 分鐘內在已配對的存取點之間至少切換 %d 次。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "自動"
@@ -1423,6 +1431,10 @@ msgstr "使用中"
 msgid "Include the client's name and MAC address and the Wi-Fi names"
 msgstr "包含用戶端名稱、MAC 位址和 Wi-Fi 網路名稱"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Inferred between paired access points over the last 30 minutes; this router’s own Wi-Fi is not included."
+msgstr "根據過去 30 分鐘內已配對存取點的回報推斷；不包含此路由器自身的 Wi-Fi。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "Input"
@@ -1884,6 +1896,10 @@ msgstr "找不到面向網際網路的區域"
 msgid "No link"
 msgstr "無連結"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "No moves recorded in the last 30 minutes."
+msgstr "過去 30 分鐘內未記錄到切換。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No network interface with a route is up"
 msgstr "沒有具路由的網路介面處於啟用狀態"
@@ -2157,6 +2173,10 @@ msgstr "暫停"
 msgid "Paused"
 msgstr "已暫停"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Paused for %s while no dashboard was open"
+msgstr "未開啟儀表板期間已暫停 %s"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "隱藏時暫停"
@@ -2314,6 +2334,10 @@ msgstr "已接收"
 msgid "Received %s, sent %s"
 msgstr "接收 %s，傳送 %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Recent moves"
+msgstr "近期切換"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
 msgid "Reconnecting…"
@@ -2369,6 +2393,11 @@ msgstr "繼續走測"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "其位址的反向 DNS"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Roaming"
+msgstr "頻繁漫遊"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Robot vacuum"

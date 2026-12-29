@@ -8258,7 +8258,7 @@ async function privateDashboard(scenario, stored, then) {
 	}
 }
 
-for (const scenario of [ 'router', 'compact', 'wired', 'sibling', 'mlo', 'shared-offload' ]) {
+for (const scenario of [ 'router', 'compact', 'wired', 'sibling', 'mlo', 'shared-offload', 'apmoves' ]) {
 	test(`hide details (${scenario}): every name, address, MAC and SSID is inside a vt-sens element, and no tooltip names one`, async () => {
 		const { root, found } = await privateDashboard(scenario === 'router' ? undefined : scenario, { [PRIVATE_KEY]: '1' });
 		assert.ok(root.classList.contains('vt-private'), 'the stored setting is on at load');
@@ -8368,6 +8368,33 @@ test('paired AP: observed link warning and frame counts reach the row and drawer
 	delete station.txPackets;
 	delete station.txFailed;
 	assert.doesNotMatch(draw().body.textContent, /Frames to device/);
+
+	/* #310: older collector (no moves array) hides Recent moves; newer collector renders moves, pause gap and Roaming mark */
+	const secondAp = {
+		...hall(), id: '00000000000000b2', name: 'ap-den', addr: '192.0.2.11',
+		report: { ...accessPoint.report, mac: '02:00:5e:10:00:02', stations: [] }
+	};
+	self.m = apModel({ aps: [ accessPoint, secondAp ] });
+	assert.doesNotMatch(tree(self.drawerClient(station.mac).body).textContent, /Recent moves/, 'hidden when collector has no moves field');
+
+	self.m = apModel({
+		aps: [ accessPoint, secondAp ],
+		moves: [
+			{ mac: station.mac, from: secondAp.id, to: accessPoint.id, band: '5g', age: 20 },
+			{ mac: station.mac, from: accessPoint.id, to: secondAp.id, band: '5g', age: 90 },
+			{ mac: station.mac, from: secondAp.id, to: accessPoint.id, band: '5g', age: 200 }
+		],
+		moveGaps: [ { age: 500, duration: 120 } ]
+	});
+	const bouncing = self.m.clients.find(x => x.mac === station.mac);
+	const bRow = tree(self.clientCells(bouncing, 0));
+	const bBody = tree(self.drawerClient(station.mac).body);
+	assert.ok(bRow.find('vt-pill').some(n => n.textContent === 'Roaming' && /At least 3 moves/.test(n.getAttribute('title'))));
+	assert.match(bBody.textContent, /Recent moves/);
+	assert.match(bBody.textContent, /Inferred between paired access points/);
+	assert.match(bBody.textContent, /At least 3 moves between paired access points in the last 5 minutes\./);
+	assert.match(bBody.textContent, /ap-den → ap-hall/);
+	assert.match(bBody.textContent, /Paused for 2m 0s while no dashboard was open/);
 }));
 
 test('Support summary: includes versions, sampling, capabilities and counts, excludes sensitive/provider/error text, and marks hidden data unavailable', t => {

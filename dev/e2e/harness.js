@@ -424,7 +424,15 @@ function handleUbus(calls, state, opts) {
 		].map(survey_info => ({ survey_info })), name => !!fx.iwinfo[name]) };
 		else if (obj === 'luci.vantage' && method === 'stations') res = { stations: {} };
 		else if (obj === 'luci.vantage.ports' && method === 'counters') res = { ...NONE, ports: {} };
-		else if (obj === 'vantage.collector' && method === 'report') res = { aps: fx.aps };
+		else if (obj === 'vantage.collector' && method === 'report') res = opts.scenario === 'apmoves' ? {
+			aps: fx.aps,
+			moves: [
+				{ mac: '00:00:5e:00:53:42', from: '0123456789abcdef', to: 'fedcba9876543210', band: '5g', age: 18 },
+				{ mac: '00:00:5e:00:53:42', from: 'fedcba9876543210', to: '0123456789abcdef', band: '5g', age: 85 },
+				{ mac: '00:00:5e:00:53:42', from: '0123456789abcdef', to: 'fedcba9876543210', band: '5g', age: 190 }
+			],
+			moveGaps: [ { age: 420, duration: 120 } ]
+		} : { aps: fx.aps };
 		else if (obj === 'luci.wireguard' && method === 'getWgInstances') res = fx.wg;
 		else if (obj === 'luci.upnp' && method === 'get_status') res = fx.upnp;
 		else if (obj === 'luci-rpc' && method === 'getHostHints') res = fx.hints;

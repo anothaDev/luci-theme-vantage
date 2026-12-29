@@ -3770,3 +3770,35 @@ test('shared WAN and LAN port rates (#166): prefer dedicated WAN counters and ch
 		assert.equal(ded.unreliable, null, String(off));
 	}
 });
+
+test('collectorMoves: hides on older collectors without moves, validates paired AP ids, bounds ages and counts 5-minute bounces (#310)', () => {
+	const a1 = { id: '0123456789abcdef', name: 'ap-hall' }, a2 = { id: 'fedcba9876543210', name: 'ap-den' };
+	assert.equal(model.collectorMoves(null, [ a1, a2 ]), null);
+	assert.equal(model.collectorMoves({ aps: [] }, [ a1, a2 ]), null, 'older collector without moves array');
+	assert.equal(model.collectorMoves({ aps: [], moves: 'bad' }, [ a1, a2 ]), null);
+	const m = '02:00:5e:20:00:12';
+	const res = model.collectorMoves({
+		moves: [
+			{ mac: m, from: a2.id, to: a1.id, band: '5g', age: 120 },
+			{ mac: m, from: a1.id, to: a2.id, band: '5g', age: 15 },
+			{ mac: m, from: a1.id, to: a2.id, band: '2g', age: 290 },
+			{ mac: m, from: a2.id, to: a1.id, band: '6g', age: 600 },
+			/* invalid: same AP, unknown AP, multicast MAC, negative or > 1800 age */
+			{ mac: m, from: a1.id, to: a1.id, band: '5g', age: 10 },
+			{ mac: m, from: a1.id, to: '1111111111111111', band: '5g', age: 10 },
+			{ mac: '01:00:5e:00:53:01', from: a1.id, to: a2.id, band: '5g', age: 10 },
+			{ mac: m, from: a1.id, to: a2.id, band: '5g', age: -1 },
+			{ mac: m, from: a1.id, to: a2.id, band: '5g', age: 1801 }
+		],
+		moveGaps: [ { age: 400, duration: 90 }, { age: -5, duration: 10 }, { age: 10, duration: 0 } ]
+	}, [ a1, a2 ]);
+	assert.equal(res.list.length, 4);
+	assert.deepEqual(res.byMac[m].map(x => [ x.fromName, x.toName, x.band, x.age ]), [
+		[ 'ap-hall', 'ap-den', '5g', 15 ],
+		[ 'ap-den', 'ap-hall', '5g', 120 ],
+		[ 'ap-hall', 'ap-den', '2g', 290 ],
+		[ 'ap-den', 'ap-hall', '6g', 600 ]
+	]);
+	assert.equal(res.recent5m[m], 3);
+	assert.deepEqual(res.gaps, [ { age: 400, duration: 90 } ]);
+});

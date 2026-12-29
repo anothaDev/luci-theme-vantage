@@ -709,6 +709,14 @@ msgstr "هرچیزی در اینترنت می‌تواند به آن شبکه ب
 msgid "Ascending, reverse order"
 msgstr "صعودی، معکوس کردن ترتیب"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "At least %d moves between paired access points in the last 5 minutes"
+msgstr "دست‌کم %d جابه‌جایی بین نقاط دسترسی جفت‌شده در ۵ دقیقهٔ گذشته"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least %d moves between paired access points in the last 5 minutes."
+msgstr "دست‌کم %d جابه‌جایی بین نقاط دسترسی جفت‌شده در ۵ دقیقهٔ گذشته."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "خودکار"
@@ -1447,6 +1455,10 @@ msgstr "در استفاده"
 msgid "Include the client's name and MAC address and the Wi-Fi names"
 msgstr "گنجاندن نام و نشانی MAC کارخواه و نام شبکه‌های Wi-Fi"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Inferred between paired access points over the last 30 minutes; this router’s own Wi-Fi is not included."
+msgstr "استنتاج‌شده بین نقاط دسترسی جفت‌شده در ۳۰ دقیقهٔ گذشته؛ وای‌فای خود این روتر شامل نمی‌شود."
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "Input"
@@ -1910,6 +1922,10 @@ msgstr "ناحیه‌ای روبه‌روی اینترنت یافت نشد"
 msgid "No link"
 msgstr "بی‌پیوند"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "No moves recorded in the last 30 minutes."
+msgstr "در ۳۰ دقیقهٔ گذشته هیچ جابه‌جایی ثبت نشده است."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No network interface with a route is up"
 msgstr "هیچ واسط شبکه‌ای با مسیر برپا نیست"
@@ -2184,6 +2200,10 @@ msgstr "مکث"
 msgid "Paused"
 msgstr "درایست"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Paused for %s while no dashboard was open"
+msgstr "به مدت %s متوقف شد زمانی که هیچ داشبوردی باز نبود"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "هنگام پنهان بودن درایست"
@@ -2341,6 +2361,10 @@ msgstr "دریافتی"
 msgid "Received %s, sent %s"
 msgstr "%s دریافت‌شده، %s فرستاده‌شده"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Recent moves"
+msgstr "جابه‌جایی‌های اخیر"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
 msgid "Reconnecting…"
@@ -2396,6 +2420,11 @@ msgstr "ادامه‌ی آزمون پوشش"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "DNS معکوس نشانی‌اش"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Roaming"
+msgstr "جابه‌جایی مکرر"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Robot vacuum"

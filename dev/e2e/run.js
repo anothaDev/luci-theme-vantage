@@ -1244,6 +1244,44 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	await run('paired AP: recent moves, pause gap and Roaming mark render under Vantage and Bootstrap (#310)', async () => {
+		for (const suffix of [ '', '&theme=bootstrap' ]) {
+			const page = await driver.newPage({ viewport: { width: 360, height: 800 } });
+			try {
+				await page.goto(baseUrl + '/?scenario=apmoves' + suffix);
+				await waitReady(page);
+				const info = await page.evaluate(async () => {
+					const v = window.__vantageView;
+					const pill = Array.from(document.querySelectorAll('#vt-clients .vt-pill')).find(el => el.textContent === 'Roaming');
+					v.openDrawer('client', '00:00:5e:00:53:42');
+					await new Promise(resolve => requestAnimationFrame(resolve));
+					const sec = document.querySelector('.vt-drawer .vt-dmoves');
+					const rows = sec ? Array.from(sec.querySelectorAll('.vt-dmove-row'), r => r.textContent) : [];
+					const sensCount = sec ? sec.querySelectorAll('.vt-sens').length : 0;
+					const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+					return {
+						pill: !!pill,
+						pillTitle: pill ? pill.getAttribute('title') : '',
+						hasWarn: !!(sec && sec.querySelector('.vt-banner-warn')),
+						rowCount: rows.length,
+						hasGap: rows.some(t => /Paused for 2m 0s/.test(t)),
+						sensCount,
+						overflow
+					};
+				});
+				assert.equal(info.pill, true);
+				assert.match(info.pillTitle, /At least 3 moves between paired access points in the last 5 minutes/);
+				assert.equal(info.hasWarn, true);
+				assert.equal(info.rowCount, 4);
+				assert.equal(info.hasGap, true);
+				assert.equal(info.sensCount, 6, 'all six AP names across the three moves are covered by vt-sens');
+				assert.ok(info.overflow <= 0);
+				assert.deepEqual(page.consoleErrors.filter(e => !suffix || !/404/.test(e)), []);
+				assert.deepEqual(page.pageErrors, []);
+			} finally { await page.close(); }
+		}
+	});
+
 	await run('Network path keeps both address families and one global connection count, including on phones (#344)', async () => {
 		for (const [ width, suffix ] of [ [ 1440, '' ], [ 360, '' ], [ 360, '&theme=bootstrap' ], [ 390, '&text=200' ] ]) {
 			const page = await driver.newPage({ viewport: { width, height: 900 } });

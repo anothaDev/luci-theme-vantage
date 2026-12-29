@@ -708,6 +708,14 @@ msgstr "Aus dem Internet kann jeder auf dieses Netzwerk zugreifen. Entfernen Sie
 msgid "Ascending, reverse order"
 msgstr "Aufsteigend, Reihenfolge umkehren"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgid "At least %d moves between paired access points in the last 5 minutes"
+msgstr "Mindestens %d Wechsel zwischen gekoppelten Zugangspunkten in den letzten 5 Minuten"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least %d moves between paired access points in the last 5 minutes."
+msgstr "Mindestens %d Wechsel zwischen gekoppelten Zugangspunkten in den letzten 5 Minuten."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "Automatisch"
@@ -1446,6 +1454,10 @@ msgstr "Belegt"
 msgid "Include the client's name and MAC address and the Wi-Fi names"
 msgstr "Gerätenamen, MAC-Adresse und WLAN-Namen einschließen"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Inferred between paired access points over the last 30 minutes; this router’s own Wi-Fi is not included."
+msgstr "Abgeleitet zwischen gekoppelten Zugangspunkten in den letzten 30 Minuten; das eigene WLAN dieses Routers ist nicht enthalten."
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "Input"
@@ -1909,6 +1921,10 @@ msgstr "Keine dem Internet zugewandte Zone gefunden"
 msgid "No link"
 msgstr "Keine Verbindung"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "No moves recorded in the last 30 minutes."
+msgstr "In den letzten 30 Minuten wurden keine Wechsel aufgezeichnet."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No network interface with a route is up"
 msgstr "Es ist keine Netzwerkschnittstelle mit Route aktiv"
@@ -2183,6 +2199,10 @@ msgstr "Pause"
 msgid "Paused"
 msgstr "Pausiert"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Paused for %s while no dashboard was open"
+msgstr "Für %s pausiert, während kein Dashboard geöffnet war"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "Im Hintergrund pausiert"
@@ -2340,6 +2360,10 @@ msgstr "Empfangen"
 msgid "Received %s, sent %s"
 msgstr "Empfangen %s, gesendet %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Recent moves"
+msgstr "Letzte Wechsel"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgctxt "vantage"
 msgid "Reconnecting…"
@@ -2395,6 +2419,11 @@ msgstr "Rundgang fortsetzen"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reverse DNS of its address"
 msgstr "Name aus der DNS-Rückwärtsauflösung der Adresse"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
+msgctxt "vantage"
+msgid "Roaming"
+msgstr "Wechselt häufig"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Robot vacuum"
