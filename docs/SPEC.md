@@ -1101,7 +1101,7 @@ percent smaller than the text around it so it looks the same size.
   interface restarted is gone for a poll), saying so when none is
   reported. Its layout is the others': the same stored layouts as
   before, and one that does not mention the tile gets it where the
-  default has it (two columns wide under Clients on a wide screen); a
+  default has it (three columns wide under Clients on a wide screen); a
   layout arranged while no tunnel is reported keeps the tile's stored
   entry, hidden or not, where it was. A handshake dated ahead of the
   browser's clock counts as now.
