@@ -3682,4 +3682,23 @@ test('proxies: keeps allowlisted suites in canonical order, drops unknown ids an
 		{ id: 'nikki', name: 'Nikki', running: true, page: [ 'admin', 'services', 'nikki' ] },
 		{ id: 'sing-box', name: 'sing-box', running: true, page: null }
 	]);
+
+	/* #388: HomeProxy / PassWall pull in sing-box as a core binary package whose own /etc/init.d/sing-box stays stopped */
+	assert.deepEqual(model.proxies({ suites: [
+		{ id: 'homeproxy', running: true },
+		{ id: 'sing-box', running: false }
+	] }), [
+		{ id: 'homeproxy', name: 'HomeProxy', running: true, page: [ 'admin', 'services', 'homeproxy' ] }
+	]);
+	assert.deepEqual(model.proxies({ suites: [ { id: 'sing-box', running: false } ] }), [], 'stopped standalone sing-box init script omitted');
+	assert.deepEqual(model.proxies({ suites: [
+		{ id: 'mihomo', running: false },
+		{ id: 'nikki', running: true }
+	] }), [
+		{ id: 'nikki', name: 'Nikki', running: true, page: [ 'admin', 'services', 'nikki' ] }
+	], 'idle mihomo omitted when nikki is present');
+	assert.deepEqual(model.proxies({ suites: [
+		{ id: 'mihomo', running: true },
+		{ id: 'nikki', running: false }
+	] }).map(x => x.id), [ 'mihomo', 'nikki' ], 'running mihomo still shown');
 });

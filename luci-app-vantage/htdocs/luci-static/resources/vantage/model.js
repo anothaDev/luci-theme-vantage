@@ -2692,16 +2692,22 @@ return baseclass.extend({
 		};
 	},
 
-	/* known proxy suites from luci.vantage proxies (#7) */
+	/* known proxy suites from luci.vantage proxies (#7, #388): standalone
+	   core packages without a LuCI suite (sing-box, pulled in as a binary
+	   dependency by HomeProxy and PassWall) are listed only while their own
+	   procd service is running, and an idle mihomo service is omitted
+	   beside nikki */
 	proxies: function(reply) {
 		var list = reply && Array.isArray(reply.suites) ? reply.suites : [];
 		var byId = Object.create(null);
 		list.forEach(function(s) {
 			if (!s || typeof s !== 'object' || typeof s.id !== 'string') return;
 			if (!own(PROXY_SUITES, s.id) || byId[s.id]) return;
-			var meta = PROXY_SUITES[s.id];
-			byId[s.id] = { id: s.id, name: meta.name, running: s.running === true, page: meta.page };
+			var meta = PROXY_SUITES[s.id], running = s.running === true;
+			if (!meta.page && !running) return;
+			byId[s.id] = { id: s.id, name: meta.name, running: running, page: meta.page };
 		});
+		if (byId.nikki && byId.mihomo && !byId.mihomo.running) delete byId.mihomo;
 		return PROXY_ORDER.filter(function(id) { return !!byId[id]; }).map(function(id) { return byId[id]; });
 	},
 
