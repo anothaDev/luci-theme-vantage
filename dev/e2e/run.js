@@ -423,6 +423,174 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	await run('Proton2025 Temperature: chart plot stays transparent with visible lines, labels and controls in dark and light modes (#387)', async () => {
+		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=router');
+			await waitReady(page);
+			await page.evaluate(() => {
+				document.body.setAttribute('data-page', 'admin-status-realtime-temperature');
+				const ns = 'http://www.w3.org/2000/svg';
+				const svgEl = (tag, attrs, text) => {
+					const n = document.createElementNS(ns, tag);
+					for (const [ k, v ] of Object.entries(attrs || {})) n.setAttribute(k, v);
+					if (text != null) n.textContent = text;
+					return n;
+				};
+				const svg = svgEl('svg', { 'class': 'proton-temp-chart-svg', viewBox: '0 0 960 340' });
+				svg.appendChild(svgEl('rect', { x: '56', y: '18', width: '880', height: '282', 'class': 'proton-temp-chart-bg' }));
+				svg.appendChild(svgEl('line', { x1: '56', y1: '150', x2: '936', y2: '150', 'class': 'proton-temp-grid-line' }));
+				svg.appendChild(svgEl('line', { x1: '56', y1: '120', x2: '936', y2: '120', 'class': 'proton-temp-threshold proton-temp-threshold-warm' }));
+				svg.appendChild(svgEl('line', { x1: '56', y1: '80', x2: '936', y2: '80', 'class': 'proton-temp-threshold proton-temp-threshold-critical' }));
+				svg.appendChild(svgEl('line', { x1: '56', y1: '165', x2: '936', y2: '165', 'class': 'proton-temp-average-line' }));
+				svg.appendChild(svgEl('polygon', { points: '56,170 500,162 936,158 936,300 56,300', 'class': 'proton-temp-area', style: 'fill:#6bcf7f' }));
+				svg.appendChild(svgEl('polyline', { points: '56,170 500,162 936,158', 'class': 'proton-temp-line', style: 'stroke:#6bcf7f;stroke-dasharray:none' }));
+				svg.appendChild(svgEl('circle', { cx: '936', cy: '158', r: '4', 'class': 'proton-temp-point', style: 'fill:#6bcf7f' }));
+				svg.appendChild(svgEl('text', { x: '46', y: '154', 'class': 'proton-temp-axis-label', 'text-anchor': 'end' }, '57°C'));
+				svg.appendChild(svgEl('text', { x: '930', y: '114', 'class': 'proton-temp-threshold-label', 'text-anchor': 'end' }, '70°C'));
+				svg.appendChild(svgEl('text', { x: '926', y: '150', 'class': 'proton-temp-series-label', 'text-anchor': 'end' }, 'CPU Thermal 51.7°C'));
+				svg.appendChild(svgEl('line', { x1: '500', y1: '18', x2: '500', y2: '300', 'class': 'proton-temp-hover-guide' }));
+				svg.appendChild(svgEl('rect', { x: '56', y: '18', width: '880', height: '282', 'class': 'proton-temp-hover-layer' }));
+
+				const host = E('div', { id: 'view' }, [
+					E('div', { 'class': 'cbi-map proton-temp-realtime-page' }, [
+						E('div', { 'class': 'cbi-section proton-temp-chart-section' }, [
+							E('div', { 'class': 'proton-temp-chart-head' }, [
+								E('div', { 'class': 'proton-temp-chart-title-wrap' }, [ E('h3', { 'class': 'proton-temp-chart-title' }, [ 'Temperature history' ]) ]),
+								E('div', { 'class': 'proton-temp-chart-toolbar' }, [
+									E('span', { 'class': 'proton-temp-chart-toolbar-label' }, [ 'Window' ]),
+									E('div', { 'class': 'proton-temp-window-selector' }, [
+										E('button', { 'class': 'proton-temp-window-btn', type: 'button', 'data-active': 'true' }, [ '1 min' ]),
+										E('button', { 'class': 'proton-temp-window-btn', type: 'button', 'data-active': 'false' }, [ '5 min' ])
+									])
+								])
+							]),
+							E('div', { 'class': 'proton-temp-selector' }, [
+								E('button', { 'class': 'proton-temp-selector-chip proton-temp-selector-chip-all', type: 'button', 'data-active': 'true', style: '--sensor-color:var(--proton-muted)' }, [
+									E('span', { 'class': 'proton-temp-selector-label' }, [ 'All sensors' ])
+								]),
+								E('button', { 'class': 'proton-temp-selector-chip', type: 'button', 'data-active': 'false', style: '--sensor-color:#6bcf7f' }, [
+									E('span', { 'class': 'proton-temp-selector-label' }, [ 'CPU Thermal' ]),
+									E('span', { 'class': 'proton-temp-selector-meta' }, [ '51.7°C' ])
+								])
+							]),
+							E('div', { 'class': 'proton-temp-chart-summary' }, [
+								E('div', { 'class': 'proton-temp-summary-card' }, [
+									E('span', { 'class': 'proton-temp-summary-label' }, [ 'Sensors online' ]),
+									E('strong', { 'class': 'proton-temp-summary-value' }, [ '3' ])
+								]),
+								E('div', { 'class': 'proton-temp-summary-card' }, [
+									E('span', { 'class': 'proton-temp-summary-label' }, [ 'Current maximum' ]),
+									E('strong', { 'class': 'proton-temp-summary-value' }, [ '63.0°C' ])
+								])
+							]),
+							E('div', { 'class': 'proton-temp-chart-wrap' }, [
+								svg,
+								E('div', { 'class': 'proton-temp-chart-tooltip', hidden: 'hidden' })
+							])
+						]),
+						E('div', { 'class': 'cbi-section proton-temp-table-section' }, [
+							E('div', { 'class': 'table proton-temp-table' }, [
+								E('table', {}, [
+									E('thead', {}, [
+										E('tr', { 'class': 'tr table-titles' }, [
+											E('th', { 'class': 'th' }, [ 'Sensor' ]),
+											E('th', { 'class': 'th' }, [ 'Current' ]),
+											E('th', { 'class': 'th' }, [ 'Status' ])
+										])
+									]),
+									E('tbody', {}, [
+										E('tr', { 'class': 'tr' }, [
+											E('td', { 'class': 'td proton-temp-sensor-cell' }, [
+												E('span', { 'class': 'proton-temp-sensor-chip', style: '--sensor-color:#6bcf7f' }, [ 'CPU Thermal' ]),
+												E('div', { 'class': 'proton-temp-sensor-path' }, [ '/sys/class/hwmon/hwmon0/temp1_input' ])
+											]),
+											E('td', { 'class': 'td proton-temp-metric-value', 'data-label': 'Current' }, [ '51.7°C' ]),
+											E('td', { 'class': 'td proton-temp-status-cell', 'data-label': 'Status' }, [
+												E('span', { 'class': 'proton-temp-state-badge', 'data-level': 'warm' }, [ 'Warm' ])
+											])
+										])
+									])
+								])
+							])
+						])
+					])
+				]);
+				const main = document.querySelector('.vt-main') || document.body;
+				main.replaceChildren(host);
+			});
+
+			const inspect = () => page.evaluate(() => {
+				const cs = sel => getComputedStyle(document.querySelector(sel));
+				const transparent = v => v === 'none' || /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(v);
+				const card = document.querySelector('.proton-temp-summary-card');
+				const lbl = card.querySelector('.proton-temp-summary-label').getBoundingClientRect();
+				const val = card.querySelector('.proton-temp-summary-value').getBoundingClientRect();
+				const chip = document.querySelectorAll('.proton-temp-selector-chip')[1];
+				const chipLbl = chip.querySelector('.proton-temp-selector-label').getBoundingClientRect();
+				const chipMeta = chip.querySelector('.proton-temp-selector-meta').getBoundingClientRect();
+				const allDot = getComputedStyle(document.querySelector('.proton-temp-selector-chip-all'), '::before').backgroundColor;
+				return {
+					bgTransparent: transparent(cs('.proton-temp-chart-bg').fill),
+					hoverTransparent: transparent(cs('.proton-temp-hover-layer').fill),
+					hoverEvents: cs('.proton-temp-hover-layer').pointerEvents,
+					gridStroke: cs('.proton-temp-grid-line').stroke,
+					warmStroke: cs('.proton-temp-threshold-warm').stroke,
+					critStroke: cs('.proton-temp-threshold-critical').stroke,
+					avgStroke: cs('.proton-temp-average-line').stroke,
+					lineFill: transparent(cs('.proton-temp-line').fill),
+					lineStroke: cs('.proton-temp-line').stroke,
+					areaOpacity: parseFloat(cs('.proton-temp-area').opacity),
+					axisFill: cs('.proton-temp-axis-label').fill,
+					svgHeight: Math.round(document.querySelector('.proton-temp-chart-svg').getBoundingClientRect().height),
+					tooltipPos: cs('.proton-temp-chart-tooltip').position,
+					tooltipHidden: getComputedStyle(document.querySelector('.proton-temp-chart-tooltip')).display === 'none',
+					cardStacked: val.top >= lbl.bottom - 1,
+					chipSeparated: chipMeta.left >= chipLbl.right + 4,
+					allDotPainted: !transparent(allDot),
+					seriesDisplay: cs('.proton-temp-series-label').display,
+					cellLabel: getComputedStyle(document.querySelector('.proton-temp-metric-value'), '::before').content,
+					overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+				};
+			});
+
+			for (const dark of [ 'true', 'false' ]) {
+				await page.evaluate(d => document.documentElement.setAttribute('data-darkmode', d), dark);
+				await page.setViewport(1440, 900);
+				await waitReady(page);
+				const wide = await inspect();
+				assert.equal(wide.bgTransparent, true, 'plot background rect is transparent');
+				assert.equal(wide.hoverTransparent, true, 'topmost hover rect is transparent (not opaque black)');
+				assert.equal(wide.hoverEvents, 'all');
+				assert.notEqual(wide.gridStroke, 'none');
+				assert.notEqual(wide.warmStroke, 'none');
+				assert.notEqual(wide.critStroke, 'none');
+				assert.notEqual(wide.avgStroke, 'none');
+				assert.equal(wide.lineFill, true);
+				assert.notEqual(wide.lineStroke, 'none');
+				assert.ok(wide.areaOpacity > 0.1 && wide.areaOpacity < 0.4);
+				assert.notEqual(wide.axisFill, 'rgb(0, 0, 0)', 'axis labels use theme ink rather than unstyled SVG black');
+				assert.equal(wide.svgHeight, 340);
+				assert.equal(wide.tooltipPos, 'absolute');
+				assert.equal(wide.tooltipHidden, true);
+				assert.equal(wide.cardStacked, true);
+				assert.equal(wide.chipSeparated, true);
+				assert.equal(wide.allDotPainted, true);
+				assert.notEqual(wide.seriesDisplay, 'none');
+				assert.ok(wide.overflow <= 0, 'no horizontal overflow at 1440px');
+			}
+
+			await page.setViewport(320, 800);
+			await waitReady(page);
+			const phone = await inspect();
+			assert.equal(phone.svgHeight, 260);
+			assert.equal(phone.seriesDisplay, 'none');
+			assert.match(phone.cellLabel, /Current/);
+			assert.ok(phone.overflow <= 0, 'no horizontal overflow at 320px');
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	/* forced colours drop box-shadow and keep one border colour: a field whose focus is a border and a ring
 	   needs an outline (Chromium emulates it; the other engines' emulation is not relied on) */
 	if (/^chromium/.test(driver.name)) await run('forced colours: a focused filter, form field and LuCI dropdown keep an outline', async () => {

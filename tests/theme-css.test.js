@@ -874,3 +874,15 @@ test('loading: use the space left by the bars and footer, with still placeholder
 		assert.ok(r.sel.some(s => s.includes(':not([data-vt-power="low"])')));
 	}
 });
+
+test('Proton2025 Temperature (#387): chart SVG, controls and cards are scoped to the page and styled from tokens', () => {
+	const own = themeRules.filter(r => r.sel.some(s => /proton-temp|admin-status-realtime-temperature/.test(s)));
+	assert.ok(own.length >= 25, 'Proton2025 temperature rules present');
+	for (const r of own) {
+		for (const s of r.sel)
+			assert.match(s, /^body\[data-page="admin-status-realtime-temperature"\](?:\s|$)/, 'scoped to the page: ' + s);
+		assert.doesNotMatch(r.body, /#[0-9a-f]{3,8}\b/i, 'theme tokens, not literals: ' + r.sel.join(','));
+	}
+	assert.ok(own.some(r => r.sel.some(s => /proton-temp-chart-bg/.test(s) && /proton-temp-hover-layer/.test(s)) && /fill:\s*transparent/.test(r.body)));
+	assert.ok(own.some(r => r.sel.some(s => /proton-temp-grid-line/.test(s)) && /stroke:\s*var\(--v-chart-grid\)/.test(r.body)));
+});
