@@ -777,6 +777,14 @@ test('a full-tunnel VPN rides over the line: the kernel\'s routes decide, withou
 	/* alone, the VPN is the line, with nothing riding on it */
 	const alone = model.resolveUplink([ LAN, vpn ], {});
 	assert.deepEqual([ alone.iface, alone.tunnel ], [ 'vpn', null ]);
+	/* AmneziaWG (#346): recognised as a riding tunnel by netifd proto or kernel devtype, never as a second WAN or Ethernet port */
+	const awg = { interface: 'awg0', up: true, proto: 'amneziawg', l3_device: 'awg0', device: 'awg0', metric: 5, route: [ { target: '0.0.0.0', mask: 0, nexthop: '0.0.0.0' } ] };
+	const awgRide = model.build({ ifaces: [ LAN, wanIf('wan', 'eth1', 20), awg ], devs: { eth1: { devtype: 'ethernet', 'link-supported': [ '1000baseT-Full' ], up: true, carrier: true }, awg0: { devtype: 'amneziawg', up: true, carrier: true } } });
+	assert.deepEqual(ride(awgRide), [ [ 'wan' ], 'awg0', [ 'lan' ] ]);
+	assert.deepEqual(awgRide.uplink.tunnel, { iface: 'awg0', proto: 'amneziawg', dev: 'awg0', metric: 5 });
+	assert.deepEqual(awgRide.ports.map(p => p.id), [ 'eth1' ]);
+	const awgDev = model.resolveUplink([ wanIf('wan', 'eth1', 20), { ...awg, proto: 'none' } ], { awg0: { devtype: 'amneziawg' } });
+	assert.deepEqual([ awgDev.iface, awgDev.tunnel && awgDev.tunnel.dev ], [ 'wan', 'awg0' ]);
 });
 
 test('build: lines past the four shown beside the main one stay networks', () => {

@@ -169,11 +169,15 @@ labels and note with Hide details on. All three are still visible.
 
 **Slow data sources.** Bound the time and amount of output you read,
 including on failure. Check the final exit status before publishing a
-command's output. Avoid waiting on another rpcd call from a synchronous
-rpcd handler. For a slow source, follow the Tailscale example below
-and return a cached, filtered result while a viewer is present. Count
-all peers for the total, while keeping only the rows that fit the two
-lists of eight. A failed read is different from zero peers.
+command's output. Never call another rpcd-served ubus object from an
+in-process `/usr/share/rpcd/ucode/` handler: rpcd runs all in-process
+handlers on one event loop, so the nested ubus call deadlocks waiting on
+itself until it times out. Read the underlying data directly, use an
+executable `/usr/libexec/rpcd/` plugin, or for a slow source follow the
+Tailscale example below and return a cached, filtered result from a
+small service while a viewer is present. Count all peers for the total,
+while keeping only the rows that fit the two lists of eight. A failed
+read is different from zero peers.
 
 ## A complete example
 
