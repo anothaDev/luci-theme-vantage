@@ -817,10 +817,14 @@ test('navigation: keep focus inside the row, leave room for loading, and reveal 
 	const load = themeRules.find(r => r.sel.includes('.vt-nav-loading'));
 	assert.match(load.body, /width:\s*var\(--nav-action\)/);
 	const hidden = themeRules.find(r => r.sel.includes('.vt-quick .vt-unpin') && r.body.includes('opacity: 0'));
+	assert.ok(hidden.sel.includes('.vt-quick .vt-pin-move'), 'the reorder grip hides with unpin on fine pointers');
 	assert.match(hidden.media, /hover: hover/);
 	assert.match(hidden.media, /pointer: fine/);
 	assert.ok(themeRules.some(r => r.media === hidden.media && r.sel.join(' ').includes(':focus-visible') &&
-		r.sel.join(' ').includes(':hover') && r.sel.join(' ').includes('.vt-unpin') && r.body.includes('opacity: 1')));
+		r.sel.join(' ').includes(':hover') && r.sel.join(' ').includes('.vt-unpin') &&
+		r.sel.join(' ').includes('.vt-pin-move') && r.body.includes('opacity: 1')));
+	const grip = themeRules.find(r => !r.media && r.sel.includes('.vt-quick .vt-pin-move'));
+	assert.match(grip.body, /touch-action:\s*none/);
 	const snapshots = themeRules.filter(r => r.body.includes('view-transition-name:'));
 	assert.deepEqual(snapshots.map(r => r.sel[0]), [
 		'html:not([data-vt-power="low"]) .vt-rail', 'html:not([data-vt-power="low"]) .vt-topbar'

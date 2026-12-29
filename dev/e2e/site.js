@@ -96,6 +96,74 @@ async function checkHoverMenu(driver, home) {
 	} finally { await page.close(); }
 }
 
+/* Pinned sidebar entries gain a reorder grip once more than one page is
+   pinned, support pointer dragging with Escape cancellation plus ArrowUp /
+   ArrowDown keyboard moves, and persist across reloads (#386). */
+async function checkPinnedReorder(driver, home) {
+	const page = await driver.newPage({ viewport: { width: 1280, height: 800 } });
+	try {
+		await page.goto(home + 'demo/');
+		const state = await page.evaluate(async () => {
+			await window.__vantageDemoReady;
+			if (document.documentElement.getAttribute('data-rail') !== 'pinned')
+				document.getElementById('vt-rail-pin').click();
+			const pinBtn = route => Array.from(document.querySelectorAll('#vt-rail-list .vt-nav-pin')).find(b => b.getAttribute('data-pin') === route);
+			const routes = Array.from(document.querySelectorAll('#vt-rail-list .vt-nav-pin'), b => b.getAttribute('data-pin')).slice(0, 3);
+			pinBtn(routes[0]).click();
+			const oneGrips = document.querySelectorAll('.vt-quick .vt-pin-move').length;
+			pinBtn(routes[1]).click();
+			pinBtn(routes[2]).click();
+			const listOrder = () => Array.from(document.querySelectorAll('.vt-quick .vt-nav-row'), r => r.getAttribute('data-pin-row'));
+			const threeGrips = document.querySelectorAll('.vt-quick .vt-pin-move').length;
+
+			/* Drag third row above first row */
+			const row0 = Array.from(document.querySelectorAll('.vt-quick .vt-nav-row')).find(r => r.getAttribute('data-pin-row') === routes[0]);
+			const row2 = Array.from(document.querySelectorAll('.vt-quick .vt-nav-row')).find(r => r.getAttribute('data-pin-row') === routes[2]);
+			const grip2 = row2.querySelector('.vt-pin-move');
+			const r0 = row0.getBoundingClientRect(), r2 = grip2.getBoundingClientRect();
+			grip2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: r2.left + 4, clientY: r2.top + 4 }));
+			grip2.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 1, clientX: r2.left + 4, clientY: r0.top + 2 }));
+			grip2.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1, clientX: r2.left + 4, clientY: r0.top + 2 }));
+			const afterDrag = listOrder();
+
+			/* Start dragging first row to bottom, then cancel with Escape */
+			const topGrip = document.querySelector('.vt-quick .vt-pin-move');
+			const bottomRect = document.querySelector('.vt-quick .vt-nav-row:last-child').getBoundingClientRect();
+			const topRect = topGrip.getBoundingClientRect();
+			topGrip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 2, clientX: topRect.left + 4, clientY: topRect.top + 4 }));
+			topGrip.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 2, clientX: topRect.left + 4, clientY: bottomRect.bottom + 8 }));
+			const midDrag = listOrder();
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			const afterEscape = listOrder();
+
+			/* Keyboard ArrowDown moves top row into second slot */
+			topGrip.focus();
+			topGrip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+			const afterKey = listOrder();
+			const railRight = document.getElementById('vt-rail').getBoundingClientRect().right;
+			const fits = Array.from(document.querySelectorAll('.vt-quick .vt-nav-row button')).every(b => b.getBoundingClientRect().right <= railRight + 1);
+			return { routes, oneGrips, threeGrips, afterDrag, midDrag, afterEscape, afterKey, fits };
+		});
+		assert.equal(state.routes.length, 3);
+		assert.equal(state.oneGrips, 0);
+		assert.equal(state.threeGrips, 3);
+		assert.deepEqual(state.afterDrag, [ state.routes[2], state.routes[0], state.routes[1] ]);
+		assert.deepEqual(state.midDrag, [ state.routes[0], state.routes[1], state.routes[2] ]);
+		assert.deepEqual(state.afterEscape, state.afterDrag);
+		assert.deepEqual(state.afterKey, [ state.routes[0], state.routes[2], state.routes[1] ]);
+		assert.equal(state.fits, true);
+
+		await page.goto(home + 'demo/');
+		const persisted = await page.evaluate(async () => {
+			await window.__vantageDemoReady;
+			return Array.from(document.querySelectorAll('.vt-quick .vt-nav-row'), r => r.getAttribute('data-pin-row'));
+		});
+		assert.deepEqual(persisted, state.afterKey);
+		assert.deepEqual(page.consoleErrors, []);
+		assert.deepEqual(page.pageErrors, []);
+	} finally { await page.close(); }
+}
+
 /* Pages serves the demo under the repository name. An absolute URL would
    leave this directory and fail in the browser as it would on Pages. */
 module.exports = async function checkSite(driver) {
@@ -107,6 +175,7 @@ module.exports = async function checkSite(driver) {
 	let page;
 	try {
 		await checkHoverMenu(driver, home);
+		await checkPinnedReorder(driver, home);
 		await checkPhoneColors(driver, home, 320, [ 4, 4 ]);
 		await checkPhoneColors(driver, home, 322, [ 4, 4 ]);
 		await checkPhoneColors(driver, home, 352, [ 8 ]);
