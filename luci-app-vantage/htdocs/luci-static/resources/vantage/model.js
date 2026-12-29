@@ -1840,9 +1840,17 @@ return baseclass.extend({
 			var ipv4 = arr(i['ipv4-address']).map(function(a) { return a && a.address ? a.address + '/' + a.mask : null; }).filter(Boolean);
 			if (!lans[d] || (!lans[d].ipv4.length && ipv4.length))
 				lans[d] = { name: String(i.interface), ipv4: ipv4 };
+			var dv = obj(devs[d]);
+			if (typeof dv.parent === 'string' && finite(dv.vid) && dv.vid > 0 && dv.vid < 4095) {
+				var vk = dv.parent + '.' + dv.vid;
+				if (!lans[vk] || (!lans[vk].ipv4.length && ipv4.length)) lans[vk] = lans[d];
+			}
 		});
+		function fdbLan(entry) {
+			return entry && entry.bridge ? ((entry.vlan != null && lans[entry.bridge + '.' + entry.vlan]) || lans[entry.bridge] || null) : null;
+		}
 		function fdbInSubnet(entry, mac) {
-			var l = entry && entry.bridge ? ((entry.vlan != null && lans[entry.bridge + '.' + entry.vlan]) || lans[entry.bridge] || null) : null;
+			var l = fdbLan(entry);
 			if (!l || !l.ipv4.length) return false;
 			return arr(hintOf(mac).ipaddrs).some(function(ip) {
 				return typeof ip === 'string' && l.ipv4.some(function(s) {
@@ -1853,8 +1861,10 @@ return baseclass.extend({
 		}
 		/* wired hosts: what the bridges learned on ports that are not
 		   Wi-Fi, once per MAC (the entry heard last, a learned one before
-		   a static one, and on equal age the VLAN holding the host's IPv4
-		   address, #347), stations left out */
+		   a static one; across addressed VLANs of the same trunk port, or
+		   on equal age across ports, the VLAN holding the host's IPv4
+		   address wins over a stray PVID/multicast entry or offloaded FDB
+		   lag, #347), stations left out */
 		var staMacs = Object.create(null), fdb = Object.create(null), wiredMacs = [];
 		everyone.forEach(function(e) { staMacs[e.mac] = true; });
 		arr(raw.fdb).forEach(function(h) {
@@ -1864,8 +1874,17 @@ return baseclass.extend({
 			var cur = { port: h.port, bridge: typeof h.bridge === 'string' ? h.bridge : null, vlan: finite(h.vlan) ? h.vlan : null, seen: seen };
 			if (prev) {
 				if (seen == null && prev.seen != null) return;
-				if (prev.seen != null && prev.seen < seen) return;
-				if (prev.seen === seen && !(fdbInSubnet(cur, mac) && !fdbInSubnet(prev, mac))) return;
+				if (seen != null && prev.seen != null) {
+					var sameTrunk = !!(cur.bridge && cur.bridge === prev.bridge && cur.port === prev.port && cur.vlan !== prev.vlan);
+					var curNet = fdbLan(cur), prevNet = fdbLan(prev);
+					var curIn = fdbInSubnet(cur, mac), prevIn = fdbInSubnet(prev, mac);
+					if (sameTrunk && curNet && curNet.ipv4.length && prevNet && prevNet.ipv4.length && curIn !== prevIn) {
+						if (prevIn) return;
+					} else {
+						if (prev.seen < seen) return;
+						if (prev.seen === seen && !(curIn && !prevIn)) return;
+					}
+				} else if (seen == null && prev.seen == null && !(fdbInSubnet(cur, mac) && !fdbInSubnet(prev, mac))) return;
 			}
 			if (!prev) wiredMacs.push(mac);
 			fdb[mac] = cur;

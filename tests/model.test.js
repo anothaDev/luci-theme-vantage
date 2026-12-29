@@ -1375,32 +1375,55 @@ test('a VLAN with an IPv6-only interface listed first still uses its active IPv4
 	}
 });
 
-test('build: when a wired MAC ties on age across VLANs on a trunk port, the VLAN holding its address wins (#347)', () => {
+test('build: across addressed VLANs on the same trunk port, the VLAN holding the host\'s IPv4 address wins even when offloaded or stray PVID frames skew FDB age (#347)', () => {
 	const base = bridgeVlans();
 	const mac = '00:00:5e:00:53:03'; /* 203.0.113.30, on guest (br-lan.20) */
-	const tied = model.build(Object.assign({}, base, {
+	for (const fdb of [
+		[ { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 }, { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 0 } ],
+		[ { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 0 }, { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 } ],
+		/* stray PVID / offloaded traffic lag on the same trunk port: vlan 1 seen 0s, vlan 20 seen 30s (either order) */
+		[ { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 }, { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 30 } ],
+		[ { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 30 }, { mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 } ]
+	]) {
+		const res = model.build(Object.assign({}, base, { fdb }));
+		assert.deepEqual([ res.wiredHosts[0].network, res.wiredHosts[0].vlan, res.wiredHosts[0].ips ], [ 'guest', 20, [ '203.0.113.30' ] ], JSON.stringify(fdb));
+	}
+
+	/* custom-named 802.1q bridge VLAN device (l3_device: 'vlan200', parent: 'br-lan', vid: 200) */
+	const custom = model.build({
+		ifaces: [
+			base.ifaces[0],
+			{ interface: 'vlan200', up: true, proto: 'static', l3_device: 'vlan200', device: 'vlan200', 'ipv4-address': [ { address: '203.0.113.1', mask: 24 } ], route: [] },
+			base.ifaces[3]
+		],
+		devs: Object.assign({}, base.devs, { vlan200: { devtype: 'vlan', parent: 'br-lan', vid: 200 } }),
+		hints: base.hints,
 		fdb: [
 			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 },
-			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 0 }
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 200, seen: 18 }
 		]
-	}));
-	assert.deepEqual([ tied.wiredHosts[0].network, tied.wiredHosts[0].vlan, tied.wiredHosts[0].ips ], [ 'guest', 20, [ '203.0.113.30' ] ]);
-	/* reverse order still picks guest */
-	const rev = model.build(Object.assign({}, base, {
-		fdb: [
-			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 0 },
-			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 }
-		]
-	}));
-	assert.deepEqual([ rev.wiredHosts[0].network, rev.wiredHosts[0].vlan, rev.wiredHosts[0].ips ], [ 'guest', 20, [ '203.0.113.30' ] ]);
-	/* a strictly fresher FDB entry still wins over an older one even if hints lag */
-	const fresher = model.build(Object.assign({}, base, {
+	});
+	assert.deepEqual([ custom.wiredHosts[0].network, custom.wiredHosts[0].vlan, custom.wiredHosts[0].ips ], [ 'vlan200', 200, [ '203.0.113.30' ] ]);
+
+	/* roaming to VLAN 1 on the same trunk port (hints now lists VLAN 1 IP alongside or instead of old VLAN 20 IP): fresher VLAN 1 wins */
+	const roamed = model.build(Object.assign({}, base, {
+		hints: Object.assign({}, base.hints, { '00:00:5E:00:53:03': { name: 'phone', ipaddrs: [ '192.0.2.30', '203.0.113.30' ] } }),
 		fdb: [
 			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 30 },
 			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 1, seen: 0 }
 		]
 	}));
-	assert.deepEqual([ fresher.wiredHosts[0].network, fresher.wiredHosts[0].vlan ], [ 'lan', 1 ]);
+	assert.deepEqual([ roamed.wiredHosts[0].network, roamed.wiredHosts[0].vlan, roamed.wiredHosts[0].ips ], [ 'lan', 1, [ '192.0.2.30' ] ]);
+
+	/* physical cable move to a different port: strictly fresher FDB entry wins immediately even if hints still lag */
+	const movedPort = model.build(Object.assign({}, base, {
+		devs: Object.assign({}, base.devs, { lan2: { speed: '1000F', carrier: true } }),
+		fdb: [
+			{ mac, port: 'sfp-lan', bridge: 'br-lan', vlan: 20, seen: 30 },
+			{ mac, port: 'lan2', bridge: 'br-lan', vlan: 1, seen: 0 }
+		]
+	}));
+	assert.deepEqual([ movedPort.wiredHosts[0].port, movedPort.wiredHosts[0].network, movedPort.wiredHosts[0].vlan ], [ 'lan2', 'lan', 1 ]);
 });
 
 /* #178: a router whose networks sit on the adapters themselves (lan on
