@@ -144,6 +144,7 @@ const VIEW_SAVE_EVENT = 'vantage:view-save';
 const VIEW_CHARTS = [ 'overlay', 'log', 'mirror', 'mirror-split', 'lanes' ];
 const VIEW_PATHS = [ 'full', 'compact' ];
 const VIEW_PROVIDERS = /^(-|[a-z]{1,7}( [a-z]{1,7}){0,2})$/;
+const VIEW_UPLINK = /^(-|[a-z]{1,7})$/;
 const VIEW_LAYOUT = /^(default|[a-z]{1,8}:[0-3]:[1-4](:h)?( [a-z]{1,8}:[0-3]:[1-4](:h)?){0,12})$/;
 /* The palette finds more than pages where someone answers PALETTE_EVENT:
    the dashboard, while its page is open, with its clients, radios, Wi-Fi
@@ -416,6 +417,7 @@ function viewValue(name, value) {
 	if (name === 'chart') return VIEW_CHARTS.indexOf(value) >= 0;
 	if (name === 'path') return VIEW_PATHS.indexOf(value) >= 0;
 	if (name === 'providers') return typeof value === 'string' && VIEW_PROVIDERS.test(value);
+	if (name === 'uplink') return typeof value === 'string' && VIEW_UPLINK.test(value);
 	return /^layout_(wide|mid|narrow)(_wired)?$/.test(name) && typeof value === 'string' && VIEW_LAYOUT.test(value);
 }
 

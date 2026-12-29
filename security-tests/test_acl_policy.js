@@ -356,13 +356,28 @@ const TILE_CALL = 'vantage.tile.* status';
 const TILE_OBJ_LINE = 'var TILE_OBJ = /^vantage\\.tile\\.[a-z]{1,7}$/;';
 const TILE_HELPER = "var tileCalls = {};\nfunction tileCall(id) {\n\tvar obj = 'vantage.tile.' + id;\n\tif (!TILE_OBJ.test(obj)) return Promise.reject(new Error('not a provider'));\n" +
 	"\tif (!tileCalls[obj]) tileCalls[obj] = rpc.declare({ object: obj, method: 'status', expect: { '': {} }, reject: true, nobatch: true });\n\treturn tileCalls[obj]();\n}\n";
+const UPLINK_CALL = 'vantage.uplink.* status';
+const UPLINK_OBJ_LINE = 'var UPLINK_OBJ = /^vantage\\.uplink\\.[a-z]{1,7}$/;';
+const UPLINK_HELPER = "var uplinkCalls = {};\nfunction uplinkCall(id) {\n\tvar obj = 'vantage.uplink.' + id;\n\tif (!UPLINK_OBJ.test(obj)) return Promise.reject(new Error('not an uplink provider'));\n" +
+	"\tif (!uplinkCalls[obj]) uplinkCalls[obj] = rpc.declare({ object: obj, method: 'status', expect: { '': {} }, reject: true, nobatch: true });\n\treturn uplinkCalls[obj]();\n}\n";
+const UPLINK_IDS = "function uplinkIds(acl) {\n\tvar ubus = acl && typeof acl === 'object' && !Array.isArray(acl) ? acl.ubus : null, out = [];\n" +
+	"\tif (!ubus || typeof ubus !== 'object' || Array.isArray(ubus)) return out;\n\tObject.keys(ubus).forEach(function(obj) {\n" +
+	"\t\tif (UPLINK_OBJ.test(obj) && Array.isArray(ubus[obj]) && ubus[obj].indexOf('status') >= 0) out.push(obj.slice(15));\n" +
+	"\t});\n\treturn out.sort();\n}\n";
+const UPLINK_PICKED = "function uplinkPicked(ids, pick) {\n\tif (pick === '-') return null;\n\tif (pick) return ids.indexOf(pick) >= 0 ? pick : null;\n\treturn ids[0] || null;\n}\n";
+const UPLINK_ASK = '\t\ts.call = uplinkCall(id).then(';
+const UPLINK_ASK_DEF = '\taskUplink: function(id, now) {';
+const UPLINK_ASK_HEAD = UPLINK_ASK_DEF + "\n\t\tvar us = this.uplinkState || (this.uplinkState = Object.create(null));\n" +
+	"\t\tvar s = us[id] || (us[id] = { off: false, answered: false, title: null, last: null, failed: false, fails: 0, wait: null, call: null });\n" +
+	"\t\tif (s.off || s.call) return null;\n\t\tif (s.wait && now >= s.wait.from && now < s.wait.until) return null;\n\t\tvar asked = Date.now();\n" + UPLINK_ASK;
 const TILE_ACLS = "var callAcls = rpc.declare({ object: 'session', method: 'access', expect: { '': {} } });";
 /* where the ids come from, and the one call: in askTiles and askTile */
 const TILE_FROM_ACL = "\t\tif (!this.tilesMay) this.tilesMay = callAcls().then(function(acl) {\n" +
 	"\t\t\tvar status = acl && acl['access-group'] && acl['access-group']['luci-mod-status-index'];\n" +
 	"\t\t\tself.statusRead = Array.isArray(status) && status.indexOf('read') >= 0;\n" +
+	"\t\t\tself.uplinkAll = uplinkIds(acl);\n" +
 	"\t\t\treturn tileIds(acl);\n" +
-	"\t\t}, function() { self.tilesMay = null; return []; });\n";
+	"\t\t}, function() { self.tilesMay = null; self.uplinkAll = null; return []; });\n";
 const TILE_ASK = '\t\ts.call = tileCall(id).then(';
 /* ...and whole: tileIds reads the ACL's ubus part and nothing else; the
    ids it gives, as they are, are the only ones askTile is called with
@@ -377,7 +392,9 @@ const TILES_PICKED = "function tilesPicked(ids, pick) {\n" +
 	"\treturn (pick ? ids.filter(function(id) { return pick.indexOf(id) >= 0; }) : ids).slice(0, layout.EXTRA_MAX);\n}\n";
 const TILE_IDS_TO_ASK = "\t\treturn this.tilesMay.then(function(ids) {\n\t\t\tself.tileAll = self.tilesMay ? ids : null;\n" +
 	"\t\t\tself.tileIds = tilesPicked(ids, self.tilePick);\n" +
+	"\t\t\tself.uplinkId = uplinkPicked(self.uplinkAll || [], self.uplinkPick);\n" +
 	"\t\t\tvar now = Date.now(), asks = self.tileIds.map(function(id) { return self.askTile(id, now); }).filter(Boolean);\n";
+const UPLINK_ID_TO_ASK = "\t\t\tvar up = self.uplinkId ? self.askUplink(self.uplinkId, now) : null;\n";
 const TILE_ASK_DEF = '\taskTile: function(id, now) {';
 const TILE_ASK_HEAD = TILE_ASK_DEF + "\n\t\tvar self = this, ts = this.tileState || (this.tileState = Object.create(null));\n" +
 	"\t\tvar s = ts[id] || (ts[id] = { off: false, answered: false, last: null, failed: false, fails: 0, wait: null, call: null });\n" +
@@ -462,6 +479,10 @@ function analyse(srcs) {
 		if (text.includes(TILE_HELPER) && text.includes('\n' + TILE_OBJ_LINE + '\n')) {
 			dynamic++;
 			declared.set(TILE_CALL, (declared.get(TILE_CALL) || []).concat(file));
+		}
+		if (text.includes(UPLINK_HELPER) && text.includes('\n' + UPLINK_OBJ_LINE + '\n')) {
+			dynamic++;
+			declared.set(UPLINK_CALL, (declared.get(UPLINK_CALL) || []).concat(file));
 		}
 		if (literal + dynamic !== total) problems.push(`${file}: ${total - literal - dynamic} rpc.declare() call(s) with a non-literal object or method`);
 	}
@@ -970,7 +991,7 @@ test('every declared call is granted and every grant is used', () => {
 	/* the five calls another package's group grants, and no sixth: per-device traffic, LuCI's WireGuard and
 	   UPnP status and the provider tiles' status (their own tests below), and the collector's report, which
 	   the add-on's view group grants, and that group grants nothing else; so does per-device traffic's */
-	assert.deepEqual(foreignCalls(sources), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ], 'declared but not granted by the dashboard');
+	assert.deepEqual(foreignCalls(sources), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, UPLINK_CALL ], 'declared but not granted by the dashboard');
 	assert.deepEqual([ ...pairs(apsAcl[APS_VIEW_GROUP].read.ubus) ], [ COLLECTOR_CALL ]);
 	assert.deepEqual([ ...pairs(trafficAcl[TRAFFIC_GROUP].read.ubus) ], [ TRAFFIC_CALL ]);
 	assert.deepEqual([ ...granted ].filter(k => !declared.has(k)).sort(), [], 'granted but never declared');
@@ -1217,8 +1238,8 @@ test('negative controls: any other call no group grants, another method or form 
 		[ 'the same in the firewall overview', add(FIREWALL_VIEW, "var callWgKeys = rpc.declare({ object: 'luci.wireguard', method: 'generatePsk' });"), 'luci.wireguard generatePsk' ]
 	]) {
 		assert.notDeepEqual(mutant, sources, what + ': the mutation applies');
-		assert.deepEqual(foreignCalls(mutant), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, extra ].sort(), what);
-		assert.notDeepEqual(foreignCalls(mutant), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ], what);
+		assert.deepEqual(foreignCalls(mutant), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, UPLINK_CALL, extra ].sort(), what);
+		assert.notDeepEqual(foreignCalls(mutant), [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, UPLINK_CALL ], what);
 	}
 	/* its one form: this method, no parameters, in the dashboard, once */
 	for (const [ what, mutant, why ] of [
@@ -1271,7 +1292,7 @@ test('negative controls: the method that removes a map, another form of LuCI\'s 
 	const DASH = 'view/vantage/overview.js';
 	const swap = to => mutate(DASH, t => { assert.ok(t.includes(UPNP_DECLARE)); return t.replace(UPNP_DECLARE, to); });
 	const add = (file, code) => mutate(file, t => t + '\n' + code + '\n');
-	const five = [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL ];
+	const five = [ UPNP_CALL, TRAFFIC_CALL, WIREGUARD_CALL, COLLECTOR_CALL, TILE_CALL, UPLINK_CALL ];
 	/* the allowance is for that one call: delete_rule rides on nothing, here or in the firewall overview */
 	for (const [ what, mutant ] of [
 		[ 'the method that removes a map', add(DASH, "var callUpnpDel = rpc.declare({ object: 'luci.upnp', method: 'delete_rule', params: [ 'token' ] });") ],
@@ -1434,6 +1455,83 @@ test('negative controls: another form, object, method or argument of the provide
 	const granting = JSON.parse(JSON.stringify(acl));
 	granting[READ_GROUP].read.ubus['vantage.tile.dns'] = [ 'status' ];
 	assert.match(JSON.stringify(granting), /vantage[.-]tile/, 'what the ACL test above refuses');
+});
+
+function uplinkProblems(srcs) {
+	const out = [];
+	let helpers = 0, objs = 0, prefixes = 0, asks = 0, idsWhole = 0, askers = 0;
+	for (const { file, text } of srcs) {
+		const dash = file.endsWith('view/vantage/overview.js');
+		const h = text.split(UPLINK_HELPER).length - 1, o = text.split('\n' + UPLINK_OBJ_LINE + '\n').length - 1;
+		helpers += h; objs += o;
+		if ((h || o) && !dash) out.push(`${file}: the uplink provider helper outside the dashboard`);
+		for (const m of text.matchAll(/^.*\bUPLINK_OBJ\s*=.*$/gm)) if (m[0] !== UPLINK_OBJ_LINE) out.push(`${file}: ${m[0].trim()}`);
+		for (const m of text.matchAll(/^.*\bUPLINK_OBJ\s*[.[](?!test\(obj\)).*$/gm)) out.push(`${file}: ${m[0].trim()}`);
+		for (const m of text.matchAll(/\bUPLINK_OBJ\b/g)) {
+			const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
+			if (line !== UPLINK_OBJ_LINE && !text.startsWith('UPLINK_OBJ.test(obj)', m.index)) out.push(`${file}: UPLINK_OBJ in ${line.trim()}`);
+		}
+		if (dash && text.includes(UPLINK_IDS + '\n') && text.includes(UPLINK_PICKED)) idsWhole++;
+		for (const name of [ 'uplinkIds', 'uplinkPicked', 'uplinkCall' ]) {
+			const defs = (text.match(new RegExp('\\bfunction\\s+' + name + '\\b', 'g')) || []).length;
+			if (defs !== (dash ? 1 : 0)) out.push(`${file}: ${defs} definitions of ${name}`);
+			for (const m of text.matchAll(new RegExp('(?:^|[^.\\w$])' + name + '\\s*=(?!=)', 'g'))) out.push(`${file}: ${name} assigned: ${m[0].trim()}`);
+		}
+		if (dash && !text.includes(TILE_FROM_ACL + TILE_IDS_TO_ASK + UPLINK_ID_TO_ASK)) out.push(`${file}: the ACL's uplink ids not handed to askUplink as they are`);
+		if (dash && !text.includes(UPLINK_ASK_HEAD)) out.push(`${file}: askUplink does not hand its id to the call as it came`);
+		for (const m of text.matchAll(/\baskUplink\b/g)) {
+			const before = text[m.index - 1], after = /^\s*(.)/.exec(text.slice(m.index + 9));
+			if (!/[.'"`[]/.test(before) && !(after && /[(:]/.test(after[1]))) continue;
+			const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index) + 1);
+			if (dash && (line === UPLINK_ASK_DEF + '\n' || line === UPLINK_ID_TO_ASK)) { askers++; continue; }
+			out.push(`${file}: askUplink in ${line.trim()}`);
+		}
+		if ((text.match(/\buplinkCalls\b/g) || []).length !== h * (UPLINK_HELPER.match(/\buplinkCalls\b/g) || []).length) out.push(`${file}: uplinkCalls used outside the helper`);
+		for (const m of text.matchAll(/^.*['"`]vantage\.uplink\b.*$/gm))
+			if (dash && m[0] === "\tvar obj = 'vantage.uplink.' + id;") prefixes++;
+			else out.push(`${file}: ${m[0].trim()}`);
+		for (const m of text.matchAll(/\buplinkCall\b(\s*\(([^)]*)\))?/g)) {
+			const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
+			if (line === 'function uplinkCall(id) {') continue;
+			if (dash && line.startsWith(UPLINK_ASK) && m[2] === 'id') { asks++; continue; }
+			out.push(`${file}: ${line.trim()}`);
+		}
+	}
+	if (helpers !== 1 || objs !== 1 || prefixes !== 1) out.push(`${helpers} uplink helpers, ${objs} UPLINK_OBJ, ${prefixes} objects made from the prefix`);
+	if (asks !== 1) out.push(`${asks} uplink provider calls`);
+	if (idsWhole !== 1) out.push(`${idsWhole} uplinkIds in its pinned form`);
+	if (askers !== 2) out.push(`askUplink defined and called ${askers} times, not once each`);
+	return out;
+}
+
+test('uplink providers (#312): one helper for vantage.uplink.<id> status, called for one active id from the session\'s own ACL only; no group of Vantage grants it', () => {
+	assert.deepEqual(uplinkProblems(sources), []);
+	const view = sources.find(s => s.file.endsWith('view/vantage/overview.js')).text;
+	assert.ok(view.includes("\t\tif (UPLINK_OBJ.test(obj) && Array.isArray(ubus[obj]) && ubus[obj].indexOf('status') >= 0) out.push(obj.slice(15));\n"));
+	assert.equal('vantage.uplink.'.length, 15);
+	assert.ok(declared.has(UPLINK_CALL));
+	assert.ok(!grantedCalls().has(UPLINK_CALL));
+	for (const [ name, g ] of Object.entries(acl).concat(Object.entries(apsAcl), Object.entries(trafficAcl))) {
+		assert.ok(!/^vantage-uplink-/.test(name), name);
+		for (const kind of [ 'read', 'write' ])
+			for (const k of pairs((g[kind] || {}).ubus)) assert.ok(!/^vantage\.uplink\b/.test(k), `${name}.${kind}: ${k}`);
+	}
+	const DASH = 'view/vantage/overview.js';
+	const edit = (from, to) => mutate(DASH, t => { assert.ok(t.includes(from), from); return t.replace(from, to); });
+	const add = (file, code) => mutate(file, t => t + '\n' + code + '\n');
+	for (const [ what, mutant, why ] of [
+		[ 'a parameter', edit("if (!uplinkCalls[obj]) uplinkCalls[obj] = rpc.declare({ object: obj, method: 'status', expect", "if (!uplinkCalls[obj]) uplinkCalls[obj] = rpc.declare({ object: obj, method: 'status', params: [ 'cmd' ], expect"), /1 rpc\.declare\(\) call\(s\) with a non-literal|0 uplink helpers/ ],
+		[ 'another method', edit("if (!uplinkCalls[obj]) uplinkCalls[obj] = rpc.declare({ object: obj, method: 'status',", "if (!uplinkCalls[obj]) uplinkCalls[obj] = rpc.declare({ object: obj, method: 'set',"), /0 uplink helpers/ ],
+		[ 'a wider id', edit(UPLINK_OBJ_LINE, UPLINK_OBJ_LINE.replace('[a-z]', '[a-z.]')), /UPLINK_OBJ = .*\[a-z\.\]/ ],
+		[ 'no check of the id', edit("\tif (!UPLINK_OBJ.test(obj)) return Promise.reject(new Error('not an uplink provider'));\n", ''), /0 uplink helpers/ ],
+		[ 'a literal id', add(DASH, "uplinkCall('lpool');"), /overview\.js: uplinkCall\('lpool'\);/ ],
+		[ 'the pick asked without narrowing the ACL\'s ids', edit("\tif (pick) return ids.indexOf(pick) >= 0 ? pick : null;\n", '\tif (pick) return pick;\n'), /0 uplinkIds in its pinned form/ ],
+		[ 'UPLINK_OBJ changed', add(DASH, 'UPLINK_OBJ.test = function() { return true; };'), /overview\.js: UPLINK_OBJ\.test = function/ ]
+	]) {
+		assert.notDeepEqual(mutant, sources, what + ': the mutation applies');
+		const found = uplinkProblems(mutant).concat(analyse(mutant).problems).join('\n');
+		assert.match(found, why, what);
+	}
 });
 
 test('the firewall overview: behind LuCI\'s firewall group, uci get on firewall and the interface dump, nothing else declared', () => {

@@ -3802,3 +3802,37 @@ test('collectorMoves: hides on older collectors without moves, validates paired 
 	assert.equal(res.recent5m[m], 3);
 	assert.deepEqual(res.gaps, [ { age: 400, duration: 90 } ]);
 });
+
+test('uplinkProvider: validates v1 schema, bounds every to 5-60s, enforces strict unique 1-15 char interfaces, and sanitizes optional fields (#312)', () => {
+	for (const bad of [
+		null, undefined, [], 'x', { v: 2, title: 'LB', uplinks: [] }, { v: 1, title: '   ', uplinks: [] },
+		{ v: 1, title: '\u2800', uplinks: [] }, { v: 1, title: 'LB' }, { v: 1, title: 'LB', uplinks: 'x' },
+		{ v: 1, title: 'LB', uplinks: Array.from({ length: 17 }, (_, i) => ({ interface: 'wan' + i })) },
+		{ v: 1, title: 'LB', uplinks: [ {} ] },
+		{ v: 1, title: 'LB', uplinks: [ { interface: 'wan_name_too_long16' } ] },
+		{ v: 1, title: 'LB', uplinks: [ { interface: 'wan;id' } ] },
+		{ v: 1, title: 'LB', uplinks: [ { interface: 'wan' }, { interface: 'wan' } ] }
+	]) {
+		assert.equal(model.uplinkProvider(bad), null, JSON.stringify(bad));
+	}
+
+	const ok = model.uplinkProvider({
+		v: 1, title: 'Linkpool', every: 25,
+		uplinks: [
+			{ interface: 'wan', role: 'primary', share4: 70, share6: 100, health: 'ok', note: 'Tracking online' },
+			{ interface: 'wanb.2', role: 'unknown', share4: -1, share6: 30, health: 'bad', note: '\u200d' },
+			{ interface: 'lte-0', role: 'standby', share4: 100.5, share6: 0, health: 'warn', note: 'x'.repeat(80) }
+		]
+	});
+	assert.equal(ok.title, 'Linkpool');
+	assert.equal(ok.every, 25);
+	assert.deepEqual(ok.byIface.wan, { interface: 'wan', role: 'primary', share4: 70, share6: 100, health: 'ok', note: 'Tracking online' });
+	assert.deepEqual(ok.byIface['wanb.2'], { interface: 'wanb.2', role: null, share4: null, share6: 30, health: null, note: null });
+	assert.equal(ok.byIface['lte-0'].share4, null);
+	assert.equal(ok.byIface['lte-0'].share6, 0);
+	assert.equal(Array.from(ok.byIface['lte-0'].note).length, 64);
+
+	/* every defaults to 10 when missing or outside 5..60 */
+	for (const [ raw, expected ] of [ [ undefined, 10 ], [ 4, 10 ], [ 61, 10 ], [ 300, 10 ], [ 7.5, 10 ], [ 5, 5 ], [ 60, 60 ] ])
+		assert.equal(model.uplinkProvider({ v: 1, title: 'LB', every: raw, uplinks: [] }).every, expected, String(raw));
+});

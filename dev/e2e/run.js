@@ -1191,6 +1191,87 @@ async function runSuite(driver, baseUrl) {
 		}
 	});
 
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`uplink providers (?scenario=uplinks&theme=${theme}): coexist with kernel weights, show drawer details and switch under Customize (#312)`, async () => {
+		const page = await driver.newPage({ viewport: { width: 390, height: 844 } });
+		const open = async () => { await page.goto(baseUrl + '/?scenario=uplinks&theme=' + theme); await waitReady(page); };
+		try {
+			await open();
+			const initial = await page.evaluate(async () => {
+				const v = window.__vantageView;
+				const cards = Array.from(document.querySelectorAll('.vt-node-gw')).map(n => ({
+					tag: n.querySelector('.vt-node-tag')?.textContent || '',
+					prov: n.querySelector('.vt-up-prov:not([hidden])')?.textContent || '',
+					tip: n.querySelector('.vt-up-prov:not([hidden])')?.getAttribute('title') || '',
+					dotOk: !!n.querySelector('.vt-up-prov-ok'),
+					dotWarn: !!n.querySelector('.vt-up-prov-warn')
+				}));
+				v.openDrawer('uplink', '');
+				await new Promise(f => requestAnimationFrame(f));
+				const drawerText = document.querySelector('.vt-drawer')?.textContent || '';
+				v.closeDrawer();
+				return { cards, drawerText, overflow: document.documentElement.scrollWidth - innerWidth };
+			});
+			assert.equal(initial.cards.length, 2);
+			assert.equal(initial.cards[0].tag, 'IPv4 weight 2', 'kernel IPv4 weight tag preserved on main WAN');
+			assert.equal(initial.cards[0].prov, 'Primary · 70% IPv4');
+			assert.equal(initial.cards[0].dotOk, true);
+			assert.match(initial.cards[0].tip, /70% of new IPv4 connections · 100% of new IPv6 connections, reported by Linkpool \(lpool\)/);
+			assert.equal(initial.cards[1].tag, 'IPv4 weight 1', 'kernel IPv4 weight tag preserved on secondary WAN');
+			assert.equal(initial.cards[1].prov, 'Overflow · 30%');
+			assert.equal(initial.cards[1].dotWarn, true);
+			assert.match(initial.drawerText, /Load balancing/);
+			assert.match(initial.drawerText, /70% of new IPv4 connections/);
+			assert.match(initial.drawerText, /100% of new IPv6 connections/);
+			assert.match(initial.drawerText, /Tracking online/);
+			assert.match(initial.drawerText, /Reported by Linkpool \(lpool\)/);
+			assert.ok(initial.overflow <= 0);
+
+			/* Switch to mwan in Customize, verify immediate switch and reload persistence, then switch to None */
+			const switched = await page.evaluate(async () => {
+				const v = window.__vantageView;
+				v.setEditing(true);
+				const sel = document.getElementById('vt-uplink-provider');
+				const opts = Array.from(sel.options, o => [ o.value, o.textContent ]);
+				sel.value = 'mwan';
+				sel.dispatchEvent(new Event('change', { bubbles: true }));
+				for (let i = 0; i < 50 && (!v.m.uplinkProvider || v.m.uplinkProvider.id !== 'mwan'); i++)
+					await new Promise(f => setTimeout(f, 20));
+				await new Promise(f => requestAnimationFrame(f));
+				return {
+					opts,
+					provs: Array.from(document.querySelectorAll('.vt-node-gw .vt-up-prov:not([hidden])'), e => e.textContent),
+					optsAfter: Array.from(sel.options, o => o.textContent)
+				};
+			});
+			assert.deepEqual(switched.opts, [ [ 'lpool', 'Linkpool (lpool)' ], [ 'mwan', 'mwan' ], [ '-', 'None' ] ]);
+			assert.deepEqual(switched.provs, [ 'Primary · 100%', 'Standby' ]);
+			assert.deepEqual(switched.optsAfter, [ 'Linkpool (lpool)', 'mwan3 (mwan)', 'None' ]);
+
+			await open();
+			const afterReload = await page.evaluate(() => Array.from(document.querySelectorAll('.vt-node-gw .vt-up-prov:not([hidden])'), e => e.textContent));
+			assert.deepEqual(afterReload, [ 'Primary · 100%', 'Standby' ]);
+
+			const cleared = await page.evaluate(() => {
+				const v = window.__vantageView;
+				v.setEditing(true);
+				const sel = document.getElementById('vt-uplink-provider');
+				sel.value = '-';
+				sel.dispatchEvent(new Event('change', { bubbles: true }));
+				return {
+					provs: document.querySelectorAll('.vt-node-gw .vt-up-prov:not([hidden])').length,
+					weights: Array.from(document.querySelectorAll('.vt-node-gw .vt-node-tag'), e => e.textContent)
+				};
+			});
+			assert.equal(cleared.provs, 0, 'None clears provider annotations immediately');
+			assert.deepEqual(cleared.weights, [ 'IPv4 weight 2', 'IPv4 weight 1' ], 'kernel weights remain intact');
+			assert.deepEqual(page.consoleErrors.filter(e => theme !== 'bootstrap' || !/404/.test(e)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally {
+			await page.evaluate(() => { try { localStorage.removeItem('vantage.uplink_provider.v1'); } catch (e) {} }).catch(() => {});
+			await page.close();
+		}
+	});
+
 	await run('device icons: the picker wraps on a phone and keeps the selected appliance across a poll', async () => {
 		const page = await driver.newPage({ viewport: { width: 320, height: 800 } });
 		try {

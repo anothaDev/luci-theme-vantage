@@ -8258,7 +8258,7 @@ async function privateDashboard(scenario, stored, then) {
 	}
 }
 
-for (const scenario of [ 'router', 'compact', 'wired', 'sibling', 'mlo', 'shared-offload', 'apmoves' ]) {
+for (const scenario of [ 'router', 'compact', 'wired', 'sibling', 'mlo', 'shared-offload', 'apmoves', 'uplinks' ]) {
 	test(`hide details (${scenario}): every name, address, MAC and SSID is inside a vt-sens element, and no tooltip names one`, async () => {
 		const { root, found } = await privateDashboard(scenario === 'router' ? undefined : scenario, { [PRIVATE_KEY]: '1' });
 		assert.ok(root.classList.contains('vt-private'), 'the stored setting is on at load');

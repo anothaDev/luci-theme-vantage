@@ -9,6 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const tiles = require('../replay/tiles');
+const uplinks = require('../replay/uplinks');
 const { routes, kernelLookup, survey } = require('../replay/vantage-plugin');
 const { NONE } = require('../replay/dsa');
 
@@ -144,7 +145,7 @@ function makeFixtures(state, opts) {
 			route: [ { target: '::', mask: 0, nexthop: 'fe80::1' } ],
 			'dns-server': [ '2001:db8::53' ] });
 	}
-	if ([ 'multiwan', 'weighted', 'failover', 'preference' ].includes(opts.scenario)) {
+	if ([ 'multiwan', 'weighted', 'failover', 'preference', 'uplinks' ].includes(opts.scenario)) {
 		ifaces.push({
 			'interface': 'wanb', up: true, proto: 'dhcp', l3_device: 'eth2.30', device: 'eth2.30',
 			'ipv4-address': [ { address: '203.0.113.18', mask: 28 } ],
@@ -386,6 +387,8 @@ function handleUbus(calls, state, opts) {
 			/* four providers of tiles (#308), the replay's */
 			if (!args.object && opts.scenario === 'providers')
 				for (const g of Object.values(tiles.acl(true))) Object.assign(res.ubus, g.read.ubus);
+			if (!args.object && opts.scenario === 'uplinks')
+				for (const g of Object.values(uplinks.acl())) Object.assign(res.ubus, g.read.ubus);
 		} else if (obj === 'system' && method === 'board') res = fx.board;
 		else if (obj === 'system' && method === 'info') res = fx.info;
 		else if (obj === 'file' && method === 'read') {
@@ -410,7 +413,7 @@ function handleUbus(calls, state, opts) {
 			res = { routes: [ fx.ifaces[0].up ? { family: 4, dev: 'eth1', metric: 0 } : { family: 4, dev: 'eth2.30', metric: 20 } ], offload: 'none' };
 		else if (obj === 'luci.vantage' && method === 'routes' && opts.scenario === 'preference' && state.tick === 2)
 			res = { routes: [ { family: 4, dev: 'eth2.30', metric: 3 } ], offload: 'none' };
-		else if (obj === 'luci.vantage' && method === 'routes' && opts.scenario === 'weighted')
+		else if (obj === 'luci.vantage' && method === 'routes' && (opts.scenario === 'weighted' || opts.scenario === 'uplinks'))
 			res = { routes: [ { family: 4, dev: null, metric: 0, multipath: [ { dev: 'eth2.30', weight: 1 }, { dev: 'eth1', weight: 2 } ] } ], offload: 'none' };
 		else if (obj === 'luci.vantage' && method === 'routes')
 			res = { routes: routes(kernelLookup(fx.ifaces)), offload: opts.offload !== undefined ? opts.offload : (opts.scenario === 'shared-offload' ? 'sw' : 'none') };
@@ -445,6 +448,10 @@ function handleUbus(calls, state, opts) {
 		else if (obj === 'umdns' && method === 'hosts') res = {};
 		else if (opts.scenario === 'providers' && obj && obj.startsWith('vantage.tile.')) {
 			const a = tiles.transform(obj, method, args, true);
+			return Object.assign({ jsonrpc: '2.0', id }, a);
+		}
+		else if (opts.scenario === 'uplinks' && obj && obj.startsWith('vantage.uplink.')) {
+			const a = uplinks.transform(obj, method);
 			return Object.assign({ jsonrpc: '2.0', id }, a);
 		}
 		else if (obj && obj.startsWith('hostapd.')) res = {};
