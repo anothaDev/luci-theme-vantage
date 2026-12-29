@@ -756,7 +756,7 @@ function checkPluginSource(src) {
 	], `the ubus connection may only read network.wireless status or service list and disconnect${REWORD}`);
 	assert.equal([ ...src.matchAll(/\.\s*call\b/g) ].length, 2, 'two .call');
 	/* proxies(): allowlisted service names only; only { id, running } leaves the plugin */
-	assert.ok(src.split('\n').includes("const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];"), 'PROXY_SERVICES allowlist pinned');
+	assert.ok(src.split('\n').includes("const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];"), 'PROXY_SERVICES allowlist pinned');
 	const prx = /^function proxies\(reply\) \{\n[\s\S]*?\n\}$/m.exec(src);
 	assert.ok(prx, 'proxies()');
 	assert.ok(prx[0].includes('\tfor (let id in PROXY_SERVICES) {\n\t\tlet svc = reply[id];\n'), 'proxies() walks PROXY_SERVICES only');
@@ -857,7 +857,7 @@ test('the plugin source rules catch writes, other configs and calls, and names p
 		'ubus call on a computed object': add('let o = \'file\'; connect()?.call(o, \'write\', {});'),
 		'proxies calls service delete': plugin.replace("conn?.call('service', 'list')", "conn?.call('service', 'delete')"),
 		'proxies leaks instance command': plugin.replace('push(out, { id, running });', 'push(out, { id, running, command: svc.instances });'),
-		'proxies widens allowlist': plugin.replace("const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];", "const PROXY_SERVICES = [ 'openclash', 'dropbear' ];"),
+		'proxies widens allowlist': plugin.replace("const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];", "const PROXY_SERVICES = [ 'openclash', 'dropbear' ];"),
 		'process by reference': add('let s = system; s(\'reboot\');'),
 		'builtin call()': add('call(print, null, null, \'x\');'),
 		'builtin by name': add('global[\'sys\' + \'tem\'](\'reboot\');'),

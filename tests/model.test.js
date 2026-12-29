@@ -3674,15 +3674,16 @@ test('proxies: keeps allowlisted suites in canonical order, drops unknown ids an
 		{ id: 'passwall', running: false },
 		{ id: 'passwall2', running: 'yes' },
 		{ id: 'nikki', running: true },
+		{ id: 'shellcrash', running: true },
 		{ id: '__proto__', running: true }
 	] }), [
 		{ id: 'openclash', name: 'OpenClash', running: true, page: [ 'admin', 'services', 'openclash' ] },
 		{ id: 'passwall', name: 'PassWall', running: false, page: [ 'admin', 'services', 'passwall' ] },
 		{ id: 'passwall2', name: 'PassWall 2', running: false, page: [ 'admin', 'services', 'passwall2' ] },
 		{ id: 'nikki', name: 'Nikki', running: true, page: [ 'admin', 'services', 'nikki' ] },
+		{ id: 'shellcrash', name: 'ShellCrash', running: true, page: null },
 		{ id: 'sing-box', name: 'sing-box', running: true, page: null }
 	]);
-
 	/* #388: HomeProxy / PassWall pull in sing-box as a core binary package whose own /etc/init.d/sing-box stays stopped */
 	assert.deepEqual(model.proxies({ suites: [
 		{ id: 'homeproxy', running: true },
@@ -3701,4 +3702,7 @@ test('proxies: keeps allowlisted suites in canonical order, drops unknown ids an
 		{ id: 'mihomo', running: true },
 		{ id: 'nikki', running: false }
 	] }).map(x => x.id), [ 'mihomo', 'nikki' ], 'running mihomo still shown');
+	assert.deepEqual(model.proxies({ suites: [ { id: 'shellcrash', running: false } ] }), [
+		{ id: 'shellcrash', name: 'ShellCrash', running: false, page: null }
+	], 'stopped ShellCrash suite still shown (#398)');
 });

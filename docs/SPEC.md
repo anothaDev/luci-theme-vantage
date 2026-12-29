@@ -1786,7 +1786,8 @@ percent smaller than the text around it so it looks the same size.
   answer to tell whether a full-tunnel VPN or its line carries ordinary
   traffic. `proxies` reads procd's `service list` over ubus inside rpcd,
   filters strictly to an allowlist of known proxy suites (`openclash`,
-  `passwall`, `passwall2`, `mihomo`, `nikki`, `homeproxy`, `sing-box`)
+  `passwall`, `passwall2`, `mihomo`, `nikki`, `homeproxy`, `shellcrash`,
+  `sing-box`)
   and returns only `{ id, running }` booleans (never command arguments,
   environment variables or other services); the network path shows each
   present suite and its running state on the main uplink (linking to its

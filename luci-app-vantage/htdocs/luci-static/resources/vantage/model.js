@@ -68,9 +68,10 @@ var PROXY_SUITES = {
 	mihomo: { name: 'Mihomo', page: [ 'admin', 'services', 'mihomo' ] },
 	nikki: { name: 'Nikki', page: [ 'admin', 'services', 'nikki' ] },
 	homeproxy: { name: 'HomeProxy', page: [ 'admin', 'services', 'homeproxy' ] },
-	'sing-box': { name: 'sing-box', page: null }
+	shellcrash: { name: 'ShellCrash', page: null },
+	'sing-box': { name: 'sing-box', page: null, core: true }
 };
-var PROXY_ORDER = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];
+var PROXY_ORDER = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];
 /* a public key: 32 bytes in base64 */
 var WG_KEY = /^[A-Za-z0-9+/]{43}=$/;
 /* a peer's endpoint as wg prints it, 192.0.2.1:51820 or [2001:db8::1]:51820 */
@@ -2704,7 +2705,7 @@ return baseclass.extend({
 			if (!s || typeof s !== 'object' || typeof s.id !== 'string') return;
 			if (!own(PROXY_SUITES, s.id) || byId[s.id]) return;
 			var meta = PROXY_SUITES[s.id], running = s.running === true;
-			if (!meta.page && !running) return;
+			if (meta.core && !running) return;
 			byId[s.id] = { id: s.id, name: meta.name, running: running, page: meta.page };
 		});
 		if (byId.nikki && byId.mihomo && !byId.mihomo.running) delete byId.mihomo;

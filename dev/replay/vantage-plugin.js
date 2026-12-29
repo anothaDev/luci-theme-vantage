@@ -87,7 +87,7 @@ const POLICY = {
 	set_quiet: { mac: 'string', quiet: 'boolean' }
 };
 
-const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'sing-box' ];
+const PROXY_SERVICES = [ 'openclash', 'passwall', 'passwall2', 'mihomo', 'nikki', 'homeproxy', 'shellcrash', 'sing-box' ];
 
 function proxies(reply) {
 	const out = [];

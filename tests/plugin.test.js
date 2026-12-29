@@ -2052,6 +2052,7 @@ test('proxies: allowlisted proxy suites return { id, running } only, never argv,
 		openclash: { instances: { clash: { running: true, command: [ '/etc/openclash/clash', '-t', 'secret-token' ], env: { API_SECRET: 'xyz' } } } },
 		passwall: { instances: { main: { running: false, command: [ '/usr/bin/xray' ] } } },
 		mihomo: { instances: { a: { running: false }, b: { running: true } } },
+		shellcrash: { instances: { instance1: { running: true, command: [ '/etc/ShellCrash/CrashCore', '-d', '/tmp/ShellCrash' ], env: { OIX_TOKEN: 'secret' } } } },
 		'sing-box': { instances: {} },
 		unknown_proxy: { instances: { main: { running: true } } }
 	};
@@ -2067,6 +2068,7 @@ test('proxies: allowlisted proxy suites return { id, running } only, never argv,
 			{ id: 'openclash', running: true },
 			{ id: 'passwall', running: false },
 			{ id: 'mihomo', running: true },
+			{ id: 'shellcrash', running: true },
 			{ id: 'sing-box', running: false }
 		] } },
 		{ status: 0, reply: { suites: [] } },
