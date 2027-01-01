@@ -910,6 +910,21 @@ test('temps: hottest first, millidegrees to degrees, implausible readings left o
 	assert.deepEqual(model.temps(null), []);
 });
 
+test('temps: a Wi-Fi chip or disk hotter than the CPU does not stand for it', () => {
+	const insight = load('vantage.insight');
+	const shown = zones => insight.cpuTemp(model.temps(zones));
+	const cpu = { zone: 'thermal_zone0', type: 'cpu-thermal', temp: 46858 };
+	const wifi = { zone: 'hwmon1/temp1', type: 'mt7915_phy0', temp: 57000 };
+	const core = { zone: 'hwmon2/temp1', type: 'coretemp Package id 0', temp: 51000 };
+	assert.deepEqual(model.temps([ cpu, wifi ]).map(t => t.name), [ 'mt7915_phy0', 'cpu-thermal' ], 'the list keeps every sensor, the hottest first');
+	assert.equal(shown([ cpu, wifi ]).name, 'cpu-thermal');
+	assert.equal(shown([ cpu, wifi, core ]).name, 'coretemp Package id 0');
+	assert.equal(shown([ wifi ]).name, 'mt7915_phy0', 'the only sensor there is');
+	assert.equal(shown([]), null);
+	const check = insight.health({ device: { load: [ 1 ] }, uplinks: [], wired: true }, { cpu: { pct: 7, cores: [ 1 ] }, temps: model.temps([ cpu, wifi ]) }).filter(c => c.id === 'cpu')[0];
+	assert.match(check.reason, /47\u00a0°C$/);
+});
+
 test('buildDate: a plausible number of seconds since 1970, as text or number; anything else is no date', () => {
 	/* procd hands over OPENWRT_BUILD_DATE as text */
 	assert.equal(model.buildDate('1790000000'), 1790000000);

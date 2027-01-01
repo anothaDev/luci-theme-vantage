@@ -1843,7 +1843,9 @@ percent smaller than the text around it so it looks the same size.
   for chips not already covered by a thermal zone (such as `ath10k` /
   `mt76` Wi-Fi radios and x86/I2C sensors, #409), `/sys/class/hwmon/hwmon*/{name,temp*_input,temp*_label}`
   up to 16 sensors in all, with bounded reads and strict name/value
-  rules; nothing else under sysfs is read.
+  rules; nothing else under sysfs is read. Beside the CPU load the
+  dashboard shows the hottest thermal zone or CPU chip (`coretemp`,
+  `k10temp`, …), and another sensor only where there is neither.
   `stations({device, macs})` returns the byte and packet counters of
   the stations `macs` names on one interface of a Qualcomm
   `qcawificfg80211` radio (QSDK firmware such as QWRT): `{ mac: {
