@@ -1854,8 +1854,9 @@ test('stand-in: set_quiet keeps one quiet section per MAC, beside the names; off
    and libuci reads it for every config it loads by name, whatever save
    directory a cursor is given.
    Needs a ucode with its uci module, in the binary's own lib directory or
-   in UCODE_UCI=<the directory of a uci.so>; skipped otherwise (CI builds
-   ucode without it). The plugin runs as a copy whose paths are the
+   in UCODE_UCI=<the directory of a uci.so> (dev/ci/build-ucode.sh builds
+   both); skipped otherwise, but never in CI, which sets
+   VANTAGE_REQUIRE_LIBUCI. The plugin runs as a copy whose paths are the
    test's: CONF for /etc/config, SHARED for /tmp/.uci, and a file of its
    own for the config's override in /var/run/uci; the other person works
    on the same two directories, with no override directory at all (the
@@ -1872,6 +1873,10 @@ const NO_LIBUCI = NO_UCODE || (spawnSync(UCODE, libuciArgs().concat([ '-e', "imp
 	? 'ucode without its uci module (set UCODE_UCI=<the directory of a uci.so built from libuci>)'
 	: fs.existsSync('/tmp/.uci/vantage') ? 'this machine has staged changes of a config vantage of its own' : false);
 const NOT_AS_ROOT = NO_LIBUCI || (process.getuid && process.getuid() === 0 ? 'root writes a file whatever its mode' : false);
+
+test('libuci: its tests run where VANTAGE_REQUIRE_LIBUCI asks for them', { skip: !process.env.VANTAGE_REQUIRE_LIBUCI && 'VANTAGE_REQUIRE_LIBUCI is not set' }, () => {
+	assert.equal(NOT_AS_ROOT, false);
+});
 
 /* steps, in order: { call, args }: the dashboard's call, its reply;
    { stage: [ [ section, option, value ] | [ section, type ] | [ section ] ] }:
@@ -2102,6 +2107,16 @@ test('libuci: while the config has an override, nothing is written underneath it
 	assert.equal(b.text(), NAMES_FILE, 'the file underneath is as it was');
 	fs.unlinkSync(b.override);
 	assert.deepEqual(b.run(NAMING.slice(1, 2)), [ { ok: true, op: 'set', mac: MAC } ], 'written again once the override is gone');
+});
+
+test('libuci: a config far larger than the names can make it is refused, not read whole into rpcd; one that only holds them all is not', { skip: NO_LIBUCI }, () => {
+	const b = libuciBed(), calls = [ { call: 'set_alias', args: { mac: MAC, name: 'TV 2' } }, { call: 'set_quiet', args: { mac: '00:00:5e:00:53:22', quiet: true } } ];
+	const fill = size => NAMES_FILE + '# '.padEnd(size - NAMES_FILE.length - 1, 'x') + '\n';
+	fs.writeFileSync(b.file, fill(524289));
+	assert.deepEqual(b.run(calls), [ { ok: false, error: 'failed' }, { ok: false, error: 'failed' } ]);
+	assert.equal(b.text(), fill(524289), 'left as it is');
+	fs.writeFileSync(b.file, fill(524288));
+	assert.deepEqual(b.run(calls).map(r => r.ok), [ true, true ]);
 });
 
 test('libuci: a name saved as it is stored is not written again: the file stays the one it was, comments and all', { skip: NO_LIBUCI }, () => {
