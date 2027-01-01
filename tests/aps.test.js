@@ -2375,3 +2375,38 @@ test('collector: recent moves infer AP-to-AP roams, ignore delayed stale overlap
 	` ]), { encoding: 'utf8' }).stdout);
 	assert.deepEqual(bounds, { tracked: 1024, capped: 64, expired: 0 });
 });
+
+test('aps: a client no paired AP listed for more than five minutes joins anew, without a move (#310)', { skip: NO_UCODE }, () => {
+	/* steps: [ time, AP, connected (null: undated, undefined: not listed) ]; answers [ from, to, at ] per move */
+	const run = steps => {
+		const r = spawnSync(UCODE, ucodeArgs().concat([ '-e', `
+			import * as vaps from 'vantage.aps';
+			let trk = vaps.move_state();
+			for (let s in json('${JSON.stringify(steps.map(([ t, ap, c ]) => ({ t, ap: ap.id, listed: c !== undefined, c: c ?? null })))}')) {
+				let sta = { mac: '02:00:5e:99:00:01', ifname: 'phy0-ap0' };
+				if (s.c != null)
+					sta.connected = s.c;
+				vaps.move_report(trk, s.ap, vaps.normalize({ v: 1, ssids: [ { ifname: 'phy0-ap0', freq: 5180, channel: 36 } ], stations: s.listed ? [ sta ] : [] }), null, s.t);
+			}
+			printf('%J\\n', map(trk.ring, (m) => [ m.from, m.to, m.at ]));
+		` ]), { encoding: 'utf8' });
+		assert.equal(r.status, 0, r.stderr);
+		return JSON.parse(r.stdout);
+	};
+	const A = AP1, B = AP2;
+
+	for (const c of [ 0, null ]) {
+		const kind = c === null ? 'undated' : 'dated';
+		assert.deepEqual(run([ [ 1000, A, c ], [ 1010, A ], [ 1300, B, c ] ]), [ [ A.id, B.id, 1300 ] ], kind + ': five minutes is still a move');
+		assert.deepEqual(run([ [ 1000, A, c ], [ 1010, A ], [ 1301, B, c ] ]), [], kind + ': longer is a new join');
+		assert.deepEqual(run([ [ 1000, A, c ], [ 1010, A ], [ 30000, B, c ], [ 30010, B ], [ 30020, A, c ] ]), [ [ B.id, A.id, 30020 ] ],
+			kind + ': the next move starts from the AP it came back on');
+	}
+
+	/* B answers late, but its association began ten seconds after A last listed the client */
+	assert.deepEqual(run([ [ 1000, A, 100 ], [ 1010, A ], [ 1600, B, 590 ] ]), [ [ A.id, B.id, 1010 ] ], 'a late report keeps its move');
+
+	/* A's older entry lingers after the move to B: the client is listed throughout */
+	assert.deepEqual(run([ [ 1000, A, 100 ], [ 1010, B, 5 ], [ 1020, B ], [ 1300, A, 400 ], [ 1310, A ], [ 1400, { id: '00000000000000a3' }, 1 ] ]),
+		[ [ A.id, B.id, 1005 ], [ B.id, '00000000000000a3', 1399 ] ], 'a listing on any paired AP counts');
+});
