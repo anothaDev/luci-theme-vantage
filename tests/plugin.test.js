@@ -1509,8 +1509,8 @@ test('thermal: reads /sys/class/hwmon sensors (e.g. ath10k, mt76, coretemp), ski
 	assert.deepEqual(shimReply, { result: [ 0, { zones: expected } ] });
 	/* model.temps() sorts hottest first and keeps clean sensor labels */
 	assert.deepEqual(load('vantage.model').temps(expected).slice(0, 3), [
-		{ name: 'mt7915_phy0', celsius: 62 },
-		{ name: 'ath10k_thermal', celsius: 58 },
+		{ name: 'mt7915_phy0', celsius: 62, other: true },
+		{ name: 'ath10k_thermal', celsius: 58, other: true },
 		{ name: 'coretemp Package id 0', celsius: 51 }
 	]);
 
