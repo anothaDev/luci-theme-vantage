@@ -651,6 +651,7 @@ function checkPluginSource(src) {
 	   kernel's crash records in pstore (luci.vantage crash): listed, each
 	   dmesg record read up to PSTORE_MAX and its mtime taken (stat) */
 	assert.match(src, /^const THERMAL = '\/sys\/class\/thermal';$/m);
+	assert.match(src, /^const HWMON = '\/sys\/class\/hwmon';$/m);
 	assert.match(src, /^const NET = '\/sys\/class\/net';$/m);
 	assert.match(src, /^const BOARD = '\/etc\/board\.json';$/m);
 	assert.match(src, /^const PSTORE = '\/sys\/fs\/pstore';$/m);
@@ -663,9 +664,12 @@ function checkPluginSource(src) {
 	assert.match(src, /^const PROC_SCAN_MAX = 2048; /m);
 	assert.match(src, /^const CMDLINE_MAX = 64; /m);
 	assert.match(src, /^const RE_PID = \/\^\[0-9\]\+\$\/;$/m);
+	assert.match(src, /^const RE_HWMON = \/\^hwmon\[0-9\]\{1,3\}\$\/;$/m);
+	assert.match(src, /^const RE_TEMP_INPUT = \/\^temp\(\[0-9\]\{1,2\}\)_input\$\/;$/m);
+	assert.match(src, /^const RE_HWMON_LABEL = \/\^\[A-Za-z0-9 _\.:\\\/-\]\{1,40\}\$\/;$/m);
 	const fsCalls = [ ...src.matchAll(/\b(lsdir|readfile|access|stat)\(([^,)]*)/g) ].map(m => m[1] + '(' + m[2]);
-	assert.ok(fsCalls.length >= 15, 'found the fs calls');
-	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(OFFLOAD_REFCNT|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)'|lsdir\(PSTORE$|readfile\(PSTORE \+ '\/' \+ n$|stat\(PSTORE \+ '\/' \+ n|access\(INIT_DIR \+ '\/' \+ id|access\(PROXY_TMP \+ '\/' \+ id \+ '\/bin'|access\(PROXY_VAR \+ '\/' \+ id \+ '\/bin'|lsdir\(PROC_DIR$|readfile\(PROC_DIR \+ '\/' \+ entry \+ '\/cmdline')$/, c);
+	assert.ok(fsCalls.length >= 20, 'found the fs calls');
+	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(HWMON$|lsdir\(HWMON \+ '\/' \+ h$|readfile\(HWMON \+ '\/' \+ h \+ '\/name'|readfile\(HWMON \+ '\/' \+ h \+ '\/' \+ f$|readfile\(HWMON \+ '\/' \+ h \+ '\/temp' \+ m\[1\] \+ '_label'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(OFFLOAD_REFCNT|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)'|lsdir\(PSTORE$|readfile\(PSTORE \+ '\/' \+ n$|stat\(PSTORE \+ '\/' \+ n|access\(INIT_DIR \+ '\/' \+ id|access\(PROXY_TMP \+ '\/' \+ id \+ '\/bin'|access\(PROXY_VAR \+ '\/' \+ id \+ '\/bin'|lsdir\(PROC_DIR$|readfile\(PROC_DIR \+ '\/' \+ entry \+ '\/cmdline')$/, c);
 	/* pstore: only the dmesg records' names, at most MAX_RECORDS of them
 	   and PSTORE_MAX bytes each; stat only for the record's mtime */
 	assert.deepEqual([ ...src.matchAll(/^.*\b(PSTORE|stat)\b.*$/gm) ].map(m => m[0].trim()).filter(l => !l.startsWith('//')), [
@@ -724,10 +728,13 @@ function checkPluginSource(src) {
 	assert.ok(src.includes("\nfunction plain_dev(d) {\n\treturn !access(NET + '/' + d + '/brforward') && !access(NET + '/' + d + '/phy80211');\n}\n"), 'plain_dev() is its one line, whole');
 	/* each path constant only in its definition and those calls, so no
 	   `let BOARD = ...` can shadow one; board.json read up to BOARD_MAX */
-	for (const [ name, uses ] of [ [ 'THERMAL', 4 ], [ 'NET', 6 ], [ 'BOARD', 2 ], [ 'OFFLOAD_REFCNT', 2 ], [ 'INIT_DIR', 2 ], [ 'PROC_DIR', 3 ], [ 'PROXY_TMP', 3 ], [ 'PROXY_VAR', 3 ], [ 'PROXY_PROC_SERVICES', 2 ] ])
+	for (const [ name, uses ] of [ [ 'THERMAL', 4 ], [ 'HWMON', 6 ], [ 'NET', 6 ], [ 'BOARD', 2 ], [ 'OFFLOAD_REFCNT', 2 ], [ 'INIT_DIR', 2 ], [ 'PROC_DIR', 3 ], [ 'PROXY_TMP', 3 ], [ 'PROXY_VAR', 3 ], [ 'PROXY_PROC_SERVICES', 2 ] ])
 		assert.equal([ ...src.matchAll(new RegExp('\\b' + name + '\\b', 'g')) ].length, uses, `${name}: its definition and its ${uses - 1} fs calls${REWORD}`);
 	assert.match(src, /^const BOARD_MAX = 65536; /m);
 	assert.match(src, /\breadfile\(BOARD, BOARD_MAX\)/, 'board.json read with its bound');
+	assert.match(src, /\breadfile\(HWMON \+ '\/' \+ h \+ '\/name', 64\)/, 'hwmon name read with its bound');
+	assert.match(src, /\breadfile\(HWMON \+ '\/' \+ h \+ '\/' \+ f, 16\)/, 'hwmon temp read with its bound');
+	assert.match(src, /\breadfile\(HWMON \+ '\/' \+ h \+ '\/temp' \+ m\[1\] \+ '_label', 64\)/, 'hwmon label read with its bound');
 	assert.match(src, /\breadfile\(PROC_DIR \+ '\/' \+ entry \+ '\/cmdline', CMDLINE_MAX\)/, 'proc cmdline read with its bound');
 	assert.match(src, /\breadfile\(OFFLOAD_REFCNT, 16\)/, 'offload refcnt read with its bound');
 
@@ -912,6 +919,9 @@ test('the plugin source rules catch writes, other configs and calls, and names p
 		'a whole defaults section passed on': plugin.replace('sw = true;', 'sw = s;'),
 		'unbounded refcnt read': plugin.replace('readfile(OFFLOAD_REFCNT, 16)', 'readfile(OFFLOAD_REFCNT)'),
 		'shadowed refcnt': plugin.replace('\tlet ref = trim(', '\tlet OFFLOAD_REFCNT = \'/etc/shadow\';\n\tlet ref = trim('),
+		'unbounded hwmon temp read': plugin.replace("readfile(HWMON + '/' + h + '/' + f, 16)", "readfile(HWMON + '/' + h + '/' + f)"),
+		'shadowed hwmon': plugin.replace('\tlet hwmons = filter(', "\tlet HWMON = '/etc';\n\tlet hwmons = filter("),
+		'hwmon reads arbitrary file': plugin.replace("readfile(HWMON + '/' + h + '/name', 64)", "readfile(HWMON + '/' + h + '/uevent', 64)"),
 		'other file': plugin.replace('readfile(BOARD, BOARD_MAX)', 'readfile(\'/etc/shadow\', BOARD_MAX)'),
 		'shadowed path': plugin.replace('\tlet board = null, known = {}', '\tlet BOARD = \'/etc/shadow\';\n\tlet board = null, known = {}'),
 		'unbounded board read': plugin.replace('readfile(BOARD, BOARD_MAX)', 'readfile(BOARD)'),

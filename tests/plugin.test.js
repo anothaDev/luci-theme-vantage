@@ -1450,10 +1450,14 @@ test('ucode plugin: an encryption with a slash before its ciphers is passed on w
 
 test('ucode plugin: thermal reads the same file system alike', { skip: NO_UCODE }, () => {
 	const { dir, sys } = fakeThermal();
+	const hwmon = path.join(dir, 'root/sys/class/hwmon');
 	const src = fs.readFileSync(PLUGIN, 'utf8');
 	assert.match(src, /^const THERMAL = '\/sys\/class\/thermal';$/m);
+	assert.match(src, /^const HWMON = '\/sys\/class\/hwmon';$/m);
 	const copy = path.join(dir, 'luci.vantage');
-	fs.writeFileSync(copy, src.replace(/^const THERMAL = .*$/m, () => 'const THERMAL = ' + JSON.stringify(sys) + ';'));
+	fs.writeFileSync(copy, src
+		.replace(/^const THERMAL = .*$/m, () => 'const THERMAL = ' + JSON.stringify(sys) + ';')
+		.replace(/^const HWMON = .*$/m, () => 'const HWMON = ' + JSON.stringify(hwmon) + ';'));
 	const args = [ '-L', path.join(__dirname, 'ucode/stubs') ];
 	const lib = path.join(path.dirname(UCODE), '../lib/ucode');
 	if (fs.existsSync(lib)) args.push('-L', lib);
@@ -1461,6 +1465,82 @@ test('ucode plugin: thermal reads the same file system alike', { skip: NO_UCODE 
 	const r = spawnSync(UCODE, args, { encoding: 'utf8' });
 	assert.equal(r.status, 0, r.stderr);
 	assert.deepEqual(JSON.parse(r.stdout), { zones: ZONES_OUT });
+});
+
+test('thermal: reads /sys/class/hwmon sensors (e.g. ath10k, mt76, coretemp), skips thermal_zone duplicates, and keeps replay parity (#409)', () => {
+	const { Fixtures } = require('../dev/replay/fixtures');
+	const dir = mkTmp('vantage-hwmon-');
+	const thermalDir = path.join(dir, 'root/sys/class/thermal');
+	const hwmonDir = path.join(dir, 'root/sys/class/hwmon');
+	const mk = (base, rel, files) => {
+		const p = path.join(base, rel);
+		fs.mkdirSync(p, { recursive: true });
+		for (const [ k, v ] of Object.entries(files)) fs.writeFileSync(path.join(p, k), v);
+	};
+	/* thermal_zone0 (cpu-thermal) + matching thermal_hwmon duplicate hwmon0 (cpu_thermal) */
+	mk(thermalDir, 'thermal_zone0', { type: 'cpu-thermal\n', temp: '48200\n' });
+	mk(hwmonDir, 'hwmon0', { name: 'cpu_thermal\n', temp1_input: '48200\n' });
+	/* Standalone Wi-Fi chip hwmon sensor (no label, as ath10k / mt76 expose) */
+	mk(hwmonDir, 'hwmon1', { name: 'ath10k_thermal\n', temp1_input: '58000\n' });
+	/* Multi-channel CPU sensor with labels, numeric channel ordering (2 before 10), and unreadable/bad channels */
+	mk(hwmonDir, 'hwmon2', {
+		name: 'coretemp\n',
+		temp1_input: '51000\n', temp1_label: 'Package id 0\n',
+		temp2_input: '49000\n', temp2_label: 'Core 0\n',
+		temp10_input: '47000\n', temp10_label: 'Core 9\n',
+		temp3_input: 'N/A\n',
+		temp4_input: '50000\n', temp4_label: 'bad\u0007label\n',
+		fan1_input: '1800\n'
+	});
+	/* hwmon10 sorts numerically after hwmon2; non-matching dirs are ignored */
+	mk(hwmonDir, 'hwmon10', { name: 'mt7915_phy0\n', temp1_input: '62000\n' });
+	mk(hwmonDir, 'not_hwmon', { name: 'evil\n', temp1_input: '99000\n' });
+
+	const expected = [
+		{ zone: 'thermal_zone0', type: 'cpu-thermal', temp: 48200 },
+		{ zone: 'hwmon1/temp1', type: 'ath10k_thermal', temp: 58000 },
+		{ zone: 'hwmon2/temp1', type: 'coretemp Package id 0', temp: 51000 },
+		{ zone: 'hwmon2/temp2', type: 'coretemp Core 0', temp: 49000 },
+		{ zone: 'hwmon2/temp4', type: 'coretemp', temp: 50000 },
+		{ zone: 'hwmon2/temp10', type: 'coretemp Core 9', temp: 47000 },
+		{ zone: 'hwmon10/temp1', type: 'mt7915_phy0', temp: 62000 }
+	];
+	const shimReply = shim.call({ fixtures: new Fixtures([ dir ]) }, 'thermal', {});
+	assert.deepEqual(shimReply, { result: [ 0, { zones: expected } ] });
+	/* model.temps() sorts hottest first and keeps clean sensor labels */
+	assert.deepEqual(load('vantage.model').temps(expected).slice(0, 3), [
+		{ name: 'mt7915_phy0', celsius: 62 },
+		{ name: 'ath10k_thermal', celsius: 58 },
+		{ name: 'coretemp Package id 0', celsius: 51 }
+	]);
+
+	/* Also verify hwmon-only device (no /sys/class/thermal zones at all, e.g. RBR50v1 / x86) */
+	const dirOnly = mkTmp('vantage-hwmon-only-');
+	const hwOnly = path.join(dirOnly, 'root/sys/class/hwmon');
+	mk(hwOnly, 'hwmon0', { name: 'ath10k_thermal\n', temp1_input: '56000\n' });
+	const onlyExpected = [ { zone: 'hwmon0/temp1', type: 'ath10k_thermal', temp: 56000 } ];
+	assert.deepEqual(shim.call({ fixtures: new Fixtures([ dirOnly ]) }, 'thermal', {}), { result: [ 0, { zones: onlyExpected } ] });
+
+	if (UCODE) {
+		const src = fs.readFileSync(PLUGIN, 'utf8');
+		const runOne = (tDir, hDir) => {
+			const copy = path.join(tDir, '..', 'luci.vantage');
+			fs.writeFileSync(copy, src
+				.replace(/^const THERMAL = .*$/m, () => 'const THERMAL = ' + JSON.stringify(tDir) + ';')
+				.replace(/^const HWMON = .*$/m, () => 'const HWMON = ' + JSON.stringify(hDir) + ';'));
+			const args = [ '-L', path.join(__dirname, 'ucode/stubs') ];
+			const lib = path.join(path.dirname(UCODE), '../lib/ucode');
+			if (fs.existsSync(lib)) args.push('-L', lib);
+			args.push('-e', "printf('%J', loadfile(" + JSON.stringify(copy) + ", { raw_mode: true })()['luci.vantage'].thermal.call())");
+			const r = spawnSync(UCODE, args, { encoding: 'utf8' });
+			assert.equal(r.status, 0, r.stderr);
+			return JSON.parse(r.stdout);
+		};
+		assert.deepEqual(runOne(thermalDir, hwmonDir), { zones: expected });
+		assert.deepEqual(runOne(path.join(dirOnly, 'root/sys/class/thermal'), hwOnly), { zones: onlyExpected });
+	}
+	fs.rmSync(dir, { recursive: true, force: true });
+	fs.rmSync(dirOnly, { recursive: true, force: true });
 });
 
 /* a fake /sys/fs/pstore under a fixtures root: { name: [ mtime, text ] }

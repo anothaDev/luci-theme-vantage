@@ -1839,6 +1839,11 @@ percent smaller than the text around it so it looks the same size.
   NL80211 survey dump (`ucode-mod-nl80211`, NL80211_CMD_GET_SURVEY), and
   only for an interface that cfg80211 drives (`/sys/class/net/<if>/phy80211`);
   any other device gets no channels without the kernel being asked.
+  `thermal` reads `/sys/class/thermal/thermal_zone*/{temp,type}` and,
+  for chips not already covered by a thermal zone (such as `ath10k` /
+  `mt76` Wi-Fi radios and x86/I2C sensors, #409), `/sys/class/hwmon/hwmon*/{name,temp*_input,temp*_label}`
+  up to 16 sensors in all, with bounded reads and strict name/value
+  rules; nothing else under sysfs is read.
   `stations({device, macs})` returns the byte and packet counters of
   the stations `macs` names on one interface of a Qualcomm
   `qcawificfg80211` radio (QSDK firmware such as QWRT): `{ mac: {
