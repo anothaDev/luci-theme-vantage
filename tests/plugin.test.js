@@ -1865,13 +1865,19 @@ function libuciBed() {
 	fs.writeFileSync(file, NAMES_FILE, { mode: 0o600 });
 	/* the doubles of everything but uci, which is libuci's here */
 	for (const m of [ 'rtnl.uc', 'nl80211.uc', 'ubus.uc' ]) fs.copyFileSync(path.join(__dirname, 'ucode/stubs', m), path.join(mods, m));
-	const made = 'let uci = names_cursor();', paths = { CONFIG_FILE: file, CONFIG_OVERRIDE: override };
+	const made = 'let uci = names_cursor();', paths = {
+		CONFIG_FILE: file, CONFIG_OVERRIDE: override,
+		INIT_DIR: path.join(dir, 'init.d'), PROC_DIR: path.join(dir, 'proc'),
+		PROXY_TMP: path.join(dir, 'tmp_etc'), PROXY_VAR: path.join(dir, 'var_etc')
+	};
 	let src = fs.readFileSync(PLUGIN, 'utf8').split('let uci = cursor();').join(made);
 	assert.equal(src.split(made).length - 1, 2, 'the two cursors of the names are on the test\'s directories');
-	for (const [ name, to ] of Object.entries(paths)) {
+	/* Pass the fixture's paths as data. They can themselves be under /tmp.
+	   Keep checking the copy for any literal host path we missed. */
+	for (const name of Object.keys(paths)) {
 		const line = new RegExp('^const ' + name + " = '/.*$", 'm');
 		assert.match(src, line, name);
-		src = src.replace(line, () => 'const ' + name + ' = ' + JSON.stringify(to) + ';');
+		src = src.replace(line, () => 'const ' + name + ' = TEST_PATHS.' + name + ';');
 	}
 	assert.doesNotMatch(src, /['"]\/(etc\/config|var\/run|tmp)\b/, 'and no string of the copy is a path in the machine\'s own /etc/config, /var/run or /tmp');
 	fs.writeFileSync(plugin, src);
@@ -1880,7 +1886,10 @@ function libuciBed() {
 		run(steps) {
 			const stepsFile = path.join(dir, 'steps.json');
 			fs.writeFileSync(stepsFile, JSON.stringify(steps));
-			const r = spawnSync(UCODE, [ '-L', mods ].concat(libuciArgs(), [ '-D', 'PLUGIN=' + plugin, '-D', 'STEPS=' + stepsFile, '-D', 'CONF=' + conf, '-D', 'SHARED=' + shared, '-e', LIBUCI_STEPS ]), { encoding: 'utf8' });
+			const r = spawnSync(UCODE, [ '-L', mods ].concat(libuciArgs(), [
+				'-D', 'PLUGIN=' + plugin, '-D', 'STEPS=' + stepsFile, '-D', 'TEST_PATHS=' + JSON.stringify(paths),
+				'-D', 'CONF=' + conf, '-D', 'SHARED=' + shared, '-e', LIBUCI_STEPS
+			]), { encoding: 'utf8' });
 			assert.equal(r.status, 0, r.stderr);
 			return JSON.parse(r.stdout);
 		},
@@ -2190,11 +2199,15 @@ test('proxies: non-procd PassWall and PassWall 2 fallback via init script and bo
 		fs.mkdirSync(tmpEtc, { recursive: true });
 		fs.mkdirSync(varEtc, { recursive: true });
 		setupFs({ initDir, procDir, tmpEtc, varEtc });
+		/* Scale the fixture copy's CMDLINE_MAX when $TMPDIR makes tmpEtc/varEtc
+		   longer than the real 8-byte /tmp/etc prefix (real router stays 64). */
+		const cmdMax = Math.max(64, Math.max(tmpEtc.length, varEtc.length) + 32);
 		const patched = src
 			.replace(/^const INIT_DIR = .*$/m, () => 'const INIT_DIR = ' + JSON.stringify(initDir) + ';')
 			.replace(/^const PROC_DIR = .*$/m, () => 'const PROC_DIR = ' + JSON.stringify(procDir) + ';')
 			.replace(/^const PROXY_TMP = .*$/m, () => 'const PROXY_TMP = ' + JSON.stringify(tmpEtc) + ';')
-			.replace(/^const PROXY_VAR = .*$/m, () => 'const PROXY_VAR = ' + JSON.stringify(varEtc) + ';');
+			.replace(/^const PROXY_VAR = .*$/m, () => 'const PROXY_VAR = ' + JSON.stringify(varEtc) + ';')
+			.replace(/^const CMDLINE_MAX = 64;.*$/m, () => 'const CMDLINE_MAX = ' + cmdMax + ';');
 		fs.writeFileSync(copy, patched);
 		fs.writeFileSync(casesFile, JSON.stringify([ { method: 'proxies', ubus: { 'service list': serviceList } } ]));
 		const args = [ '-L', path.join(__dirname, 'ucode/stubs') ];
