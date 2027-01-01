@@ -187,7 +187,8 @@ async function launchCdpChromium(bin) {
 		async close() {
 			browserCdp.close();
 			proc.kill('SIGTERM');
-			await new Promise(r => proc.once('exit', r));
+			/* not 'exit': Chromium's helper processes still write to the profile just after it */
+			await new Promise(r => proc.once('close', r));
 			fs.rmSync(profile, { recursive: true, force: true });
 		}
 	};
