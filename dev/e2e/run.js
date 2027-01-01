@@ -1217,7 +1217,8 @@ async function runSuite(driver, baseUrl) {
 			assert.equal(initial.cards[0].dotOk, true);
 			assert.match(initial.cards[0].tip, /70% of new IPv4 connections · 100% of new IPv6 connections, reported by Linkpool \(lpool\)/);
 			assert.equal(initial.cards[1].tag, 'IPv4 weight 1', 'kernel IPv4 weight tag preserved on secondary WAN');
-			assert.equal(initial.cards[1].prov, 'Overflow · 30%');
+			assert.equal(initial.cards[1].prov, 'Overflow · 30% IPv4', 'a share for IPv4 alone names its family');
+			assert.match(initial.cards[1].tip, /^30% of new IPv4 connections, reported by Linkpool \(lpool\)$/);
 			assert.equal(initial.cards[1].dotWarn, true);
 			assert.match(initial.drawerText, /Load balancing/);
 			assert.match(initial.drawerText, /70% of new IPv4 connections/);
