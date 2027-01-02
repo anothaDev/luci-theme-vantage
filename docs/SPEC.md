@@ -408,8 +408,9 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   address, "Matched only" keeps those whose counter has moved, and
   "Drops & rejects" those that block, by their own verdict or by sending
   what they match to a chain that does nothing else, as fw4's named
-  rules do; a chain shows the hits of its rules and of the chains it
-  sends to, each counted once); the System and Kernel Log filters
+  rules do; a chain shows the hits of its rules and, behind a rule
+  without a counter, of the chains it alone leads to: a chain that
+  several share cannot say which way its packets came); the System and Kernel Log filters
   are wrapping rows, and the log (a read-only viewer) keeps its own text
   size on touch and wraps on phones, where it grows to its text so that
   LuCI's Scroll to tail and Scroll to head reach its ends (in a browser

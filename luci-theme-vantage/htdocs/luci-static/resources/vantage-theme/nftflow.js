@@ -464,7 +464,13 @@ return baseclass.extend({
 		card.open = c.base && c.policy === 'drop';
 		const state = { built: false, flowEl: null, savedOpen: null, rebuild: null };
 		state.rebuild = () => {
-			if (!card.open) return;
+			/* closed: drawn when opened next, with the filter of then */
+			if (!card.open) {
+				if (state.flowEl) state.flowEl.remove();
+				state.flowEl = null;
+				state.built = false;
+				return;
+			}
 			const next = this.flow(k, [ k ], []);
 			if (state.flowEl && state.flowEl.parentNode === card) card.replaceChild(next, state.flowEl);
 			else card.appendChild(next);
@@ -512,11 +518,12 @@ return baseclass.extend({
 
 	/* a chain's rules as steps. path: the chains opened above it (to stop
 	   at a loop); stack: the chains to come back to (a jump adds its
-	   chain, a goto doesn't) */
+	   chain, a goto doesn't). Filtered as the page is; a chain opened from
+	   a rule that matched, with no match of its own, is drawn whole */
 	flow(k, path, stack) {
 		const c = this.m.chains[k];
 		const list = E('ol', { 'class': 'v-nft-flow' });
-		const active = this.filterActive();
+		const active = this.filterActive() && (path.length < 2 || nftmodel.chainMatches(this.m, k, this.filter.query, this.filter).total > 0);
 		const tokens = active ? nftmodel.parseQuery(this.filter.query) : [];
 		const opts = active ? { matchedOnly: this.filter.matchedOnly, dropsOnly: this.filter.dropsOnly } : null;
 		const step = (r) => {
@@ -546,9 +553,7 @@ return baseclass.extend({
 		};
 		const visibleRules = active ? c.rules.filter((r) => {
 			if (nftmodel.ruleMatches(r, tokens, opts)) return true;
-			const next = r.verdict.target ? [ r.verdict.target ] : (r.verdict.map || []).map((e) => e.target);
-			return next.some((t) => {
-				if (!t) return false;
+			return nftmodel.leadsTo(r, opts).some((t) => {
 				const tk = nftmodel.keyOf(c.family, c.table, t);
 				return path.indexOf(tk) < 0 && nftmodel.chainMatches(this.m, tk, tokens, opts).total > 0;
 			});

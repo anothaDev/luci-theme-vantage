@@ -83,62 +83,55 @@ function keyText(k) {
 }
 
 const DROPS = { drop: true, reject: true };
-const MAX_TOKENS = 64;
-const MAX_SEARCH = 512;
+const MAX_TOKENS = 20000;
 
 /* Collect searchable text atoms (addresses, ports, devices, protocols,
    states, verdicts) from a rule's nftables JSON expression without needing
-   LuCI's DOM renderer. Bounded so large anonymous sets stay fast. */
+   LuCI's DOM renderer, into a Set. The bound is for a broken ruleset: a
+   search that leaves part of a long address list out says "no rule". */
 function exprTokens(node, out) {
-	if (!node || out.length >= MAX_TOKENS) return;
+	if (!node || out.size >= MAX_TOKENS) return;
 	if (typeof node === 'string' || typeof node === 'number') {
 		const s = String(node).trim();
-		if (s && out.indexOf(s) < 0) out.push(s);
+		if (s) out.add(s);
 		return;
 	}
 	if (Array.isArray(node)) {
-		for (let i = 0; i < node.length && out.length < MAX_TOKENS; i++) exprTokens(node[i], out);
+		node.forEach((n) => exprTokens(n, out));
 		return;
 	}
 	if (typeof node !== 'object') return;
 	if (own(node, 'counter')) return;
 	if (own(node, 'prefix') && obj(node.prefix)) {
-		const p = str(node.prefix.addr) + '/' + String(num(node.prefix.len) != null ? node.prefix.len : '');
-		if (p && out.indexOf(p) < 0) out.push(p);
+		out.add(str(node.prefix.addr) + '/' + String(num(node.prefix.len) != null ? node.prefix.len : ''));
 		return;
 	}
 	if (Array.isArray(node.range)) {
-		const r = node.range.map(keyText).join('-');
-		if (r && out.indexOf(r) < 0) out.push(r);
+		out.add(node.range.map(keyText).join('-'));
 		return;
 	}
 	for (const k in node) {
-		if (!own(node, k) || out.length >= MAX_TOKENS) continue;
-		if (k === 'op' || k === 'family' || k === 'table' || k === 'handle') continue;
+		if (!own(node, k) || k === 'op' || k === 'family' || k === 'table' || k === 'handle') continue;
 		exprTokens(node[k], out);
 	}
 }
 
 function ruleSearch(chainName, comment, v, expr) {
-	const out = [];
-	if (chainName) out.push(chainName);
-	if (comment) out.push(comment);
-	if (v.kind && v.kind !== 'none') out.push(v.kind);
-	if (v.nat) out.push(v.nat);
-	if (v.target) out.push(v.target);
-	if (v.named) out.push(v.named);
-	(v.map || []).forEach((e) => {
-		if (e.key) out.push(e.key);
-		if (e.kind) out.push(e.kind);
-		if (e.target) out.push(e.target);
-	});
+	const out = new Set([ chainName, comment, v.kind !== 'none' ? v.kind : '', v.nat, v.target, v.named ]);
+	(v.map || []).forEach((e) => out.add(e.key).add(e.kind).add(e.target));
 	exprTokens(expr, out);
-	const text = out.join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
-	return text.length > MAX_SEARCH ? text.slice(0, MAX_SEARCH) : text;
+	return [ ...out ].filter(Boolean).join(' ').replace(/\s+/g, ' ').toLowerCase();
 }
 
 function parseQuery(q) {
 	return String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/* the chains a rule leads to, by name. With "Matched only", none from a
+   rule whose own counter says that nothing went there */
+function leadsTo(r, opts) {
+	if (opts && opts.matchedOnly && r.counter && !r.matched) return [];
+	return (r.verdict.target ? [ r.verdict.target ] : (r.verdict.map || []).map((e) => e.target)).filter(Boolean);
 }
 
 function ruleMatches(r, tokens, opts) {
@@ -161,6 +154,8 @@ return baseclass.extend({
 
 	ruleMatches: ruleMatches,
 
+	leadsTo: leadsTo,
+
 	/* Count matching rules directly in chain k and across any chains it jumps
 	   or goes to (cycle-safe, each reachable chain counted once). */
 	chainMatches(m, k, query, opts) {
@@ -173,10 +168,7 @@ return baseclass.extend({
 			let count = 0;
 			c.rules.forEach((r) => {
 				if (ruleMatches(r, tokens, opts)) count++;
-				const next = r.verdict.target ? [ r.verdict.target ] : (r.verdict.map || []).map((e) => e.target);
-				next.forEach((t) => {
-					if (t) count += walk(keyOf(c.family, c.table, t));
-				});
+				leadsTo(r, opts).forEach((t) => { count += walk(keyOf(c.family, c.table, t)); });
 			});
 			return count;
 		};
@@ -186,10 +178,7 @@ return baseclass.extend({
 		let direct = 0, deep = 0;
 		c.rules.forEach((r) => {
 			if (ruleMatches(r, tokens, opts)) direct++;
-			const next = r.verdict.target ? [ r.verdict.target ] : (r.verdict.map || []).map((e) => e.target);
-			next.forEach((t) => {
-				if (t) deep += walk(keyOf(c.family, c.table, t));
-			});
+			leadsTo(r, opts).forEach((t) => { deep += walk(keyOf(c.family, c.table, t)); });
 		});
 		return { direct, deep, total: direct + deep };
 	},
@@ -345,8 +334,11 @@ return baseclass.extend({
 			});
 		});
 
-		/* Aggregate live packet/byte counters per chain (direct + reachable
-		   sub-chains, each chain counted once per root). */
+		/* Each chain's hits: what its rules counted and, behind a rule
+		   without a counter, the chains it leads to. Not a chain several
+		   lead to (accept_to_lan, from forward and output alike), whose
+		   counters do not say which way a packet came, and nothing behind
+		   a counted jump, which has its packets already */
 		let hasCounters = false;
 		const sumHits = (rootKey) => {
 			const seen = new Set();
@@ -364,7 +356,7 @@ return baseclass.extend({
 							bytes += r.counter.bytes;
 						}
 					}
-					targets(c, r).forEach((to) => walk(to.key));
+					else targets(c, r).forEach((to) => { if (to.callers.length === 1) walk(to.key); });
 				});
 			};
 			walk(rootKey);

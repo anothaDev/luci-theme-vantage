@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { FNode, append } = require('./dom-stub');
+require('./luci-stub');      /* String.prototype.format */
 
 const RES = path.join(__dirname, '..', 'luci-theme-vantage', 'htdocs', 'luci-static', 'resources');
 
@@ -129,22 +130,14 @@ test('nftmodel: a named fw4 rule that blocks through another chain is among Drop
 
 function withFlowDom(fn) {
 	const saved = { E: global.E, window: global.window, document: global.document, _: global._, N_: global.N_, localStorage: global.localStorage };
-	const origFmt = String.prototype.format;
-	String.prototype.format = function(...args) {
-		let i = 0;
-		return String(this).replace(/%(?:\.\d+m[BP]|[%ds])/g, (tok) => {
-			if (tok === '%%') return '%';
-			const v = args[i++];
-			if (tok.endsWith('B')) return v + ' B';
-			if (tok.endsWith('P')) return v + ' P';
-			return String(v == null ? '' : v);
-		});
-	};
 	global._ = (s) => s;
 	global.N_ = (n, s, p) => n === 1 ? s : p;
 	global.E = (tag, attrs, children) => {
 		const n = new FNode(tag);
 		Object.defineProperty(n, 'firstElementChild', { get() { return this.children[0] || null; } });
+		n.remove = function() { if (this.parentNode) this.parentNode.removeChild(this); };
+		n.replaceChild = function(next, prev) { this.insertBefore(next, prev); return this.removeChild(prev); };
+		n.remove = function() { if (this.parentNode) this.parentNode.removeChild(this); };
 		n.replaceChild = function(next, prev) {
 			const i = this.children.indexOf(prev);
 			if (i >= 0) {
@@ -166,7 +159,6 @@ function withFlowDom(fn) {
 	global.document = {};
 	try { return fn(); }
 	finally {
-		String.prototype.format = origFmt;
 		for (const [ k, v ] of Object.entries(saved)) {
 			if (v === undefined) delete global[k];
 			else global[k] = v;
@@ -227,4 +219,57 @@ test('nftflow: renders chain hit badges, filters rules live, and restores card s
 	assert.equal(outCard.hidden, false);
 	assert.equal(outCard.open, true);
 	assert.equal(view.filterActive(), false);
+}));
+
+/* fw4's shape: both directions end in accept_to_lan, whose counter cannot
+   say which way a packet came */
+const SHARED = { nftables: [
+	{ table: { family: 'inet', name: 'fw4' } },
+	chain('inet', 'fw4', 'forward', 'forward', 0, 'drop'),
+	chain('inet', 'fw4', 'output', 'output', 0, 'accept'),
+	chain('inet', 'fw4', 'forward_wan'), chain('inet', 'fw4', 'accept_to_lan'), chain('inet', 'fw4', 'logged'),
+	rule('inet', 'fw4', 'forward', [ { jump: { target: 'forward_wan' } } ]),
+	rule('inet', 'fw4', 'forward_wan', [ { counter: { packets: 0, bytes: 0 } }, { jump: { target: 'accept_to_lan' } } ], '!fw4: Allow-ISAKMP'),
+	rule('inet', 'fw4', 'forward_wan', [ { counter: { packets: 5, bytes: 500 } }, { jump: { target: 'logged' } } ], '!fw4: Allow-Logged'),
+	rule('inet', 'fw4', 'logged', [ { counter: { packets: 5, bytes: 500 } }, { accept: null } ]),
+	rule('inet', 'fw4', 'output', [ { jump: { target: 'accept_to_lan' } } ], '!fw4: Output traffic'),
+	rule('inet', 'fw4', 'accept_to_lan', [ { counter: { packets: 90, bytes: 9000 } }, { accept: null } ])
+] };
+
+test('nftmodel: a chain\'s hits leave out a chain several lead to, and count a packet once behind a counted jump', () => {
+	const m = nftmodel.build(SHARED), hits = n => m.chains[K('inet', 'fw4', n)].hits;
+	assert.deepEqual(hits('output'), { rules: 0, packets: 0, bytes: 0 });
+	assert.deepEqual(hits('forward'), { rules: 1, packets: 5, bytes: 500 });
+	assert.deepEqual(hits('accept_to_lan'), { rules: 1, packets: 90, bytes: 9000 }, 'its own card has its own');
+	/* and a jump that counted nothing leads to no match */
+	assert.deepEqual(nftmodel.chainMatches(m, K('inet', 'fw4', 'forward'), '', { matchedOnly: true }), { direct: 0, deep: 2, total: 2 });
+});
+
+test('nftmodel: every address of a long list is found', () => {
+	const many = Array.from({ length: 600 }, (_, i) => '198.51.' + (100 + (i >> 8)) + '.' + (i & 255));
+	const m = nftmodel.build({ nftables: [
+		{ table: { family: 'inet', name: 'fw4' } }, chain('inet', 'fw4', 'input', 'input', 0, 'accept'),
+		rule('inet', 'fw4', 'input', [ { match: { op: '==', left: { payload: { protocol: 'ip', field: 'saddr' } }, right: { set: many } } }, { drop: null } ], '!fw4: Block-List')
+	] });
+	for (const ip of [ many[0], many[63], many[599] ]) assert.equal(nftmodel.chainMatches(m, K('inet', 'fw4', 'input'), ip, {}).total, 1, ip);
+});
+
+test('nftflow: a chain opened after the filter was cleared shows all of its rules, and a matched jump opens onto its chain', () => withFlowDom(() => {
+	const view = Object.create(nftflow);
+	view.draw(new FNode('div'), nftmodel.build(SHARED), SHARED.nftables, null);
+	const out = view.cards[K('inet', 'fw4', 'output')], steps = n => n.find('v-nft-step').length;
+	assert.equal(out.open, false);
+	const search = q => { view.filterUi.input.value = q; view.filterUi.input.on.input({ target: view.filterUi.input }); };
+	search('output traffic');
+	assert.equal(steps(out), 1, 'the rule alone, without the closing policy');
+	/* the jump matched, nothing in its chain does: the chain is not empty */
+	const jump = out.find('v-nft-jump')[0];
+	jump.closest = () => out.find('v-nft-step')[0];
+	(jump.on.click || jump.listeners.click)();
+	assert.equal(steps(out.find('v-nft-sub')[0]), 2, 'its rule and its end');
+	view.clearFilter();
+	assert.equal(out.open, false);
+	out.open = true;
+	out.on.toggle();
+	assert.equal(steps(out), 2, 'its rule and the policy');
 }));
