@@ -2671,7 +2671,8 @@ test('cross-page Ctrl+K search: onPageEntries skips .vt-repeat/.vt-app, promotes
 	const hRepeat = mk('h3', 'vt-repeat', {}, [ 'Repeated title' ]);
 	const hReal = mk('h3', '', {}, [ 'Initscripts' ]);
 	const view = mk('div', '', { id: 'view' }, [ hRepeat, hReal, staleRow, namedRow, descrRow, appRow ]);
-	const doc = { getElementById: id => id === 'view' ? view : null };
+	const body = mk('body', '', {}, [ view ]);
+	const doc = { body, getElementById: id => id === 'view' ? view : null };
 	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'N_', 'document', 'window', 'localStorage', src)(
 		{ extend: x => x }, {}, { declare: () => () => Promise.resolve({}) }, {}, () => ({}), {}, t => t, (n, s, p) => n === 1 ? s : p, doc, {}, { getItem: () => null, setItem() {}, removeItem() {} });
 	const jumped = [];
@@ -2698,4 +2699,18 @@ test('cross-page Ctrl+K search: onPageEntries skips .vt-repeat/.vt-app, promotes
 	view.childNodes[2] = freshRow;
 	entries[2].run();
 	assert.equal(jumped[0], freshRow, 'stale row resolves to live row by data-sid');
+
+	/* a long table is searched to its end, and a process goes by its command */
+	const row = (...cells) => mk('tr', '', {}, cells.map(c => mk('td', '', {}, [ c ])));
+	const table = [];
+	for (let i = 1; i <= 90; i++) table.push(row(String(i), 'root', `[kworker/${i}]`, '0%'));
+	table.push(row('1234', 'root', '/usr/sbin/uhttpd', '0%'), row('1235', 'dnsmasq', '/usr/sbin/dnsmasq', '0%'));
+	view.childNodes = [ mk('table', 'table', {}, table) ];
+	const long = shell.onPageEntries().slice(1);
+	assert.equal(long.length, 92);
+	assert.deepEqual(long.slice(90).map(e => [ e.title, e.path ]), [ [ '/usr/sbin/uhttpd', '1234 · root' ], [ 'dnsmasq', '1235 · /usr/sbin/dnsmasq' ] ]);
+
+	/* with a dialog open there is nothing behind it to go to */
+	body.classList.add('modal-overlay-active');
+	assert.deepEqual(shell.onPageEntries(), []);
 });

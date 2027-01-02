@@ -167,6 +167,8 @@ const PROVIDED_KINDS = [ 'client', 'radio', 'ssid', 'interface' ];
 const PROVIDED_MAX = 8;
 const PROVIDED_SCAN = 64;                 /* entries looked at, of however many came */
 const PROVIDED_TEXT = 128, PROVIDED_WORDS = 512;
+/* rows of the open page the search looks through */
+const ONPAGE_ROWS = 1000;
 const callLookSet = rpc.declare({ object: 'uci', method: 'set', params: [ 'config', 'section', 'values' ], reject: true });
 const callLookCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ], reject: true });
 /* While an apply awaits its rollback, rpcd refuses commit and revert alike, but not set: a pick set
@@ -2765,7 +2767,8 @@ return baseclass.extend({
 
 	onPageEntries() {
 		const view = document.getElementById('view');
-		if (!view) return [];
+		/* an open dialog keeps the focus: nothing behind it to go to */
+		if (!view || document.body.classList.contains('modal-overlay-active')) return [];
 		const out = [], seen = new Set(), group = _('On this page');
 		const clip = (s, max) => s.length > max ? s.slice(0, max) : s;
 		const pushEntry = (title, detail, words, run) => {
@@ -2839,22 +2842,29 @@ return baseclass.extend({
 			return null;
 		};
 		const rows = view.querySelectorAll('table.table tbody > tr, .table > .tr');
-		let rCount = 0;
+		const found = [], times = new Map();
 		for (const tr of rows) {
-			if (rCount >= 64) break;
+			if (found.length >= ONPAGE_ROWS) break;
 			if (tr.matches && tr.matches('.table-titles, .cbi-section-table-titles, .cbi-section-table-descr, .cbi-section-table-filter, .cbi-section-table-footer, .placeholder')) continue;
 			if ((tr.closest && tr.closest('.modal, [role="dialog"], [data-tab-active="false"], .vt-app, .vt-sens')) || tr.hidden || (tr.style && tr.style.display === 'none')) continue;
 			if (tr.getClientRects && !tr.getClientRects().length) continue;
 			const vals = rowVals(tr);
 			if (!vals.length) continue;
-			rCount++;
+			found.push([ tr, vals ]);
+			for (const v of vals) times.set(v, (times.get(v) || 0) + 1);
+		}
+		for (const [ tr, vals ] of found) {
 			const sid = tr.getAttribute ? (tr.getAttribute('data-sid') || '') : '';
 			const id = tr.id || '';
 			const fp = vals.slice(0, 3).join('\0');
-			/* numeric-first tables (Startup priority, Processes PID): promote name */
-			const numericLead = vals.length > 1 && /^\d+$/.test(vals[0]);
-			const title = numericLead ? vals[1] : vals[0];
-			const rest = numericLead ? [ vals[0] ].concat(vals.slice(2)) : vals.slice(1);
+			/* rows that lead with a number (Startup priority, Processes PID) go
+			   by their rarest word: the command, not the owner "root" */
+			let title = vals[0];
+			if (/^\d+$/.test(title)) {
+				for (const v of vals)
+					if (/\p{L}/u.test(v) && (title === vals[0] || times.get(v) < times.get(title))) title = v;
+			}
+			const rest = vals.filter(v => v !== title);
 			pushEntry(title, rest.slice(0, 2).join(' · '), rest.slice(2).join(' '), () => {
 				const live = findLiveRow(tr, sid, id, fp);
 				if (live) this.highlightJump(live);
