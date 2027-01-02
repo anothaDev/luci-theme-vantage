@@ -631,19 +631,22 @@ return baseclass.extend({
 	   carries it, so that rates() starts a host over where that clock
 	   went back (the router started again) */
 	trafficHosts: function(reply) {
-		var r = obj(reply), counters = Object.create(null);
+		var r = obj(reply), counters = Object.create(null), conns = Object.create(null);
 		if (!finite(r.at) || !Array.isArray(r.hosts)) return null;
 		r.hosts.slice(0, MAX_TRAFFIC_HOSTS).forEach(function(h) {
 			h = obj(h);
 			var mac = typeof h.mac === 'string' ? names.normMac(h.mac) : null;
-			if (mac && !own(counters, mac) && finite(h.rx) && finite(h.tx) && h.rx >= 0 && h.tx >= 0) counters[mac] = { rx: h.rx, tx: h.tx, at: r.at };
+			if (mac && !own(counters, mac) && finite(h.rx) && finite(h.tx) && h.rx >= 0 && h.tx >= 0) {
+				counters[mac] = { rx: h.rx, tx: h.tx, at: r.at };
+				if (finite(h.conns) && h.conns >= 0 && h.conns <= 16384 && h.conns % 1 === 0) conns[mac] = h.conns;
+			}
 		});
 		var n = function(v) { return finite(v) && v > 0 ? Math.floor(v) : 0; };
 		return {
 			at: r.at, every: finite(r.every) && r.every >= 1000 ? r.every : 5000,
 			acct: r.acct === true ? true : r.acct === false ? false : null,
 			partial: r.partial === 'entries' || r.partial === 'time' ? r.partial : false,
-			hw: n(r.hw), zeroed: n(r.zeroed), counters: counters
+			hw: n(r.hw), zeroed: n(r.zeroed), counters: counters, conns: conns
 		};
 	},
 

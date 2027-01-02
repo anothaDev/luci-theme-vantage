@@ -327,7 +327,7 @@ test('replay server: --traffic answers luci.vantage.traffic hosts for the wired 
 		assert.equal(r.result[0], 0);
 		const a = r.result[1];
 		assert.deepEqual(a.hosts.map(h => h.mac), wired, 'the wired hosts the replay lists');
-		for (const h of a.hosts) assert.deepEqual(Object.keys(h), [ 'mac', 'rx', 'tx' ]);
+		for (const h of a.hosts) assert.deepEqual(Object.keys(h), [ 'mac', 'rx', 'tx', 'conns' ]);
 		assert.deepEqual([ a.acct, a.every, a.partial, a.at % 5000 ], [ true, 5000, false, 0 ]);
 		assert.ok(a.hosts.every(h => /^00:00:5e:00:53:[0-9a-f]{2}$|^02:00:5e:/.test(h.mac)), 'documentation MACs');
 		/* not without the login */

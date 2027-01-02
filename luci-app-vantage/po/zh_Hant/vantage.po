@@ -796,6 +796,7 @@ msgstr "存取點"
 msgid "Active"
 msgstr "活動"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Active connections"
 msgstr "使用中的連線"
@@ -1535,6 +1536,7 @@ msgstr "來自裝置：%s"
 msgid "From network"
 msgstr "來自網路"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From part of the connection table: reading all of it took too long"
 msgstr "僅來自部分連線表：讀取整份連線表耗時過久"
@@ -3916,6 +3918,10 @@ msgstr "任何區域（預設策略）"
 msgctxt "vantage-icon"
 msgid "ap"
 msgstr "存取點"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "at least %s"
+msgstr "至少 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"

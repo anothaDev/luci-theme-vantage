@@ -140,8 +140,9 @@ add-ons to it) plus offline tooling. No npm, no
    nothing and writes only its counters' state in
    `/var/run/vantage-traffic` (root's, 0700, files 0600): its plugin's
    reads and writes are listed line by line in `test_acl_policy.js`, its
-   answer holds MACs and byte counts only, and its one call is its own
-   group's; the dashboard's groups grant nothing of it. The Tailscale
+   answer holds MACs, byte counts and how many connections each device
+   has, never an address, port or destination, and its one call is its
+   own group's; the dashboard's groups grant nothing of it. The Tailscale
    add-on (`luci-app-vantage-tailscale`) runs nothing and writes
    nothing: its service runs as root, procd's default, as OpenWrt's other
    services do, and publishes `vantage.tile.tailnet` without a rule of

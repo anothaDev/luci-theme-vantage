@@ -65,7 +65,8 @@ function answer(hosts, ms, every) {
 		const seed = seedOf(mac), r = hash01(seed, 7);
 		/* a fifth idle; the rest from 8 kbit/s to about 12 Mbit/s to the host */
 		const down = r < 0.2 ? 0 : 8e3 * Math.pow(10, 3.2 * hash01(seed, 11));
-		out.push({ mac, rx: 4e6 + bytes(down / 8, seed, t), tx: 3e7 + bytes(down, seed + 1, t) });
+		const conns = down > 0 ? Math.max(1, Math.round(4 + 40 * hash01(seed, 19))) : 0;
+		out.push({ mac, rx: 4e6 + bytes(down / 8, seed, t), tx: 3e7 + bytes(down, seed + 1, t), conns });
 	}
 	out.sort((a, b) => a.mac < b.mac ? -1 : 1);
 	return { v: 1, at, took: 4, every, slow: false, low: every === 30000, acct: true, entries: 24 * out.length + 40, partial: false,

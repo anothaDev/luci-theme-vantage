@@ -402,6 +402,7 @@ var METHODS = {
 		/* a paired access point's station is in no warning here (isWeak) */
 		if (c.ap) quietRow = '';
 		var radio = this.m.radios.filter(function(x) { return x.id === c.radio; })[0];
+		var conns = this.hostConns(c.mac);
 
 		var title = this.drawerWho(c);
 
@@ -477,6 +478,7 @@ var METHODS = {
 				c.vlanIf ? [ kv(_('Interface'), c.vlanIf) ] : [], [
 				kv(_('Connected for'), c.gone ? fmt.DASH : fmt.duration(c.connected)),
 				kv(_('Last activity', 'vantage'), c.inactive == null || c.gone ? fmt.DASH : fmt.ago(c.inactive)),
+				!c.gone && conns != null ? kv(_('Active connections'), this.connsText(conns)) : '',
 				kv(_('Seen since'), c.firstSeen ? (c.isNew ? _('%s (new this session)').format(new Date(c.firstSeen).toLocaleTimeString()) : _('before this page opened')) : fmt.DASH)
 			])) ]),
 			this.recentMovesSection(c, false),
@@ -507,6 +509,7 @@ var METHODS = {
 		var self = this, r = this.listRate(c), shared = c.shared ? this.st.devRates[c.port] : null;
 		var theirs = this.theirs(c), ours = c.shared && !!r && !theirs;
 		var counting = this.st.traffic;
+		var conns = this.hostConns(c.mac);
 		var title = this.drawerWho(c);
 		var rename = this.el.renameBtn = this.canWrite ? E('button', { 'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'click': function() { self.startRename(c); } }, [ icon('pencil'), E('span', {}, [ c.alias ? _('Rename', 'vantage') : _('Name this device') ]) ]) : '';
 		var speed = c.speed ? model.speedLabel(c.speed) : fmt.DASH;
@@ -543,6 +546,7 @@ var METHODS = {
 					shared ? E('small', {}, [ _('the port in total: %s').format('↓ ' + fmt.bits(shared.tx) + ' · ↑ ' + fmt.bits(shared.rx)) ]) : ''
 				]) : r ?'↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : _('measuring')),
 				kv(_('Network'), [ c.network || c.bridge || fmt.DASH, c.vlan != null ? E('small', {}, [ _('VLAN %d').format(c.vlan) ]) : '' ]),
+				conns != null ? kv(_('Active connections'), this.connsText(conns)) : '',
 				kv(_('Last heard'), c.seen == null ? _('static entry') : fmt.ago(c.seen * 1000))
 			].concat(c.behind ? [ kv(_('Access point'), [ sens(c.behind.name), E('small', {}, [ _('its port %s').format(c.behind.port) ]), alsoLine(c.behind) ]) ] : [])) ]),
 			this.recentMovesSection(c, true),
@@ -618,6 +622,17 @@ var METHODS = {
 				]);
 			})) : E('p', { 'class': 'vt-dmove-empty vt-muted' }, [ _('No moves recorded in the last 30 minutes.') ])
 		], 'vt-dmoves');
+	},
+
+	hostConns: function(mac) {
+		var t = this.st && this.st.traffic && this.st.traffic.conns;
+		if (!t || !mac || !Object.prototype.hasOwnProperty.call(t, mac)) return null;
+		return t[mac];
+	},
+
+	/* a read that was cut short saw only some of them */
+	connsText: function(n) {
+		return this.st.traffic.partial ? [ _('at least %s').format(fmt.count(n)), E('small', {}, [ _('From part of the connection table: reading all of it took too long') ]) ] : fmt.count(n);
 	},
 
 	sourceText: function(c) {
