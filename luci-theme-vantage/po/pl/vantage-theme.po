@@ -17,6 +17,22 @@ msgstr "Rodzina „%h”, tabela „%h”"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
+msgid "%d chain"
+msgid_plural "%d chains"
+msgstr[0] "%d łańcuch"
+msgstr[1] "%d łańcuchy"
+msgstr[2] "%d łańcuchów"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "%d matching rule"
+msgid_plural "%d matching rules"
+msgstr[0] "%d pasująca reguła"
+msgstr[1] "%d pasujące reguły"
+msgstr[2] "%d pasujących reguł"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
 msgid "%d more chain at this hook"
 msgid_plural "%d more chains at this hook"
 msgstr[0] "%d kolejny łańcuch w tym punkcie zaczepienia"
@@ -111,6 +127,11 @@ msgstr "Akcje"
 msgctxt "vantage-theme"
 msgid "Active"
 msgstr "Aktywny"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Active traffic in chain: %.1000mPackets, %.1024mBytes"
+msgstr "Ruch w łańcuchu: %.1000mPakietów, %.1024mBajtów"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -251,6 +272,11 @@ msgstr "Sprawdź aktualizacje"
 msgid "Checking…"
 msgstr "Sprawdzanie…"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Clear filter"
+msgstr "Wyczyść filtr"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Client rates"
 msgstr "Odświeżanie klientów"
@@ -383,6 +409,11 @@ msgstr "Porzuć: polityka %s"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
+msgid "Drops & rejects"
+msgstr "Porzucanie i odrzucanie"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr "Porzuca niedopasowane"
 
@@ -436,6 +467,16 @@ msgstr "Pliki"
 msgctxt "vantage-theme"
 msgid "Filter"
 msgstr "Filtr"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Filter firewall rules"
+msgstr "Filtruj reguły zapory sieciowej"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Filter rules by comment, chain, port, address…"
+msgstr "Filtruj reguły wg komentarza, łańcucha, portu, adresu…"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -697,6 +738,11 @@ msgctxt "vantage-theme"
 msgid "Match Tags"
 msgstr "Dopasowanie tagów"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Matched only"
+msgstr "Tylko z trafieniami"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Memory"
 msgstr "Pamięć"
@@ -751,9 +797,19 @@ msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "Następna reguła"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "No firewall rules match this filter"
+msgstr "Żadna reguła zapory sieciowej nie pasuje do tego filtra"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
 msgstr "Brak pasujących stron"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "No matching rules"
+msgstr "Brak pasujących reguł"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"

@@ -17,6 +17,18 @@ msgstr "「%h」表「%h」"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
+msgid "%d chain"
+msgid_plural "%d chains"
+msgstr[0] "%d 條鏈"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "%d matching rule"
+msgid_plural "%d matching rules"
+msgstr[0] "%d 條符合的規則"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
 msgid "%d more chain at this hook"
 msgid_plural "%d more chains at this hook"
 msgstr[0] "此掛鉤還有 %d 條鏈"
@@ -105,6 +117,11 @@ msgstr "動作"
 msgctxt "vantage-theme"
 msgid "Active"
 msgstr "正常"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Active traffic in chain: %.1000mPackets, %.1024mBytes"
+msgstr "鏈中的流量：%.1000mPackets, %.1024mBytes"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
@@ -245,6 +262,11 @@ msgstr "檢查更新"
 msgid "Checking…"
 msgstr "檢查中…"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Clear filter"
+msgstr "清除篩選"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Client rates"
 msgstr "用戶端速率"
@@ -377,6 +399,11 @@ msgstr "丟棄：%s 策略"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
+msgid "Drops & rejects"
+msgstr "丟棄與拒絕"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr "丟棄未符合的流量"
 
@@ -430,6 +457,16 @@ msgstr "檔案"
 msgctxt "vantage-theme"
 msgid "Filter"
 msgstr "篩選"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Filter firewall rules"
+msgstr "篩選防火牆規則"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Filter rules by comment, chain, port, address…"
+msgstr "依註解、鏈、連接埠、位址篩選規則…"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -691,6 +728,11 @@ msgctxt "vantage-theme"
 msgid "Match Tags"
 msgstr "符合標籤"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Matched only"
+msgstr "僅顯示有命中的"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Memory"
 msgstr "記憶體"
@@ -745,9 +787,19 @@ msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr "下一條規則"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "No firewall rules match this filter"
+msgstr "沒有符合此篩選條件的防火牆規則"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
 msgstr "沒有符合的頁面"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "No matching rules"
+msgstr "沒有符合的規則"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
