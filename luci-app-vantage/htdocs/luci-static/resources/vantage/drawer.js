@@ -756,7 +756,8 @@ var METHODS = {
 			if (self.ui.drawer !== d) return;
 			d.watch = start ? { after: Date.now() } : null;
 			var age = self.lastRaw && Date.now() - self.lastRaw.at;
-			if (start && !self.st.interrupted && age >= 0 && age <= kit.gapMs()) self.sampleDrawer();
+			/* An swconfig result can predate this dashboard poll by many seconds. */
+			if (start && !p.sw && !self.st.interrupted && age >= 0 && age <= kit.gapMs()) self.sampleDrawer();
 			self.paintDrawer();
 			if (start) kit.revealReading(self.el.drawerBody.querySelector('.vt-port-watch'));
 		}

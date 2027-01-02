@@ -205,37 +205,48 @@ test('an active port watch never spans a hidden tab or a reply already in flight
 	assert.match(body.querySelector('.vt-port-watch').textContent, /\+1 in/);
 }));
 
+function switchPoll(t, report, speed) {
+	const raw = portPoll(t);
+	raw.devs = { 'eth0.1': { devtype: 'vlan' } };
+	raw.switches = { 'eth0.1': { name: 'switch0', vlan: 1, ports: [ { num: 3 } ] } };
+	raw.switchRead = { switch0: T + report * 1000 };
+	raw.switchState = { switch0: [ { port: 3, link: true, speed } ] };
+	return raw;
+}
+
+test('a click between dashboard polls cannot sample an earlier switch reply immediately', () => dashboard(({ v, read, show }) => {
+	const sample = (t, report, speed) => read(switchPoll(t, report, speed));
+	sample(10, 0, 1000);
+	const body = show('port', 'switch0 3');
+	const now = Date.now;
+	Date.now = () => T + 12000;
+	click(body, 'Watch port');
+	Date.now = now;
+	assert.equal(v.ui.drawer.watch.since, undefined);
+	sample(15, 0, 1000);
+	sample(30, 30, 100);
+	assert.equal(v.ui.drawer.watch.since, T + 30000);
+	assert.equal(v.ui.drawer.watch.changes, null);
+}));
+
 test('a switch report from before a pause cannot become the new baseline', () => dashboard(({ v, read, show }) => {
-	function sample(t, report, speed) {
-		const raw = portPoll(t);
-		raw.devs = { 'eth0.1': { devtype: 'vlan' } };
-		raw.switches = { 'eth0.1': { name: 'switch0', vlan: 1, ports: [ { num: 3 } ] } };
-		raw.switchRead = { switch0: T + report * 1000 };
-		raw.switchState = { switch0: [ { port: 3, link: true, speed } ] };
-		return raw;
-	}
-	read(sample(0, 0, 1000));
+	read(switchPoll(0, 0, 1000));
 	const body = show('port', 'switch0 3');
 	click(body, 'Watch port');
-	read(sample(5, 0, 1000));
+	read(switchPoll(5, 0, 1000));
 	v.interruptReadings();
-	for (let t = 10; t < 30; t += 5) read(sample(t, 0, 1000));
-	read(sample(30, 30, 100));
+	for (let t = 10; t < 30; t += 5) read(switchPoll(t, 0, 1000));
+	read(switchPoll(30, 30, 100));
 	assert.equal(v.ui.drawer.watch.changes, null, 'the first new report only establishes the baseline');
 	assert.equal(v.ui.drawer.watch.since, T + 30000);
-	for (let t = 35; t < 60; t += 5) read(sample(t, 30, 100));
-	read(sample(60, 60, 1000));
+	for (let t = 35; t < 60; t += 5) read(switchPoll(t, 30, 100));
+	read(switchPoll(60, 60, 1000));
 	assert.equal(v.ui.drawer.watch.changes, 1);
 	assert.match(body.querySelector('.vt-port-watch').textContent, /100 Mbit\/s → 1 Gbit\/s/);
 }));
 
 test('starting or restarting between switch reports ignores the cached speed', () => dashboard(({ v, read, show }) => {
-	function sample(t, report, speed) {
-		read({ ...portPoll(t), devs: { 'eth0.1': { devtype: 'vlan' } },
-			switches: { 'eth0.1': { name: 'switch0', vlan: 1, ports: [ { num: 3 } ] } },
-			switchRead: { switch0: T + report * 1000 },
-			switchState: { switch0: [ { port: 3, link: true, speed } ] } });
-	}
+	const sample = (t, report, speed) => read(switchPoll(t, report, speed));
 	sample(10, 0, 1000);
 	const body = show('port', 'switch0 3');
 	click(body, 'Watch port');
