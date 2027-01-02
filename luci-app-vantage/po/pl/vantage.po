@@ -802,6 +802,11 @@ msgstr "B/s"
 msgid "BSSID"
 msgstr "BSSID"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
+msgid "Back to live"
+msgstr "Wróć do widoku na żywo"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "Back to the client"
@@ -827,6 +832,10 @@ msgstr "Krótkie zmiany stanu łącza między pomiarami mogą zostać pominięte
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
 msgstr "Wygenerowano lokalnie z danych już załadowanych na tej stronie. Pomija adresy, SSID, nazwy, szczegóły błędów i teksty dostawców; dane ukryte przez uprawnienia są oznaczone jako niedostępne."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Busiest client links"
+msgstr "Najbardziej obciążone łącza klientów"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Busiest radio: %s of Wi-Fi traffic"
 msgstr "Najbardziej obciążone radio: %s ruchu Wi-Fi"
@@ -850,6 +859,7 @@ msgstr[2] "Zajęty; obciążenie %s na %d rdzeniach; zobacz najaktywniejsze proc
 msgid "By network"
 msgstr "Według sieci"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -898,6 +908,7 @@ msgstr "Przyczyna"
 msgid "Centre frequency"
 msgstr "Częstotliwość środkowa"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ch %d"
@@ -933,6 +944,10 @@ msgstr "Sprawdź, jakie urządzenia mają dostęp do strefy źródłowej, zanim 
 msgctxt "vantage"
 msgid "Clear filter"
 msgstr "Wyczyść filtr"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Client links include local transfers. Internet usage can differ."
+msgstr "Ruch na łączach klientów obejmuje też transfery lokalne. Wykorzystanie internetu może być inne."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1589,6 +1604,11 @@ msgstr "Wejście"
 msgid "Input on %s is set to accept"
 msgstr "Wejście na %s jest ustawione na akceptację"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
+msgid "Inspect"
+msgstr "Sprawdź"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Interface"
@@ -1840,6 +1860,10 @@ msgstr "Poszerz %s"
 msgid "Mbit/s"
 msgstr "Mbit/s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Measured links were idle"
+msgstr "Na mierzonych łączach nie było ruchu"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Measured peers · %d"
 msgstr "Inni klienci z pomiarem · %d"
@@ -2062,6 +2086,10 @@ msgstr "Brak aktualnego raportu"
 msgid "No handshake yet"
 msgstr "Brak uzgodnienia (handshake)"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "No individual link readings"
+msgstr "Brak pomiarów dla poszczególnych łączy"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No interface with a route"
 msgstr "Brak interfejsu z trasą"
@@ -2116,6 +2144,10 @@ msgstr "Nie oznaczono jeszcze żadnego pomieszczenia."
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "No rule or port forward opens anything; the warnings above say what does."
 msgstr "Żadna reguła ani przekierowanie portów niczego nie otwiera; powyższe ostrzeżenia mówią, co otwiera."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "No samples at this time"
+msgstr "Brak pomiarów w tej chwili na wykresie"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "No signal"
@@ -3147,8 +3179,8 @@ msgid "Throughput chart"
 msgstr "Wykres przepustowości"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
-msgid "Throughput per link; arrow keys read the values over time"
-msgstr "Przepustowość dla każdego łącza; strzałki pozwalają odczytać wartości w czasie"
+msgid "Throughput per link. Select a point or use the arrow keys to inspect it. Escape returns to live."
+msgstr "Przepustowość poszczególnych łączy. Wybierz punkt lub użyj klawiszy strzałek. Escape przywraca widok na żywo."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
@@ -3290,6 +3322,10 @@ msgstr "Łącze Uplink"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "Uplink %s"
 msgstr "Łącze Uplink %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Uplink changed"
+msgstr "Zmiana łącza Uplink"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -4085,6 +4121,9 @@ msgstr "strefy %s i %s, jeśli dzielą urządzenie"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d min"
+
+#~ msgid "Throughput per link; arrow keys read the values over time"
+#~ msgstr "Przepustowość dla każdego łącza; strzałki pozwalają odczytać wartości w czasie"
 
 #~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
 #~ msgstr "Pulpit Vantage: status tylko do odczytu urządzenia, uplinku, radia, stacji, czujników temperatury, awarii jądra (pstore), hostów przewodowych, portów switcha, tras domyślnych, stanu dozwolonych pakietów proxy (luci.vantage proxies) oraz liczników portów"
