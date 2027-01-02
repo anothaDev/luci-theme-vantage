@@ -1054,6 +1054,41 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Port watch (${theme}): readings on a phone`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?scenario=router&text=125&theme=' + theme);
+			await waitReady(page);
+			const port = await page.evaluate(async () => {
+				const doc = document, watch = () => doc.querySelector('[data-tool="watch"]');
+				Array.from(doc.querySelectorAll('.vt-port')).find(n => n.querySelector('.vt-port-name').textContent === 'lan2').click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				watch().focus();
+				watch().click();
+				const waiting = doc.querySelector('.vt-port-watch').textContent;
+				await window.__vantageTriggerPoll();
+				const panel = doc.querySelector('.vt-port-watch');
+				const result = { waiting, measured: panel.textContent, focus: doc.activeElement === watch(),
+					controls: Array.from(doc.querySelectorAll('.vt-tools button')).map(n => n.getBoundingClientRect().height),
+					overflow: panel.scrollWidth - panel.clientWidth };
+				doc.querySelector('[data-tool="restart"]').click();
+				result.restarted = doc.querySelector('.vt-port-watch').textContent;
+				doc.querySelector('.vt-drawer-close').click();
+				return result;
+			});
+			assert.match(port.waiting, /Waiting for the next reading/);
+			assert.match(port.measured, /\+0 in · \+0 out/);
+			assert.match(port.measured, /Collisions—/, 'an absent field is unknown');
+			assert.equal(port.focus, true);
+			assert.equal(port.controls.length, 2);
+			assert.ok(port.controls.every(h => h >= 44), 'watch controls must be reachable on touch screens');
+			assert.ok(port.overflow <= 1);
+			assert.match(port.restarted, /Waiting for the next reading/);
+			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('wired-only router (?scenario=wired, payload-free [0] wireless reply): shows wired layout, lan + wg0 on path, and no incomplete warning (#265, #271)', async () => {
 		const page = await driver.newPage({ viewport: { width: 1280, height: 900 } });
 		try {

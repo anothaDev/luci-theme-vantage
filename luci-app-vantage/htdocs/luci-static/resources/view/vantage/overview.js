@@ -1600,10 +1600,10 @@ return view.extend(Object.assign({
 				    !(swState[n] && asked - swState[n].at < SWITCH_MS)) due.push(n);
 			});
 			due.slice(0, 4).forEach(function(n) {
-				swState[n] = { at: asked, ports: swState[n] ? swState[n].ports : null };
+				swState[n] = { at: asked, read: swState[n] && swState[n].read, ports: swState[n] ? swState[n].ports : null };
 				L.resolveDefault(callSwitchPorts(n), null).then(function(v) {
 					/* no ports (an error, an unknown switch): not known, not down */
-					swState[n] = { at: asked, ports: v && Array.isArray(v.result) && v.result.length ? v.result : null };
+					swState[n] = { at: asked, read: asked, ports: v && Array.isArray(v.result) && v.result.length ? v.result : null };
 				});
 			});
 			/* the interfaces hostapd made for a network's VLANs (#164): iwinfo
@@ -1725,13 +1725,13 @@ return view.extend(Object.assign({
 					var h = hapdStatus[ifn];
 					if (h && typeof h.bssid === 'string' && h.bssid) self.hapdBss[ifn] = true;
 				});
-				var switchState = Object.create(null);
-				Object.keys(swState).forEach(function(n) { switchState[n] = swState[n].ports; });
+				var switchState = Object.create(null), switchRead = Object.create(null);
+				Object.keys(swState).forEach(function(n) { switchState[n] = swState[n].ports; switchRead[n] = swState[n].read; });
 				var wiredPartial = !wiredRead || wiredReply.truncated === true || !Array.isArray(r[2]) || !record(r[3]);
 				var raw = { info: info, lost: lost, stat: r[1] || '', ifaces: r[2] || [], devs: r[3] || {}, wifi: wifiDevs, hints: self.hintsCache || {},
 					wifiMissing: wifiMissing, wiredPartial: wiredPartial, clientsPartial: wifiMissing || wiredPartial, thermal: r[6] || [],
 					fdb: Array.isArray(wiredReply.hosts) ? wiredReply.hosts : [], neigh: neigh, fdbCrowded: wiredReply.crowded === true, wiredOk: switches === wiredReply.switches, switches: switches, switchState: switchState,
-					routes: routes, offload: offload, proxies: self.proxiesCache || null,
+					switchRead: switchRead, routes: routes, offload: offload, proxies: self.proxiesCache || null,
 					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started, order: order };
 				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) {
@@ -2068,6 +2068,8 @@ return view.extend(Object.assign({
 			var r = st.staRates[c.mac];
 			series.push(h, [ sample ? sample.chart : at, c.signal != null ? -c.signal : NaN, r ? r.tx : NaN, r ? r.rx : NaN ], 10 * 60 * 1000, 150);
 		});
+		var beforePause = st.interrupted && raw.started < st.interrupted && now >= st.interrupted;
+		var observed = !beforePause && !st.paused && !raw.lost && !(typeof document !== 'undefined' && document.hidden);
 		/* shown from here on: the client lane's rates where it rates (the
 		   sums and histories above keep this poll's) */
 		this.overRates(m);
@@ -2100,8 +2102,23 @@ return view.extend(Object.assign({
 		st.talkers = this.talkers(m);
 		this.m = m;
 		this.lastRaw = raw;
+		if (observed) {
+			st.interrupted = null;
+			this.sampleDrawer();
+		}
 		this.resolveMore(m);
 		return m;
+	},
+
+	/* A short outage can fit inside the normal sampling interval. Never
+	   attribute changes across it to the next visible full poll. */
+	interruptReadings: function() {
+		this.st.interrupted = Date.now();
+		var d = this.ui && this.ui.drawer;
+		if (d && d.watch) {
+			d.watch = { reset: true, after: this.st.interrupted };
+			if (!document.hidden) this.paintDrawer();
+		}
 	},
 
 	/* the part of a poll that lasts (ingest): who is there, and the
@@ -2786,6 +2803,7 @@ return view.extend(Object.assign({
 			(!this.st.chip || this.st.chip.since >= last.at);
 		function lost(err) {
 			self.st.lastErr = err;
+			self.interruptReadings();
 			self.paintLive();
 			if (self.walkPoll) self.walkPoll(null);
 		}
@@ -2915,14 +2933,18 @@ return view.extend(Object.assign({
 		this.watchStore();
 		document.addEventListener('visibilitychange', function() {
 			/* the tab shown again: someone is looking */
-			if (!document.hidden) self.inputAt = Date.now();
+			if (!document.hidden) {
+				self.inputAt = Date.now();
+				if (self.st.interrupted) self.interruptReadings();
+			}
+			else self.interruptReadings();
 			if (self.walkHidden) self.walkHidden(document.hidden);
 			if (!document.hidden && self.st.paused && poll.active()) self.refresh();
 			else self.paintLive();
 		});
 		/* LuCI's refresh paused or resumed from its indicator; on resume
 		   CPU starts over, rather than read as the average over the pause */
-		document.addEventListener('poll-stop', function() { window.setTimeout(function() { self.paintLive(); }, 0); });
+		document.addEventListener('poll-stop', function() { self.interruptReadings(); window.setTimeout(function() { self.paintLive(); }, 0); });
 		document.addEventListener('poll-start', function() { self.st.stat = null; self.paintLive(); });
 		document.addEventListener('keydown', L.bind(this.handleKey, this));
 		window.setInterval(function() { self.paintLive(); }, 1000);

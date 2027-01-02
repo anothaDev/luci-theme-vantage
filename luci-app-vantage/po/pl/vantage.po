@@ -807,6 +807,10 @@ msgid "Behind %s, its port %s"
 msgstr "Za %s, jego port %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Brief link changes between polls may be missed. A dash means unavailable."
+msgstr "Krótkie zmiany stanu łącza między pomiarami mogą zostać pominięte. Kreska oznacza brak danych."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
 msgstr "Wygenerowano lokalnie z danych już załadowanych na tej stronie. Pomija adresy, SSID, nazwy, szczegóły błędów i teksty dostawców; dane ukryte przez uprawnienia są oznaczone jako niedostępne."
 
@@ -892,6 +896,10 @@ msgid "Ch %d · %d MHz"
 msgstr "Kanał %d · %d MHz"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Changes over %s"
+msgstr "Zmiany w ciągu %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Channel"
 msgstr "Kanał"
@@ -934,6 +942,11 @@ msgstr "Klienci na tym radiu"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Close"
 msgstr "Zamknij"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Collisions"
+msgstr "Kolizje"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1210,6 +1223,11 @@ msgstr "Enhanced Open (OWE)"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Error"
 msgstr "Błąd"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Errors"
+msgstr "Błędy"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1635,6 +1653,11 @@ msgid "Last address"
 msgstr "Ostatni adres"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Last change"
+msgstr "Ostatnia zmiana"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Last crash"
 msgstr "Ostatnia awaria"
 
@@ -1675,6 +1698,11 @@ msgstr "Starszy typ"
 msgctxt "vantage"
 msgid "Link"
 msgstr "Łącze"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Link changes"
+msgstr "Zmiany stanu łącza"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Link rate"
@@ -1924,6 +1952,10 @@ msgstr "Sieci: %s"
 msgctxt "vantage"
 msgid "New"
 msgstr "Nowy"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "New baseline after a reset or gap"
+msgstr "Nowy punkt odniesienia po wyzerowaniu licznika lub przerwie w pomiarach"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "New walk"
@@ -2346,6 +2378,11 @@ msgstr "Nazwa portu"
 msgid "Port total: %s"
 msgstr "Razem na porcie: %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Port watch"
+msgstr "Monitorowanie portu"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ports"
@@ -2508,6 +2545,11 @@ msgstr "Resetuj"
 msgctxt "vantage"
 msgid "Restart"
 msgstr "Restart"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Restart watch"
+msgstr "Zacznij pomiar od nowa"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Restarted after a crash: %s"
@@ -2761,6 +2803,11 @@ msgstr "Stacje pojawią się tutaj, gdy tylko połączą się z jednym z SSID."
 msgid "Status"
 msgstr "Status"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Stop watching"
+msgstr "Zakończ monitorowanie"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Storage"
@@ -2997,6 +3044,10 @@ msgstr "Ta konfiguracja wykracza poza zakres sprawdzany przez ten przegląd"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This station is not associated right now."
 msgstr "Ta stacja nie jest obecnie powiązana."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "This switch reports link changes only."
+msgstr "Ten przełącznik zgłasza tylko zmiany stanu łącza."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "This tab was in the background"
@@ -3357,6 +3408,10 @@ msgid "Waiting for its first report"
 msgstr "Oczekiwanie na pierwszy raport"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Waiting for the next reading"
+msgstr "Oczekiwanie na kolejny pomiar"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Walk test"
 msgstr "Test zasięgu"
 
@@ -3372,6 +3427,11 @@ msgstr "Ostrzeżenia"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Washing machine"
 msgstr "Pralka"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Watch port"
+msgstr "Monitoruj port"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Watchdog"
