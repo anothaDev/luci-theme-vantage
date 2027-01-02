@@ -223,11 +223,18 @@ return baseclass.extend({
 	   clients is idle, not a fault */
 	wifiHealth: function(model, out, quietMacs) {
 		var radios = model.radios || [], nSsid = (model.ssids || []).length;
-		var off = radios.filter(function(r) { return r.disabled; }), down = radios.filter(function(r) { return !r.disabled && !r.up; });
+		var dfs = radios.filter(function(r) { return !r.disabled && r.dfs && r.dfs.active; });
+		var off = radios.filter(function(r) { return r.disabled; }), down = radios.filter(function(r) { return !r.disabled && !r.up && !(r.dfs && r.dfs.active); });
 		var idle = (model.ssids || []).filter(function(s) { return s.up && !s.clients; });
 		if (!radios.length) out.push({ id: 'radios', level: 'info', title: _('Wi-Fi'), value: _('None'), reason: _('No radios reported'), detail: _('This device reports no radios'), page: PAGES.wireless });
 		else if (down.length) out.push({ id: 'radios', level: 'err', title: _('Wi-Fi'), value: fmt.N_(down.length, '%d radio down', '%d radios down').format(down.length), reason: _('%s is not up').format(down[0].bandLabel),
 			detail: _('%s (%s) is enabled but not up').format(down[0].id, down[0].bandLabel), page: PAGES.wireless });
+		/* a radio listening for radar during DFS CAC is not faulty: calm info state */
+		else if (dfs.length) out.push({ id: 'radios', level: 'info', title: _('Wi-Fi'), value: _('DFS check'),
+			reason: dfs[0].dfs.left > 0 ? _('%s · %s left').format(dfs[0].bandLabel, fmt.duration(dfs[0].dfs.left)) : _('%s checking channel').format(dfs[0].bandLabel),
+			detail: dfs[0].dfs.left > 0 ? _('%s (%s) is checking its DFS channel for radar (%s left)').format(dfs[0].id, dfs[0].bandLabel, fmt.duration(dfs[0].dfs.left))
+				: _('%s (%s) is checking its DFS channel for radar').format(dfs[0].id, dfs[0].bandLabel),
+			page: PAGES.wireless });
 		/* a radio switched off in the configuration is a choice, not a
 		   fault: shown, never tinted or counted as needing attention */
 		else if (off.length) out.push({ id: 'radios', level: 'info', title: _('Wi-Fi'), value: fmt.N_(off.length, '%d radio off', '%d radios off').format(off.length), reason: _('%s is disabled').format(off[0].bandLabel),
@@ -328,7 +335,16 @@ return baseclass.extend({
 		if (best > 0 && best < 20000 && active && s != null && s >= -70)
 			factors.push({ cost: 20, text: _('Low link rate %s despite good signal; interference or an old device').format(fmt.phyRate(best)), short: _('Low link rate for its signal') });
 
-		if (sent >= 200) {
+		var td = c.txDelta, dSent = td ? num(td.packets) + num(td.failed) : 0;
+		if (dSent >= 20) {
+			var dFail = num(td.failed) / dSent * 100;
+			var dRetry = num(td.retries) / Math.max(1, num(td.packets)) * 100;
+			if (dFail >= 10) factors.push({ cost: 25, text: _('%s of recent frames to the device fail; interference likely').format(fmt.pct(dFail)), short: _('%s of recent frames fail').format(fmt.pct(dFail)) });
+			else if (dFail >= 4) factors.push({ cost: 10, text: _('%s of recent frames to the device fail').format(fmt.pct(dFail)), short: _('%s of recent frames fail').format(fmt.pct(dFail)) });
+			else if (dRetry >= 30) factors.push({ cost: 20, text: _('High recent Wi-Fi retries (%s); interference or poor link').format(fmt.pct(dRetry)), short: _('%s recent retries').format(fmt.pct(dRetry)) });
+			else if (dRetry >= 15) factors.push({ cost: 10, text: _('Elevated recent Wi-Fi retries (%s)').format(fmt.pct(dRetry)), short: _('%s recent retries').format(fmt.pct(dRetry)) });
+		}
+		else if (sent >= 200) {
 			var fail = num(c.txFailed) / sent * 100;
 			if (fail >= 10) factors.push({ cost: 25, text: _('%s of frames to the device fail; interference likely').format(fmt.pct(fail)), short: _('%s of frames fail').format(fmt.pct(fail)) });
 			else if (fail >= 4) factors.push({ cost: 10, text: _('%s of frames to the device fail').format(fmt.pct(fail)), short: _('%s of frames fail').format(fmt.pct(fail)) });
@@ -457,7 +473,9 @@ return baseclass.extend({
 			var v = own(rates, r.id) ? num(rates[r.id].rx) + num(rates[r.id].tx) : 0;
 			var notes = [];
 			if (r.disabled) notes.push({ level: 'info', text: _('Radio is disabled') });
+			else if (r.dfs && r.dfs.active) notes.push({ level: 'info', text: r.dfs.left > 0 ? _('Checking DFS channel for radar (%s left)').format(fmt.duration(r.dfs.left)) : _('Checking DFS channel for radar') });
 			else if (!r.up) notes.push({ level: 'err', text: _('Radio is enabled but not up') });
+			if (r.dfs && r.dfs.radarFallback && r.channel) notes.push({ level: 'info', text: _('Operating on channel %d (configured channel %d, likely radar fallback)').format(r.channel, r.dfs.configuredChannel) });
 			if (top === r.id && sum > 0 && (radios.length > 1)) notes.push({ level: 'info', text: _('Busiest radio: %s of Wi-Fi traffic').format(fmt.pct(v / sum * 100)) });
 			if (r.legacy) notes.push({ level: 'info', text: r.legacy === 1 ? _('1 older device (Wi-Fi 4 or earlier) slows airtime') : _('%d older devices (Wi-Fi 4 or earlier) slow airtime').format(r.legacy) });
 			out[r.id] = { busiest: top === r.id && sum > 0, share: sum > 0 ? v / sum : 0, notes: notes };

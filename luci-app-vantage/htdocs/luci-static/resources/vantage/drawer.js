@@ -483,7 +483,14 @@ var METHODS = {
 			c.ap ? '' : this.section(_('Traffic'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('Downloaded', 'vantage'), fmt.bytes(c.txBytes)),
 				kv(_('Uploaded', 'vantage'), fmt.bytes(c.rxBytes)),
-				kv(_('Frames to device'), c.txPackets ? _('%s sent · %s retried · %s failed').format(fmt.count(c.txPackets), fmt.pct(c.txRetries / Math.max(1, c.txPackets) * 100, 1), fmt.pct(c.txFailed / Math.max(1, c.txPackets + c.txFailed) * 100, 1)) : fmt.DASH)
+				kv(_('Frames to device'), c.txPackets ? [
+					_('%s sent · %s retried · %s failed').format(fmt.count(c.txPackets), fmt.pct(c.txRetries / Math.max(1, c.txPackets) * 100, 1), fmt.pct(c.txFailed / Math.max(1, c.txPackets + c.txFailed) * 100, 1)),
+					c.txDelta && (c.txDelta.packets + c.txDelta.failed) >= 20 ? E('small', {}, [
+						_('recent: %s retried · %s failed').format(
+							fmt.pct(c.txDelta.retries / Math.max(1, c.txDelta.packets) * 100, 1),
+							fmt.pct(c.txDelta.failed / Math.max(1, c.txDelta.packets + c.txDelta.failed) * 100, 1))
+					]) : ''
+				] : fmt.DASH)
 			]) ]),
 			this.section(_('Identity', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('MAC address'), this.copyLine(c.macLabel), true),
@@ -768,6 +775,38 @@ var METHODS = {
 		if (!r) return { title: [ E('span', { 'class': 'vt-drawer-name' }, [ _('Unknown radio') ]) ], body: [ E('p', { 'class': 'vt-empty-inline' }, [ _('This radio is not reported any more.') ]) ] };
 		var rr = this.st.radioRates[r.id], ins = this.st.radioInsights[r.id] || { notes: [] };
 		var clients = this.m.clients.filter(function(c) { return c.radio === r.id && !c.peer; });
+		var cac = !!(r.dfs && r.dfs.active);
+		var statusVal = r.disabled ? _('Disabled')
+			: cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
+			: r.up ? _('Up', 'vantage') : _('Down', 'vantage');
+		var airtimeSection = '';
+		var ad = r.airtimeDetail;
+		if (ad && (ad.tx != null || ad.rx != null || ad.other != null)) {
+			var parts = [];
+			if (ad.tx != null) parts.push({ key: 'tx', label: _('Transmit', 'vantage'), pct: ad.tx });
+			if (ad.rx != null) parts.push({ key: 'rx', label: _('Receive', 'vantage'), pct: ad.rx });
+			if (ad.other != null) parts.push({ key: 'other', label: _('Other', 'vantage'), pct: ad.other });
+			parts.push({ key: 'free', label: _('Free', 'vantage'), pct: ad.free });
+			var seg = E('div', { 'class': 'vt-seg', 'role': 'img', 'aria-label': _('Channel airtime %s busy').format(fmt.pct(ad.busy)) }, parts.map(function(p) {
+				var el = E('span', { 'class': 'vt-seg-part vt-seg-' + p.key });
+				el.style.width = p.pct.toFixed(1) + '%';
+				return el;
+			}));
+			var leg = E('div', { 'class': 'vt-legend' }, parts.map(function(p) {
+				return E('span', { 'class': 'vt-legend-item' }, [
+					E('span', { 'class': 'vt-key vt-seg-' + p.key }),
+					E('span', {}, [ p.label ]),
+					E('b', { 'class': 'vt-tn' }, [ fmt.pct(p.pct) ])
+				]);
+			}));
+			airtimeSection = this.section(_('Channel airtime'), [
+				E('div', { 'class': 'vt-airtime' }, [
+					seg, leg,
+					ad.rx != null ? E('span', { 'class': 'vt-hint' }, [ _('With some drivers, Receive includes other networks on this channel') ]) : '',
+					ad.extBusy != null ? E('span', { 'class': 'vt-hint vt-tn' }, [ _('Extension channel busy: %s').format(fmt.pct(ad.extBusy)) ]) : ''
+				])
+			]);
+		}
 		return {
 			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('radio') ]), E('div', { 'class': 'vt-drawer-titles' }, [
 				E('div', { 'class': 'vt-drawer-name' }, [ r.bandLabel + ' · ' + (r.gen || r.id) ]),
@@ -780,14 +819,16 @@ var METHODS = {
 					E('div', { 'class': 'vt-dcard' }, [ E('div', { 'class': 'vt-dcard-label' }, [ _('Traffic') ]), E('div', { 'class': 'vt-dcard-value' }, [ rr ? fmt.bits(rr.tx + rr.rx) : fmt.DASH ]), E('div', { 'class': 'vt-dcard-sub vt-tn' }, [ rr ? '↓ ' + fmt.bits(rr.tx) + ' · ↑ ' + fmt.bits(rr.rx) : '' ]), sparkline(this.st.hist.net[r.id] || [], [ 2, 1 ], 0, 'vt-spark-' + (r.band || 'x'), { min: 1000, scale: bitsLabel, ceil: rateCeil }) ])
 				]),
 				ins.notes.length ? E('ul', { 'class': 'vt-notes' }, ins.notes.map(function(n) { return E('li', { 'class': 'vt-note vt-note-' + n.level }, [ icon(n.level === 'warn' ? 'warn' : 'info', 'vt-ico-sm'), E('span', {}, [ n.text ]) ]); })) : '',
+				airtimeSection,
 				this.section(_('Radio', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
-					kv(_('Status'), r.disabled ? _('Disabled') : r.up ? _('Up', 'vantage') : _('Down', 'vantage')),
+					kv(_('Status'), statusVal),
 					kv(_('Mode'), [ r.htmode || fmt.DASH, r.hwmodes ? E('small', {}, [ r.hwmodes ]) : '' ]),
 					kv(_('Centre frequency'), r.spectrum ? _('%d MHz (%d–%d MHz)').format(r.spectrum.centre, r.spectrum.lo, r.spectrum.hi) : fmt.DASH),
 					kv(_('Tx power'), r.txpower != null ? _('%s dBm').format(r.txpower) + (r.txpowerCfg != null && r.txpowerCfg !== r.txpower ? ' ' + _('(configured %d dBm, limited by regulatory rules)').format(r.txpowerCfg) : '') : fmt.DASH),
 					/* a placeholder from the driver says why there is none */
 					r.noise != null ? kv(_('Noise floor'), fmt.dbm(r.noise))
 						: r.noiseRaw != null ? kv(_('Noise floor'), E('span', { 'class': 'vt-muted' }, [ _('not reported (driver placeholder %s)').format(fmt.dbm(r.noiseRaw)) ])) : '',
+					!airtimeSection && r.airtime != null ? kv(_('Airtime'), fmt.pct(r.airtime)) : '',
 					kv(_('Country'), r.country || fmt.DASH)
 				]) ]),
 				this.section(_('Clients on this radio'), clients.length ? [ E('div', { 'class': 'vt-dlist' }, clients.map(function(c) {
