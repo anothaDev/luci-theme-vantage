@@ -1211,6 +1211,13 @@ percent smaller than the text around it so it looks the same size.
   layout hides the Clients tile, the rest of a port's hosts open in the
   details. A poll's rebuild keeps the keyboard on the same host's row
   (by its MAC), and Escape ends a name form from any of its controls.
+  **Watch port** (#417) measures changes from the latest full reading
+  while the drawer stays open. It preserves missing counters as unknown,
+  shows +0 for a steady count after two readings and records observed
+  link and speed changes. A swconfig port has link readings only. Brief
+  changes between polls can go unseen. A reset, source change, reboot
+  or gap starts a fresh interval. Restart watch changes only the
+  browser's baseline and leaves all device counters alone.
   An access
   point with one port has no tile: that port
   is on the path already, as the uplink's.

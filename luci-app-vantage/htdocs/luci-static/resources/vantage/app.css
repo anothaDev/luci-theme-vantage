@@ -1941,6 +1941,23 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-drawer-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: .875rem 1.25rem 1.75rem; display: flex; flex-direction: column; gap: 1rem; }
 .vt-app .vt-dactions { display: flex; align-items: center; justify-content: space-between; gap: .625rem; flex-wrap: wrap; }
 .vt-app .vt-dactions:has(> .vt-link:only-child) { justify-content: flex-end; }
+.vt-app .vt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.vt-app .vt-tools .vt-btn { min-height: var(--vt-ctl); height: auto; line-height: 1.3; padding-block: .375rem; white-space: normal; overflow-wrap: anywhere; }
+.vt-app .vt-tools .vt-btn[aria-expanded="true"] { border-color: var(--vt-accent-line); color: var(--vt-accent-text); }
+@container vt (width < 43.75rem) {
+	.vt-app .vt-tools .vt-btn { min-height: max(44px, var(--vt-ctl)); }
+}
+@media (pointer: coarse) {
+	.vt-app .vt-tools .vt-btn { min-height: max(44px, var(--vt-ctl)); }
+}
+.vt-app .vt-port-watch .vt-kvs { container-type: inline-size; }
+@container (width < 16rem) {
+	.vt-app .vt-probe.vt-port-watch .vt-kvs .vt-kv { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
+}
+.vt-app .vt-monitor { display: flex; flex-direction: column; gap: .625rem; }
+.vt-app .vt-probe { min-width: 0; padding: .875rem; border: 1px solid var(--vt-line); border-radius: var(--vt-r); background: var(--vt-surface-2); overflow-wrap: anywhere; }
+.vt-app .vt-probe .vt-hint { margin: .375rem 0 0; line-height: 1.45; }
+.vt-app .vt-probe .vt-kvs .vt-kv { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5rem; }
 .vt-app .vt-rename-slot:empty { display: none; }
 .vt-app .vt-banner { display: flex; align-items: center; gap: .5rem; padding: .5rem .625rem; border-radius: var(--vt-r-sm); font-size: var(--vt-fs-sm); }
 .vt-app .vt-banner-muted { background: var(--vt-surface-3); color: var(--vt-text-2); }

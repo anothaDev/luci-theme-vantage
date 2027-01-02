@@ -807,6 +807,10 @@ msgid "Behind %s, its port %s"
 msgstr "За %s, её порт %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Brief link changes between polls may be missed. A dash means unavailable."
+msgstr "Кратковременные изменения связи между опросами могут остаться незамеченными. Прочерк означает отсутствие данных."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
 msgstr "Сформировано локально из данных, уже загруженных на этой странице. Адреса, SSID, имена, подробности ошибок и тексты провайдеров исключены; данные, скрытые правами доступа, отмечены как недоступные."
 
@@ -892,6 +896,10 @@ msgid "Ch %d · %d MHz"
 msgstr "Канал %d · %d МГц"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Changes over %s"
+msgstr "Изменения за %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Channel"
 msgstr "Канал"
@@ -934,6 +942,11 @@ msgstr "Клиенты на этом радиомодуле"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Close"
 msgstr "Закрыть"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Collisions"
+msgstr "Коллизии"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1210,6 +1223,11 @@ msgstr "Enhanced Open (OWE)"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Error"
 msgstr "Ошибка"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Errors"
+msgstr "Ошибки"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1635,6 +1653,11 @@ msgid "Last address"
 msgstr "Последний адрес"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Last change"
+msgstr "Последнее изменение"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Last crash"
 msgstr "Последний сбой"
 
@@ -1675,6 +1698,11 @@ msgstr "Устаревшее"
 msgctxt "vantage"
 msgid "Link"
 msgstr "Канал"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Link changes"
+msgstr "Изменения связи"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Link rate"
@@ -1924,6 +1952,10 @@ msgstr "Сети: %s"
 msgctxt "vantage"
 msgid "New"
 msgstr "Новое"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "New baseline after a reset or gap"
+msgstr "Новая точка отсчёта после сброса или пропуска замеров"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "New walk"
@@ -2346,6 +2378,11 @@ msgstr "Имя порта"
 msgid "Port total: %s"
 msgstr "Порт всего: %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Port watch"
+msgstr "Наблюдение за портом"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ports"
@@ -2508,6 +2545,11 @@ msgstr "Сброс"
 msgctxt "vantage"
 msgid "Restart"
 msgstr "Перезапуск"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Restart watch"
+msgstr "Начать заново"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Restarted after a crash: %s"
@@ -2761,6 +2803,11 @@ msgstr "Станции появляются здесь, как только по
 msgid "Status"
 msgstr "Статус"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Stop watching"
+msgstr "Завершить наблюдение"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Storage"
@@ -2997,6 +3044,10 @@ msgstr "Эта конфигурация выходит за рамки пров�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This station is not associated right now."
 msgstr "Эта станция сейчас не подключена."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "This switch reports link changes only."
+msgstr "Коммутатор сообщает только об изменениях связи."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "This tab was in the background"
@@ -3357,6 +3408,10 @@ msgid "Waiting for its first report"
 msgstr "Ожидание первого отчёта"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Waiting for the next reading"
+msgstr "Ожидание следующего замера"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Walk test"
 msgstr "Тест покрытия"
 
@@ -3372,6 +3427,11 @@ msgstr "Предупреждения"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Washing machine"
 msgstr "Стиральная машина"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Watch port"
+msgstr "Наблюдать за портом"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Watchdog"
