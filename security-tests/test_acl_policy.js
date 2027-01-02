@@ -656,6 +656,7 @@ function checkPluginSource(src) {
 	assert.match(src, /^const BOARD = '\/etc\/board\.json';$/m);
 	assert.match(src, /^const PSTORE = '\/sys\/fs\/pstore';$/m);
 	assert.match(src, /^const OFFLOAD_REFCNT = '\/sys\/module\/nft_flow_offload\/refcnt';$/m);
+	assert.match(src, /^const CAKE_REFCNT = '\/sys\/module\/sch_cake\/refcnt';$/m);
 	assert.match(src, /^const INIT_DIR = '\/etc\/init\.d';$/m);
 	assert.match(src, /^const PROC_DIR = '\/proc';$/m);
 	assert.match(src, /^const PROXY_TMP = '\/tmp\/etc';$/m);
@@ -669,7 +670,7 @@ function checkPluginSource(src) {
 	assert.match(src, /^const RE_HWMON_LABEL = \/\^\[A-Za-z0-9 _\.:\\\/-\]\{1,40\}\$\/;$/m);
 	const fsCalls = [ ...src.matchAll(/\b(lsdir|readfile|access|stat)\(([^,)]*)/g) ].map(m => m[1] + '(' + m[2]);
 	assert.ok(fsCalls.length >= 20, 'found the fs calls');
-	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(HWMON$|lsdir\(HWMON \+ '\/' \+ h$|readfile\(HWMON \+ '\/' \+ h \+ '\/name'|readfile\(HWMON \+ '\/' \+ h \+ '\/' \+ f$|readfile\(HWMON \+ '\/' \+ h \+ '\/temp' \+ m\[1\] \+ '_label'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(OFFLOAD_REFCNT|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)'|lsdir\(PSTORE$|readfile\(PSTORE \+ '\/' \+ n$|stat\(PSTORE \+ '\/' \+ n|access\(INIT_DIR \+ '\/' \+ id|access\(PROXY_TMP \+ '\/' \+ id \+ '\/bin'|access\(PROXY_VAR \+ '\/' \+ id \+ '\/bin'|lsdir\(PROC_DIR$|readfile\(PROC_DIR \+ '\/' \+ entry \+ '\/cmdline')$/, c);
+	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(HWMON$|lsdir\(HWMON \+ '\/' \+ h$|readfile\(HWMON \+ '\/' \+ h \+ '\/name'|readfile\(HWMON \+ '\/' \+ h \+ '\/' \+ f$|readfile\(HWMON \+ '\/' \+ h \+ '\/temp' \+ m\[1\] \+ '_label'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\(OFFLOAD_REFCNT|readfile\(CAKE_REFCNT|readfile\(CONFIG_FILE|access\(CONFIG_OVERRIDE|access\(NET \+ '\/' \+ dev \+ '\/phy80211'|access\(NET \+ '\/' \+ d \+ '\/(brforward|phy80211)'|lsdir\(PSTORE$|readfile\(PSTORE \+ '\/' \+ n$|stat\(PSTORE \+ '\/' \+ n|access\(INIT_DIR \+ '\/' \+ id|access\(PROXY_TMP \+ '\/' \+ id \+ '\/bin'|access\(PROXY_VAR \+ '\/' \+ id \+ '\/bin'|lsdir\(PROC_DIR$|readfile\(PROC_DIR \+ '\/' \+ entry \+ '\/cmdline')$/, c);
 	/* pstore: only the dmesg records' names, at most MAX_RECORDS of them
 	   and PSTORE_MAX bytes each; stat only for the record's mtime */
 	assert.deepEqual([ ...src.matchAll(/^.*\b(PSTORE|stat)\b.*$/gm) ].map(m => m[0].trim()).filter(l => !l.startsWith('//')), [
@@ -728,7 +729,7 @@ function checkPluginSource(src) {
 	assert.ok(src.includes("\nfunction plain_dev(d) {\n\treturn !access(NET + '/' + d + '/brforward') && !access(NET + '/' + d + '/phy80211');\n}\n"), 'plain_dev() is its one line, whole');
 	/* each path constant only in its definition and those calls, so no
 	   `let BOARD = ...` can shadow one; board.json read up to BOARD_MAX */
-	for (const [ name, uses ] of [ [ 'THERMAL', 4 ], [ 'HWMON', 6 ], [ 'NET', 6 ], [ 'BOARD', 2 ], [ 'OFFLOAD_REFCNT', 2 ], [ 'INIT_DIR', 2 ], [ 'PROC_DIR', 3 ], [ 'PROXY_TMP', 3 ], [ 'PROXY_VAR', 3 ], [ 'PROXY_PROC_SERVICES', 2 ] ])
+	for (const [ name, uses ] of [ [ 'THERMAL', 4 ], [ 'HWMON', 6 ], [ 'NET', 6 ], [ 'BOARD', 2 ], [ 'OFFLOAD_REFCNT', 2 ], [ 'CAKE_REFCNT', 2 ], [ 'INIT_DIR', 2 ], [ 'PROC_DIR', 3 ], [ 'PROXY_TMP', 3 ], [ 'PROXY_VAR', 3 ], [ 'PROXY_PROC_SERVICES', 2 ] ])
 		assert.equal([ ...src.matchAll(new RegExp('\\b' + name + '\\b', 'g')) ].length, uses, `${name}: its definition and its ${uses - 1} fs calls${REWORD}`);
 	assert.match(src, /^const BOARD_MAX = 65536; /m);
 	assert.match(src, /\breadfile\(BOARD, BOARD_MAX\)/, 'board.json read with its bound');
@@ -737,19 +738,21 @@ function checkPluginSource(src) {
 	assert.match(src, /\breadfile\(HWMON \+ '\/' \+ h \+ '\/temp' \+ m\[1\] \+ '_label', 64\)/, 'hwmon label read with its bound');
 	assert.match(src, /\breadfile\(PROC_DIR \+ '\/' \+ entry \+ '\/cmdline', CMDLINE_MAX\)/, 'proc cmdline read with its bound');
 	assert.match(src, /\breadfile\(OFFLOAD_REFCNT, 16\)/, 'offload refcnt read with its bound');
+	assert.match(src, /\breadfile\(CAKE_REFCNT, 16\)/, 'cake refcnt read with its bound');
 
-	/* uci: five cursors made without arguments, `uci` on CONFIG
+	/* uci: six cursors made without arguments, `uci` on CONFIG
 	   ('vantage': store_name, for set_alias and set_port, and store_quiet, for set_quiet), which it loads by its
 	   path alone (CONFIG_FILE: libuci keeps no staged changes for a config loaded so; by its name it
 	   reads in what others staged, and a commit writes that too) and never reverts (a revert drops
 	   every change staged for the config, whoever staged it), `wl`, which only loads
 	   WIRELESS ('wireless') and walks its qcawifi (whether Wi-Fi DS is
 	   turned off, for stations), wifi-device and wifi-iface sections, `fw`, which only loads
-	   FIREWALL ('firewall') and walks its defaults sections for the two offloading booleans, and `nw`, which only loads NETWORK
-	   ('network') and walks its switch_vlan sections; every other mention
-	   of these names is one of those calls */
-	assert.deepEqual([ ...src.matchAll(/^.*\bcursor\b.*$/gm) ].map(m => m[0].trim()), [ 'import { cursor } from \'uci\';', 'let wl = cursor();', 'let uci = cursor();', 'let uci = cursor();', 'let fw = cursor();', 'let nw = cursor();' ],
-		`"cursor" may appear only on its import and the five cursor() lines${REWORD}`);
+	   FIREWALL ('firewall') and walks its defaults sections for the two offloading booleans, `sq`,
+	   which only loads SQM ('sqm') and walks its queue sections for enabled, interface and qdisc,
+	   and `nw`, which only loads NETWORK ('network') and walks its switch_vlan sections; every other
+	   mention of these names is one of those calls */
+	assert.deepEqual([ ...src.matchAll(/^.*\bcursor\b.*$/gm) ].map(m => m[0].trim()), [ 'import { cursor } from \'uci\';', 'let wl = cursor();', 'let uci = cursor();', 'let uci = cursor();', 'let fw = cursor();', 'let sq = cursor();', 'let nw = cursor();' ],
+		`"cursor" may appear only on its import and the six cursor() lines${REWORD}`);
 	/* the names' file: read as text before its load and again before its commit, by store_name and by
 	   store_quiet, and nowhere else. Its override: a path in libuci's own directory of them, which holds
 	   the word; that one line, whole, and the one check */
@@ -797,6 +800,17 @@ function checkPluginSource(src) {
 	assert.equal(offl[0].split(fwWalk).length, 2, 'the defaults callback takes its section as s');
 	for (const m of offl[0].replace(fwWalk, '').matchAll(/(?<!\\)\bs\b(\.\w+|\[|\))?/g))
 		assert.ok([ '.flow_offloading', '.flow_offloading_hw' ].includes(m[1]), `"${m[0]}": a firewall defaults section is read as s.flow_offloading and s.flow_offloading_hw only${REWORD}`);
+	assert.match(src, /^const SQM = 'sqm';/m);
+	assert.deepEqual([ ...body.matchAll(/\bsq\b(?:\.(\w+)\(([^)]*?)(?:, \(|\)))?/g) ].map(m => m[0]), [ 'sq.load(SQM)', 'sq.foreach(SQM, \'queue\', (' ],
+		`"sq" may appear only as sq.load(SQM) and sq.foreach(SQM, 'queue', ...)${REWORD}`);
+	assert.equal([ ...src.matchAll(/\bSQM\b/g) ].length, 3, 'SQM: its definition and the two sq calls');
+	/* of an sqm queue section, only enabled, interface and qdisc are read */
+	const sqmf = /^function sqm\(\) \{\n[\s\S]*?\n\}$/m.exec(src);
+	assert.ok(sqmf, 'sqm()');
+	const sqWalk = 'sq.foreach(SQM, \'queue\', (s) => {';
+	assert.equal(sqmf[0].split(sqWalk).length, 2, 'the queue callback takes its section as s');
+	for (const m of sqmf[0].replace(sqWalk, '').matchAll(/(?<!\\)\bs\b(\.\w+|\[|\))?/g))
+		assert.ok([ '.enabled', '.interface', '.qdisc' ].includes(m[1]), `"${m[0]}": an sqm queue section is read as s.enabled, s.interface and s.qdisc only${REWORD}`);
 
 	/* ubus: two read-only connections, network.wireless status and service list */
 	assert.deepEqual([ ...src.matchAll(/^.*\b(connect|conn|disconnect)\b.*$/gm) ].map(m => m[0].trim()), [
@@ -922,6 +936,13 @@ test('the plugin source rules catch writes, other configs and calls, and names p
 		'a whole defaults section passed on': plugin.replace('sw = true;', 'sw = s;'),
 		'unbounded refcnt read': plugin.replace('readfile(OFFLOAD_REFCNT, 16)', 'readfile(OFFLOAD_REFCNT)'),
 		'shadowed refcnt': plugin.replace('\tlet ref = trim(', '\tlet OFFLOAD_REFCNT = \'/etc/shadow\';\n\tlet ref = trim('),
+		'sq on wireless': plugin.replace('sq.load(SQM)', 'sq.load(WIRELESS)'),
+		'sq walks other section': plugin.replace('sq.foreach(SQM, \'queue\'', 'sq.foreach(SQM, \'global\''),
+		'sq writes': plugin.replace('\tif (sq.load(SQM)) {', '\tsq.set(SQM, \'eth1\', \'enabled\', \'0\');\n\tif (sq.load(SQM)) {'),
+		'another queue option': plugin.replace('uci_true(s.enabled)', 'uci_true(s.enabled ?? s.script)'),
+		'a whole queue section passed on': plugin.replace('push(queues, { dev, qdisc });', 'push(queues, { dev, qdisc, raw: s });'),
+		'unbounded cake refcnt read': plugin.replace('readfile(CAKE_REFCNT, 16)', 'readfile(CAKE_REFCNT)'),
+		'shadowed cake refcnt': plugin.replace('\tlet ref = trim(readfile(CAKE_REFCNT, 16)', '\tlet CAKE_REFCNT = \'/etc/shadow\';\n\tlet ref = trim(readfile(CAKE_REFCNT, 16)'),
 		'unbounded hwmon temp read': plugin.replace("readfile(HWMON + '/' + h + '/' + f, 16)", "readfile(HWMON + '/' + h + '/' + f)"),
 		'shadowed hwmon': plugin.replace('\tlet hwmons = filter(', "\tlet HWMON = '/etc';\n\tlet hwmons = filter("),
 		'hwmon reads arbitrary file': plugin.replace("readfile(HWMON + '/' + h + '/name', 64)", "readfile(HWMON + '/' + h + '/uevent', 64)"),

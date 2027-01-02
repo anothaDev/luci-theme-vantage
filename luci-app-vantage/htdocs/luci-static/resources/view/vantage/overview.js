@@ -716,6 +716,17 @@ function parseOffload(reply) {
 	return o === 'none' || o === 'sw' || o === 'hw' ? o : null;
 }
 
+function parseSqm(reply) {
+	var s = reply && typeof reply === 'object' && reply.sqm && typeof reply.sqm === 'object' ? reply.sqm : null;
+	if (!s || s.active !== true) return null;
+	var queues = [];
+	(Array.isArray(s.queues) ? s.queues : []).slice(0, 16).forEach(function(q) {
+		if (q && typeof q.dev === 'string' && /^[A-Za-z0-9_.-]{1,15}$/.test(q.dev))
+			queues.push({ dev: q.dev, qdisc: typeof q.qdisc === 'string' && /^[a-z0-9_-]{1,24}$/.test(q.qdisc) ? q.qdisc : 'sqm' });
+	});
+	return { active: true, cake: s.cake === true, queues: queues };
+}
+
 /* LuCI dispatches both samplers synchronously on a shared tick. Never
    reuse a request still in flight on a later tick. */
 function deviceSnapshot(view) {
@@ -1575,6 +1586,7 @@ return view.extend(Object.assign({
 			   a current answer can override a metric or supply weights. */
 			var routes = r[8] && Array.isArray(r[8].routes) ? r[8].routes : null;
 			var offload = parseOffload(r[8]);
+			var sqm = parseSqm(r[8]);
 			if (routes) {
 				self.kernelRoutes = routes.map(function(x) {
 					return x && { family: x.family, dev: x.dev, metric: x.metric, stale: true };
@@ -1732,7 +1744,7 @@ return view.extend(Object.assign({
 				var raw = { info: info, lost: lost, stat: r[1] || '', ifaces: r[2] || [], devs: r[3] || {}, wifi: wifiDevs, hints: self.hintsCache || {},
 					wifiMissing: wifiMissing, wiredPartial: wiredPartial, clientsPartial: wifiMissing || wiredPartial, thermal: r[6] || [],
 					fdb: Array.isArray(wiredReply.hosts) ? wiredReply.hosts : [], neigh: neigh, fdbCrowded: wiredReply.crowded === true, wiredOk: switches === wiredReply.switches, switches: switches, switchState: switchState,
-					switchRead: switchRead, routes: routes, offload: offload, proxies: self.proxiesCache || null,
+					switchRead: switchRead, routes: routes, offload: offload, sqm: sqm, proxies: self.proxiesCache || null,
 					collector: null, wg: null, upnp: null, provided: null, traffic: traffic,
 					assoc: assoc, hapd: hapd, hapdStatus: hapdStatus, iwinfo: iwinfo, survey: survey, at: Date.now(), started: started, order: order };
 				return Promise.all([ collected, tunnels, provided, counted, mapped ]).then(function(x) {
@@ -1831,7 +1843,7 @@ return view.extend(Object.assign({
 			board: this.board, info: raw.info, ifaces: raw.ifaces, devs: raw.devs, wifi: raw.wifi, iwinfo: raw.iwinfo,
 			assoc: raw.assoc, hapd: raw.hapd, hapdStatus: raw.hapdStatus, survey: raw.survey, surveyPrev: st.surveyPrev, staRetryPrev: st.staRetryPrev, hints: raw.hints, fdb: raw.fdb, neigh: raw.neigh,
 			wiredPartial: raw.wiredPartial, fdbCrowded: raw.fdbCrowded,
-			switches: raw.switches, switchState: raw.switchState, hw: raw.hw, routes: raw.routes, offload: raw.offload, proxies: raw.proxies, collector: raw.collector,
+			switches: raw.switches, switchState: raw.switchState, hw: raw.hw, routes: raw.routes, offload: raw.offload, sqm: raw.sqm, proxies: raw.proxies, collector: raw.collector,
 			at: raw.at != null ? raw.at : st.lastAt, apSamples: st.apSamples, apWifi: st.apWifiInput,
 			aliases: this.aliases, rdns: st.rdns, mdns: st.mdns,
 			vendor: st.oui ? function(k) { return k ? st.oui.lookup(k) : null; } : null
