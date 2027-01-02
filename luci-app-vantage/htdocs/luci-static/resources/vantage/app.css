@@ -944,7 +944,10 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-node-title.vt-ssid-name > .vt-band { flex: none; }
 .vt-app .vt-node-idle { background: var(--vt-surface-2); box-shadow: none; }
 .vt-app .vt-node-idle .vt-node-title { color: var(--vt-text-2); font-weight: var(--vt-fw-semibold); }
-.vt-app .vt-node-off { opacity: .6; border-style: dashed; }
+/* muted, not see-through: why a card is off must stay readable */
+.vt-app .vt-path .vt-node.vt-node-off { border-style: dashed; box-shadow: none; }
+.vt-app .vt-node-off :is(.vt-node-title, .vt-node-sub) { color: var(--vt-text-3); }
+.vt-app .vt-node-off .vt-node-ico { opacity: .6; }
 
 /* Paired access points: everything under .vt-path-mesh, which the path
    has only with at least one, so without one it is as before. The
@@ -2430,6 +2433,9 @@ html[data-darkmode="true"] .vt-app {
 	/* menu items are touch targets, as the theme's dropdown choices */
 	.vt-app .vt-fmenu-item, .vt-app .vt-select option { min-height: var(--vt-ctl); }
 	.vt-app .vt-wg-more, .vt-app .vt-upnp-more { min-height: var(--vt-ctl); }
+	/* a text link keeps its size; the finger gets the room around it */
+	.vt-app .vt-link { position: relative; }
+	.vt-app .vt-link::after { content: ""; position: absolute; inset: -.75rem -.375rem; }
 	/* what a finger taps and is 44 px or more by its own text and padding
 	   (a stat tile, a top talker, a Wi-Fi network, a client's card, a card
 	   of the path) stays so in a browser whose own text size is under
