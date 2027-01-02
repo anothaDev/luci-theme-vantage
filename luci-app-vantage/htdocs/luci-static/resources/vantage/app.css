@@ -698,6 +698,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-chip:hover { text-decoration: none; border-color: color-mix(in oklab, var(--vt-cc) 55%, var(--vt-line)); transform: translateY(-1px); }
 .vt-app .vt-chip-warn { --vt-cc: var(--vt-warn); background: color-mix(in oklab, var(--vt-warn) 7%, var(--vt-surface)); border-color: color-mix(in oklab, var(--vt-warn) 35%, var(--vt-line)); }
 .vt-app .vt-chip-err { --vt-cc: var(--vt-err); background: color-mix(in oklab, var(--vt-err) 7%, var(--vt-surface)); border-color: color-mix(in oklab, var(--vt-err) 35%, var(--vt-line)); }
+/* and its top edge in the same colour, on top of the tint and the border */
+.vt-app :is(.vt-chip-warn, .vt-chip-err) { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--vt-cc) 75%, var(--vt-surface)), var(--vt-shadow); }
 .vt-app .vt-chip-info { --vt-cc: var(--vt-text-3); }
 /* the check's own icon, in the card's top right corner so the text
    runs from its left edge: plain while all is well, in the level's

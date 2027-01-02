@@ -514,6 +514,18 @@ An inline `font-family: monospace` of a view (Diagnostics' output box,
 many an app's log) is set to the same font.
 The dashboard under another theme keeps the system's fixed-width font.
 
+Edges and glass: cards have tight corners (`--r-*`, 3 to 6 px), a short
+shadow and a line of light along the top (`--edge`), all drawn by the
+shared shadow (`--v-shadow`). It only adds to a card: borders and fills
+carry state and stay, so a health check that needs attention keeps its
+tinted fill and border and has its top edge in the same colour. The page
+has a faint light in its top corners (`--glow`), not on the login page or
+on OLED's black. Behind a dialog and the search the page is blurred, and
+a dialog lets a little of it through; the lists and menus that open in
+one are opaque (#112). On a Low-power router the glow, the blur and the
+transparency are off; where the device asks for less transparency, or
+the browser has no `backdrop-filter`, blur and transparency are.
+
 One type scale for the theme and the dashboard: 10.5 / 12 / 13 / 14 /
 16 / 20 / 24 px at the browser's default text size of 16 px (`--fs-*`,
 shared as `--v-fs-*`), in rem, as every length of the theme's and the

@@ -890,3 +890,34 @@ test('Proton2025 Temperature (#387): chart SVG, controls and cards are scoped to
 	assert.ok(own.some(r => r.sel.some(s => /proton-temp-chart-bg/.test(s) && /proton-temp-hover-layer/.test(s)) && /fill:\s*transparent/.test(r.body)));
 	assert.ok(own.some(r => r.sel.some(s => /proton-temp-grid-line/.test(s)) && /stroke:\s*var\(--v-chart-grid\)/.test(r.body)));
 });
+
+test('edges and glass only add: state colours, accent tabs and opaque lists stay (#42, #112), and a Low-power router or a device that asks for less transparency gets none of it', () => {
+	const appCss = stripComments(read('luci-app-vantage/htdocs/luci-static/resources/vantage/app.css'));
+	const appRules = rules(appCss);
+	/* the edge is part of the shadow, so no border or fill makes room for it */
+	for (const name of [ '--v-shadow', '--v-shadow-raise' ]) {
+		const values = [ ...themeCss.matchAll(new RegExp('\\s' + name + ':([^;]*);', 'g')) ].map(m => m[1].trim());
+		assert.equal(values.length, 2, name + ': light and dark');
+		for (const v of values) assert.match(v, /^inset 0 1px 0 var\(--edge\), /, name);
+	}
+	/* a check that needs attention: tinted fill, tinted border, and the edge on top of both */
+	for (const [ level, token ] of [ [ 'warn', '--vt-warn' ], [ 'err', '--vt-err' ] ]) {
+		const rule = appRules.find(r => r.sel.join() === '.vt-app .vt-chip-' + level);
+		assert.match(rule.body, new RegExp('background:\\s*color-mix\\([^;]*var\\(' + token + '\\)'), level + ': fill');
+		assert.match(rule.body, new RegExp('border-color:\\s*color-mix\\([^;]*var\\(' + token + '\\)'), level + ': border');
+	}
+	assert.match(appCss, /\.vt-app :is\(\.vt-chip-warn, \.vt-chip-err\) \{ box-shadow: inset 0 1px 0 [^;]*var\(--vt-cc\)[^;]*, var\(--vt-shadow\); \}/);
+	/* the selected tab in the accent (#42) */
+	assert.equal([ ...themeCss.matchAll(/--seg-on-ring:\s*inset 0 0 0 1px var\(--accent-line\);/g) ].length, 1);
+	assert.match(themeCss, /\.cbi-tabmenu > li\.cbi-tab > a,[^{]*\{ background-color: var\(--seg-on\); color: var\(--accent-text\);/);
+	/* a list that opens over a dialog is opaque (#112) */
+	assert.match(themeRules.find(r => r.sel.join() === '.cbi-dropdown[open] > ul.dropdown' && /background/.test(r.body)).body, /background:\s*var\(--s2\);/);
+	/* the dialog itself is solid; glass is added to it, never on a Low-power router */
+	assert.match(themeRules.find(r => r.sel.join() === '#modal_overlay > .modal').body, /background:\s*var\(--s1\);/);
+	const glass = themeRules.filter(r => /blur\(\.25rem\)|var\(--s1\) 90%|var\(--glow\)/.test(r.body));
+	assert.equal(glass.length, 3, 'the glow, the blur and the dialog');
+	for (const r of glass) assert.match(r.sel.join(), /^html:not\(\[data-vt-power="low"\]/, r.sel.join());
+	/* the blur is not on the overlay itself: it would hold fixed elements and scroll away with a long dialog */
+	assert.match(glass.find(r => /blur/.test(r.body)).sel.join(), /::before$/);
+	assert.match(themeCss, /@media \(prefers-reduced-transparency: reduce\) \{[^@]*::before \{ content: none; \}[^@]*#modal_overlay > \.modal \{ background: var\(--s1\); \}/);
+});

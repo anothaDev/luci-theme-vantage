@@ -68,10 +68,10 @@
 	/* radii: bars, small controls, controls, cards, large icon tiles
 	   (pills are 999px, dots 50%) */
 	--r-xs: .125rem;
-	--r-sm: .25rem;
-	--r: .375rem;
-	--r-lg: .5rem;
-	--r-xl: .75rem;
+	--r-sm: .1875rem;
+	--r: .25rem;
+	--r-lg: .3125rem;
+	--r-xl: .375rem;
 
 	--rail-w: calc(3.5rem + env(safe-area-inset-left, 0px));          /* the rail keeps clear of a notch (safe areas, last) */
 	--rail-w-pinned: calc(14rem + env(safe-area-inset-left, 0px));
@@ -122,6 +122,8 @@
 	--warn-text: #875000;
 	--info-soft: rgba(28, 100, 196, .1);
 	--scrim: rgba(20, 23, 26, .38);
+	--edge: #ffffff;            /* the line of light along a card's top, inside its border */
+	--glow: 5%;                 /* the light in the page's top corners: text on the page stays >= 4.5:1 */
 	--shadow-pop: 0 .75rem 2rem rgba(20, 23, 26, .16), 0 .125rem .375rem rgba(20, 23, 26, .08);
 	--zone-mix: .22;
 	--seg-bg: var(--s3);        /* segmented control: track, selected segment and its ring */
@@ -167,6 +169,8 @@ html[data-darkmode="true"] {
 	--warn-text: var(--warn);
 	--info-soft: rgba(108, 180, 255, .12);
 	--scrim: rgba(0, 0, 0, .58);
+	--edge: color-mix(in srgb, #ffffff 24%, var(--s1));
+	--glow: 10%;
 	--shadow-pop: 0 1rem 2.5rem rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .02);
 	--zone-mix: .2;
 	--seg-bg: var(--bg);
@@ -250,14 +254,16 @@ html[data-darkmode="true"] {
 	--v-fs-lg: var(--fs-lg);
 	--v-fs-xl: var(--fs-xl);
 	--v-fs-2xl: var(--fs-2xl);
-	--v-r-xs: var(--r-xs);               /* radii: 2 4 6 8 12 px */
+	--v-r-xs: var(--r-xs);               /* radii: 2 3 4 5 6 px */
 	--v-r-sm: var(--r-sm);
 	--v-r: var(--r);
 	--v-r-lg: var(--r-lg);
 	--v-r-xl: var(--r-xl);
 	--v-ctl-h: var(--ctl-h);             /* every control: 36px, 44px on touch */
-	--v-shadow: 0 1px .125rem rgba(20, 23, 26, .06), 0 1px 0 rgba(20, 23, 26, .03);
-	--v-shadow-raise: 0 .375rem 1rem rgba(20, 23, 26, .08);   /* a card lifted under the pointer */
+	/* a card's top edge and its shadow: on top of its border and fill,
+	   which carry state (a check in amber), never in place of them */
+	--v-shadow: inset 0 1px 0 var(--edge), 0 1px 0 rgba(20, 23, 26, .1), 0 .125rem .1875rem -1px rgba(20, 23, 26, .12);
+	--v-shadow-raise: inset 0 1px 0 var(--edge), 0 .375rem 1rem rgba(20, 23, 26, .08);   /* a card lifted under the pointer */
 	--v-shadow-pop: var(--shadow-pop);   /* lists and menus that open over the page */
 	/* the dashboard's drawer and its scrim: over the rail and the top bar
 	   (300), under modals (1000) and menus (1100) */
@@ -284,8 +290,8 @@ html[data-darkmode="true"] {
 html[data-darkmode="true"] {
 	--v-accent: var(--accent);           /* lime signal */
 	--v-accent-ink: var(--accent-ink);
-	--v-shadow: 0 1px 0 rgba(0, 0, 0, .35);
-	--v-shadow-raise: 0 .375rem 1rem rgba(0, 0, 0, .4);
+	--v-shadow: inset 0 1px 0 var(--edge), 0 1px 0 rgba(0, 0, 0, .5), 0 .125rem .1875rem -1px rgba(0, 0, 0, .5);
+	--v-shadow-raise: inset 0 1px 0 var(--edge), 0 .375rem 1rem rgba(0, 0, 0, .4);
 
 	--v-chart-1: #c8f031;
 	--v-chart-2: #3f8fe8;
@@ -842,6 +848,14 @@ body {
 	font: 400 var(--fs-base)/1.5 var(--font);
 	font-feature-settings: "cv11", "ss01";
 	-webkit-font-smoothing: antialiased;
+}
+/* a faint light in the page's top corners, in the palette's accent and
+   blue. Not on the login page, on a Low-power router or on OLED's black */
+html:not([data-vt-power="low"], [data-vt-palette="oled"][data-darkmode="true"]) body.vt-auth {
+	background-image:
+		radial-gradient(60rem 34rem at 12% -4rem, color-mix(in srgb, var(--accent) var(--glow), transparent), transparent 70%),
+		radial-gradient(52rem 34rem at 95% 4rem, color-mix(in srgb, var(--info) var(--glow), transparent), transparent 70%);
+	background-repeat: no-repeat;
 }
 
 [hidden], .hidden { display: none !important; }
@@ -1724,7 +1738,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	background: var(--s1);
 	border: 1px solid var(--line-2);
 	border-radius: var(--r-lg);
-	box-shadow: var(--shadow-pop);
+	box-shadow: inset 0 1px 0 var(--edge), var(--shadow-pop);
 	overflow: hidden;
 	animation: vt-pal-in .12s ease-out;
 }
@@ -3319,7 +3333,7 @@ body.modal-overlay-active #modal_overlay { display: block; }
 	background: var(--s1);
 	border: 1px solid var(--line-2);
 	border-radius: var(--r-lg);
-	box-shadow: var(--shadow-pop);
+	box-shadow: inset 0 1px 0 var(--edge), var(--shadow-pop);
 	color: var(--text);
 	animation: vt-pal-in .14s ease-out;
 }
@@ -3395,6 +3409,25 @@ body.modal-overlay-active #modal_overlay { display: block; }
    side by side the text was a narrow column between title and buttons.
    The one-line status keeps its spinner beside the text. */
 #modal_overlay > .modal.alert-message:has(> h4, > .button-row) { flex-direction: column; align-items: stretch; }
+
+/* glass: the page blurred behind a dialog and the search, and a dialog
+   lets a little of it through. Lists and menus in a dialog stay opaque
+   (#112). Without backdrop-filter, on a Low-power router or where the
+   device asks for less transparency all of it is solid, as above. The
+   blur is a layer of its own, under the dialog: on the overlay it would
+   hold the page's fixed elements, and scroll away with a long dialog */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+	html:not([data-vt-power="low"]) :is(#modal_overlay, .vt-pal-overlay)::before {
+		content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+		backdrop-filter: blur(.25rem);
+		-webkit-backdrop-filter: blur(.25rem);
+	}
+	html:not([data-vt-power="low"]) #modal_overlay > .modal { background: color-mix(in srgb, var(--s1) 90%, transparent); }
+}
+@media (prefers-reduced-transparency: reduce) {
+	html:not([data-vt-power="low"]) :is(#modal_overlay, .vt-pal-overlay)::before { content: none; }
+	html:not([data-vt-power="low"]) #modal_overlay > .modal { background: var(--s1); }
+}
 
 /* changes dialog */
 .uci-dialog .uci-change-legend {
