@@ -1864,40 +1864,8 @@ return view.extend(Object.assign({
 		st.apWifiInput = st.apWifi;
 		st.lastAt = now;
 
-		/* Advance per-radio survey timing prev/last only when the sample moves
-		   forward on the same channel, so slow-cached polls do not flicker blank. */
-		var curSurvey = model.surveySamples(raw);
-		Object.keys(st.surveyLast).forEach(function(id) {
-			if (!curSurvey[id]) { delete st.surveyLast[id]; delete st.surveyPrev[id]; }
-		});
-		Object.keys(curSurvey).forEach(function(id) {
-			var cur = curSurvey[id], last = st.surveyLast[id];
-			if (!last || last.mhz !== cur.mhz || cur.active < last.active) {
-				delete st.surveyPrev[id];
-				st.surveyLast[id] = cur;
-			}
-			else if (cur.active > last.active) {
-				st.surveyPrev[id] = last;
-				st.surveyLast[id] = cur;
-			}
-		});
-		/* Track per-station TX delivery counters across polls for recent-window
-		   retry/failure scoring in insight.experience(). */
-		var curRetry = model.stationRetryCounters(raw);
-		Object.keys(st.staRetryLast).forEach(function(mac) {
-			if (!curRetry[mac]) { delete st.staRetryLast[mac]; delete st.staRetryPrev[mac]; }
-		});
-		Object.keys(curRetry).forEach(function(mac) {
-			var cur = curRetry[mac], last = st.staRetryLast[mac];
-			if (!last || last.src !== cur.src || cur.txPackets < last.txPackets || cur.txRetries < last.txRetries || cur.txFailed < last.txFailed) {
-				delete st.staRetryPrev[mac];
-				st.staRetryLast[mac] = cur;
-			}
-			else {
-				st.staRetryPrev[mac] = last;
-				st.staRetryLast[mac] = cur;
-			}
-		});
+		model.keepSurvey(st, raw);
+		model.keepRetries(st, raw, now);
 
 		var m = model.build(this.modelInput(raw));
 		st.apWifi = m.apWifi;
@@ -2813,13 +2781,22 @@ return view.extend(Object.assign({
 		});
 	},
 
+	/* the counters read as "since the last poll": CPU, each channel's
+	   airtime and each client's retries */
+	startOver: function() {
+		var st = this.st;
+		st.stat = null;
+		st.surveyPrev = Object.create(null); st.surveyLast = Object.create(null);
+		st.staRetryPrev = Object.create(null); st.staRetryLast = Object.create(null);
+	},
+
 	refresh: function() {
 		var self = this;
 		if (document.hidden) { this.st.paused = true; this.paintLive(); return Promise.resolve(); }
 		var resumed = this.st.paused;
-		/* back from a hidden tab: CPU starts over, rather than read as the
+		/* back from a hidden tab: these start over, rather than read as the
 		   average over the time nobody was looking */
-		if (this.st.paused) { this.st.stat = null; this.st.paused = false; this.paintLive(); }
+		if (this.st.paused) { this.startOver(); this.st.paused = false; this.paintLive(); }
 		/* one at a time; and none within 2 s of the last one's start (load()
 		   has just asked for all of it, and a poll loop that starts runs what
 		   it holds at once), or, idle (Low-power router), within
@@ -2972,9 +2949,9 @@ return view.extend(Object.assign({
 			else self.paintLive();
 		});
 		/* LuCI's refresh paused or resumed from its indicator; on resume
-		   CPU starts over, rather than read as the average over the pause */
+		   these start over, rather than read as the average over the pause */
 		document.addEventListener('poll-stop', function() { window.setTimeout(function() { self.paintLive(); }, 0); });
-		document.addEventListener('poll-start', function() { self.st.stat = null; self.paintLive(); });
+		document.addEventListener('poll-start', function() { self.startOver(); self.paintLive(); });
 		document.addEventListener('keydown', L.bind(this.handleKey, this));
 		window.setInterval(function() { self.paintLive(); }, 1000);
 		if (window.ResizeObserver) {
@@ -3530,7 +3507,7 @@ return view.extend(Object.assign({
 		dom.content(this.el.radioSum, m.radios.map(function(r) {
 			var rr = st.radioRates[r.id], cac = !!(r.dfs && r.dfs.active);
 			var dotCls = r.disabled ? 'off' : cac ? 'info' : r.up ? 'ok' : 'err';
-			var stateText = r.disabled ? _('Disabled') : cac ? (r.dfs.left > 0 ? _('DFS · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
+			var stateText = r.disabled ? _('Disabled') : cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
 				: !r.up ? _('Down', 'vantage') : rr ? '↓ ' + fmt.bits(rr.tx) : fmt.DASH;
 			return E('button', { 'type': 'button', 'class': 'vt-rsum', 'click': function() { self.openDrawer('radio', r.id); } }, [
 				E('span', { 'class': 'vt-status vt-status-' + dotCls, 'aria-hidden': 'true' }),
@@ -3561,7 +3538,7 @@ return view.extend(Object.assign({
 			var clients = m.clients.filter(function(c) { return c.radio === r.id && !c.peer; });
 			var cac = !!(r.dfs && r.dfs.active);
 			var statusCls = r.disabled ? 'off' : cac ? 'info' : r.up ? 'ok' : 'err';
-			var statusLabel = r.disabled ? _('Disabled') : cac ? (r.dfs.left > 0 ? _('DFS · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
+			var statusLabel = r.disabled ? _('Disabled') : cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
 				: r.up ? _('Up', 'vantage') : _('Down', 'vantage');
 			return E('article', { 'class': 'vt-tile vt-radio vt-radio-' + (r.band || 'x') + (r.up || cac ? '' : ' vt-radio-off'), 'data-radio': r.id }, [
 				E('header', { 'class': 'vt-radio-head' }, [

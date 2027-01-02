@@ -724,7 +724,7 @@ var METHODS = {
 			if (b.ap) { self.updateApBranch(b); return; }
 			var r = radios[b.id], rr = st.radioRates[b.id], cac = !!(r && r.dfs && r.dfs.active);
 			if (!r) return;
-			var dfsLabel = cac ? (r.dfs.left > 0 ? _('DFS · %s').format(fmt.duration(r.dfs.left)) : _('DFS check')) : null;
+			var dfsLabel = cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check')) : null;
 			setClass(b.el, 'vt-node vt-node-radio' + (r.up || cac ? '' : ' vt-node-off'));
 			setClass(b.badge, 'vt-band vt-band-' + (r.band || 'x'));
 			txt(b.badge, wifi.bandLabel(r.band));

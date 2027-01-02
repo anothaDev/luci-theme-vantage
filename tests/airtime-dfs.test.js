@@ -193,7 +193,7 @@ test('delta-retry experience score: reacts to recent retry/failure bursts and re
 	assert.equal(mRoam.clients[0].txDelta, null);
 });
 
-test('drawerRadio: renders native .vt-seg Channel airtime breakdown and DFS status', () => {
+test('drawerRadio: renders native .vt-seg Channel airtime breakdown and DFS status', t => {
 	const mk = (tag, attrs, kids) => {
 		const n = {
 			tag, attrs: attrs || {}, style: {}, children: [],
@@ -204,6 +204,9 @@ test('drawerRadio: renders native .vt-seg Channel airtime breakdown and DFS stat
 		for (const c of [].concat(kids == null ? [] : kids)) if (c !== '' && c != null) n.children.push(c);
 		return n;
 	};
+	/* CI runs every file in one process: put back what other files use */
+	const saved = { E: global.E, document: global.document };
+	t.after(() => { for (const k of Object.keys(saved)) { if (saved[k] === undefined) delete global[k]; else global[k] = saved[k]; } });
 	global.E = mk;
 	global.document = { createElementNS: (ns, tag) => mk(tag) };
 	const collect = (n, pred, out = []) => {
@@ -238,6 +241,63 @@ test('drawerRadio: renders native .vt-seg Channel airtime breakdown and DFS stat
 		[ 'vt-seg-part vt-seg-free', '55.0%' ]
 	]);
 	const fullText = textOf(root);
-	assert.match(fullText, /DFS channel check \(30s left\)/);
+	assert.match(fullText, /DFS check · 30s/, 'named as on the card and the path');
+	assert.match(fullText, /Receive includes other networks/, 'not every driver counts its own traffic alone');
 	assert.match(fullText, /Extension channel busy: 5%/);
+});
+
+test('radar fallback: a radio that is also a client follows its upstream\'s channel, not radar', () => {
+	const raw = radioRaw();
+	raw.iwinfo['phy1-ap0'] = { channel: 36, frequency: 5180, htmode: 'HE80', txpower: 23 };
+	raw.hapdStatus['phy1-ap0'] = { status: 'ENABLED', freq: 5180, channel: 36 };
+	const note = () => model.build(raw).radios.find(r => r.id === 'radio1').dfs;
+	assert.equal(note().radarFallback, true);
+	raw.wifi.radio1.interfaces.push({ ifname: 'phy1-sta0', section: 'wifinet2', config: { mode: 'sta', ssid: 'Upstream', network: [ 'wwan' ] } });
+	assert.equal(note(), null);
+	raw.wifi.radio1.interfaces[1].config.disabled = true;
+	assert.equal(note().radarFallback, true, 'a client interface that is switched off follows nothing');
+});
+
+const counters = () => ({ surveyPrev: {}, surveyLast: {}, staRetryPrev: {}, staRetryLast: {} });
+
+test('recent retries: quiet polls keep the last window, a new association and a long absence end it, a failed call does not', () => {
+	const st = counters(), sta = { mac: '00:00:5e:00:53:21', signal: -55, rx: { rate: 866700, he: true } };
+	let now = 0;
+	const poll = (packets, retries, connected, ifn) => {
+		now += 5000;
+		const raw = radioRaw({ assoc: packets == null ? {} : { [ifn || 'phy1-ap0']: [ Object.assign({}, sta, { connected_time: connected, inactive: 100, tx: { rate: 866700, packets, retries, failed: 0, he: true } }) ] } });
+		model.keepRetries(st, raw, now);
+		const c = model.build(Object.assign(raw, { staRetryPrev: st.staRetryPrev })).clients[0];
+		return c && { delta: c.txDelta, score: insight.experience(c).score };
+	};
+	/* a lifetime of bad luck behind it: 40% retries */
+	assert.equal(poll(1000, 400, 100).delta, null, 'nothing to compare with');
+	assert.equal(poll(1100, 400, 105).score, 100, 'clean now');
+	for (let i = 1; i <= 5; i++) assert.equal(poll(1100 + i * 3, 400, 105 + i * 5).score, 100, 'three frames a poll: still the recent ones');
+	assert.equal(poll(1130, 412, 135).score, 80, '12 of the last 30 were retries');
+	assert.equal(poll(null), undefined, 'a failed call');
+	assert.equal(poll(1132, 412, 145).score, 80, 'the window stands');
+	assert.equal(poll(5000, 412, 3).delta, null, 'a new association whose counters passed the old ones');
+	poll(5100, 412, 8);
+	for (let i = 0; i < 13; i++) poll(null);
+	assert.deepEqual([ st.staRetryLast, st.staRetryPrev ], [ {}, {} ], 'gone for a minute: dropped');
+});
+
+test('airtime: a failed survey keeps the baseline, a radio that is gone or changes channel does not', () => {
+	const st = counters(), active = ms => ({ 'phy1-ap0': [ { mhz: 5500, active: ms, busy: ms * 0.4 } ] });
+	const poll = (survey, extra) => {
+		const raw = radioRaw(Object.assign({ survey }, extra));
+		model.keepSurvey(st, raw);
+		const r = model.build(Object.assign(raw, { surveyPrev: st.surveyPrev })).radios.find(x => x.id === 'radio1');
+		return r && r.airtimeDetail && Math.round(r.airtimeDetail.busy);
+	};
+	assert.equal(poll(active(1000)), null);
+	assert.equal(poll(active(6000)), 40);
+	assert.equal(poll(active(6000)), 40, 'the same reading again');
+	assert.equal(poll({}), null, 'no reading, no split');
+	assert.equal(poll(active(16000)), 40, 'and at once with the next one');
+	const moved = radioRaw().iwinfo; moved['phy1-ap0'] = { channel: 36, frequency: 5180, htmode: 'HE80', txpower: 23 };
+	assert.equal(poll({ 'phy1-ap0': [ { mhz: 5180, active: 20000, busy: 20000 } ] }, { iwinfo: moved, hapdStatus: {} }), null, 'another channel');
+	poll({}, { wifi: { radio0: radioRaw().wifi.radio0 } });
+	assert.deepEqual(Object.keys(st.surveyLast), []);
 });

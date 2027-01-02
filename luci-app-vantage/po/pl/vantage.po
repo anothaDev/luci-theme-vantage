@@ -1093,23 +1093,17 @@ msgid "Customize the dashboard"
 msgstr "Dostosuj pulpit"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "DFS channel check"
-msgstr "Sprawdzanie kanału DFS"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "DFS channel check (%s left)"
-msgstr "Sprawdzanie kanału DFS (pozostało %s)"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "DFS check"
 msgstr "Sprawdzanie DFS"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "DFS · %s"
-msgstr "DFS · %s"
+msgid "DFS check · %s"
+msgstr "Sprawdzanie DFS · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "DHCP"
@@ -3320,7 +3314,7 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "Pulpit Vantage: nazywanie stacji i portów oraz wyciszanie ostrzeżeń o słabym sygnale (luci.vantage set_alias, set_port, set_quiet w /etc/config/vantage)"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric and offload state, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric and offload state, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor and airtime (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
 msgstr "Pulpit Vantage: status tylko do odczytu urządzenia, uplinku, radia, stacji, czujników temperatury, awarii jądra (pstore), hostów przewodowych, portów switcha, tras domyślnych i stanu flow offloadingu (luci.vantage routes: bez bram i reguł zapory), stanu dozwolonych pakietów proxy (luci.vantage proxies) oraz liczników portów"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -3554,6 +3548,10 @@ msgstr "Ustawienia sieci bezprzewodowej"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "With Low-power router on, this router's own Wi-Fi is read every 10 seconds, every 30 seconds after five minutes without a tap, and paired access points are asked every 30 seconds."
 msgstr "W trybie „Router o niskiej mocy” odczyty z sieci Wi-Fi tego routera odbywają się co 10 sekund, a po pięciu minutach bez dotykania ekranu co 30 sekund. Sparowane punkty dostępowe są odpytywane co 30 sekund."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "With some drivers, Receive includes other networks on this channel"
+msgstr "W przypadku niektórych sterowników „Odbiór” obejmuje też inne sieci na tym kanale"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Your name for this device"

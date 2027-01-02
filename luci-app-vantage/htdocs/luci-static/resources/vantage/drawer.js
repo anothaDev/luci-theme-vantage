@@ -711,7 +711,7 @@ var METHODS = {
 		var clients = this.m.clients.filter(function(c) { return c.radio === r.id && !c.peer; });
 		var cac = !!(r.dfs && r.dfs.active);
 		var statusVal = r.disabled ? _('Disabled')
-			: cac ? (r.dfs.left > 0 ? _('DFS channel check (%s left)').format(fmt.duration(r.dfs.left)) : _('DFS channel check'))
+			: cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
 			: r.up ? _('Up', 'vantage') : _('Down', 'vantage');
 		var airtimeSection = '';
 		var ad = r.airtimeDetail;
@@ -736,6 +736,7 @@ var METHODS = {
 			airtimeSection = this.section(_('Channel airtime'), [
 				E('div', { 'class': 'vt-airtime' }, [
 					seg, leg,
+					ad.rx != null ? E('span', { 'class': 'vt-hint' }, [ _('With some drivers, Receive includes other networks on this channel') ]) : '',
 					ad.extBusy != null ? E('span', { 'class': 'vt-hint vt-tn' }, [ _('Extension channel busy: %s').format(fmt.pct(ad.extBusy)) ]) : ''
 				])
 			]);

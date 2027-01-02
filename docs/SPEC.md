@@ -1051,20 +1051,23 @@ percent smaller than the text around it so it looks the same size.
   markers and starts a fresh measurement whenever the counter source or
   reliability changes. Offloading settings are never modified.
 - **Channel airtime**: a radio's details split the time since the last
-  reading into transmit, receive, other (the channel was busy, but not
-  with this radio's own traffic) and free, from the driver's survey
-  counters, and name the extension channel's share where the driver has
-  it. Counters that went backwards, another channel or a driver without
+  reading into transmit, receive, other (the channel was busy with
+  neither) and free, from the driver's survey counters. What counts as
+  received is the driver's: ath10k and ath11k count this radio's own
+  traffic, mt76 every frame it hears, other networks' too, and the
+  details say so. They also name the extension channel's share where the
+  driver has it. Counters that went backwards, another channel or a driver without
   them give no split. The radio's card shows the same busy share, and
   hostapd's own figure where there is no split.
 - **Radar check** (DFS): a radio that listens for radar before it may
   transmit is shown as checking its channel, with the time left where
   hostapd reports it, and is no fault. One that runs on another channel
   than the DFS channel it is set to is said to have likely moved away
-  from radar.
+  from radar, unless it is also a client, which follows its upstream.
 - **Recent retries**: a client's experience score counts the retries and
-  failures of its frames since the last reading (20 frames at least), so
-  that it recovers when the link does.
+  failures of its latest frames (20 at least, over as many polls as they
+  take), so that it recovers when the link does. A new association, a
+  hidden tab or a pause starts over; airtime does too.
 - **This device's addresses** (#213): the device's node in the network
   path shows the one address that reaches it (the LAN's on a router, its
   line's on an access point). A device with more networks has an IPv4

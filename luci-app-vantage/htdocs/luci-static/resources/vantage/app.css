@@ -1356,8 +1356,8 @@ html[data-darkmode="true"] .vt-app {
 		repeating-linear-gradient(-45deg, color-mix(in srgb, var(--vt-meter) 55%, transparent) 0 .1875rem, color-mix(in srgb, var(--vt-meter) 25%, transparent) .1875rem .375rem);
 }
 .vt-app .vt-seg-free { background: transparent; }
-.vt-app .vt-seg-tx { background: var(--vt-dir-up); }
-.vt-app .vt-seg-rx { background: var(--vt-dir-dn); }
+.vt-app .vt-seg-tx { background: var(--vt-dir-dn); }
+.vt-app .vt-seg-rx { background: var(--vt-dir-up); }
 .vt-app .vt-seg-other { background: var(--vt-warn); }
 .vt-app .vt-airtime { display: flex; flex-direction: column; gap: .4375rem; }
 .vt-app .vt-legend { display: flex; flex-wrap: wrap; gap: .25rem .875rem; font-size: var(--vt-fs-sm); color: var(--vt-text-2); }

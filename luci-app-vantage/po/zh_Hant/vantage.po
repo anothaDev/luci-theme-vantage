@@ -1047,23 +1047,17 @@ msgid "Customize the dashboard"
 msgstr "自訂儀表板"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "DFS channel check"
-msgstr "DFS 頻道檢查"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "DFS channel check (%s left)"
-msgstr "DFS 頻道檢查（剩餘 %s）"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "DFS check"
 msgstr "DFS 檢查"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "DFS · %s"
-msgstr "DFS · %s"
+msgid "DFS check · %s"
+msgstr "DFS 檢查 · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "DHCP"
@@ -3266,8 +3260,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "Vantage 儀表板：為站點與連接埠命名，並避免站點的弱訊號出現在警告中（luci.vantage set_alias、set_port 與 set_quiet：僅將驗證過的名稱與靜音 MAC 寫入 /etc/config/vantage，最多 512 個站點名稱、64 個連接埠名稱與 512 個靜音 MAC）"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric and offload state, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "Vantage 儀表板：唯讀取得裝置、上行連線、無線電與站點的狀態（透過 luci.vantage wireless 取得不含金鑰的無線設定）、溫度感測器（luci.vantage thermal）、保存在 /sys/fs/pstore 的最近幾次核心當機原因（luci.vantage crash：類型、panic 原因、函式與模組，不含日誌）、其橋接所學到的有線主機，以及在沒有橋接的網路上核心鄰居表中的主機（luci.vantage wired：MAC、連接埠或裝置、最後一次收到訊號的時間，以及連接埠的 VLAN 所屬的交換器連接埠）、這些交換器連接埠的連結狀態（luci getSwconfigPortState）、核心前往網際網路所使用的預設路由以及流量卸載是否啟用（luci.vantage routes：位址族、裝置、計量與卸載狀態，不含閘道或防火牆規則）、允許清單中代理套件的執行狀態（luci.vantage proxies：僅含 ID 與執行布林值，不含命令參數、環境變數或其他服務）、各無線電的雜訊底限（luci.vantage survey：透過 nl80211 讀取的頻道調查）、在 Qualcomm qcawificfg80211 無線電上取得站點的位元組與封包計數器（luci.vantage stations：每個站點一次 nl80211 站點請求），以及交換器晶片為其連接埠保存的位元組計數器（luci.vantage.ports counters：在已安裝 ethtool 的情況下，對裝置自身的每個 DSA 連接埠執行 ethtool -S，或使用 swconfig 讀取舊型交換器的 WAN 連接埠計數器）"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric and offload state, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor and airtime (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr "Vantage 儀表板：唯讀取得裝置、上行連線、無線電與站點的狀態（透過 luci.vantage wireless 取得不含金鑰的無線設定）、溫度感測器（luci.vantage thermal）、保存在 /sys/fs/pstore 的最近幾次核心當機原因（luci.vantage crash：類型、panic 原因、函式與模組，不含日誌）、其橋接所學到的有線主機，以及在沒有橋接的網路上核心鄰居表中的主機（luci.vantage wired：MAC、連接埠或裝置、最後一次收到訊號的時間，以及連接埠的 VLAN 所屬的交換器連接埠）、這些交換器連接埠的連結狀態（luci getSwconfigPortState）、核心前往網際網路所使用的預設路由以及流量卸載是否啟用（luci.vantage routes：位址族、裝置、計量與卸載狀態，不含閘道或防火牆規則）、允許清單中代理套件的執行狀態（luci.vantage proxies：僅含 ID 與執行布林值，不含命令參數、環境變數或其他服務）、各無線電的雜訊底限與通訊時間（luci.vantage survey：透過 nl80211 讀取的頻道調查）、在 Qualcomm qcawificfg80211 無線電上取得站點的位元組與封包計數器（luci.vantage stations：每個站點一次 nl80211 站點請求），以及交換器晶片為其連接埠保存的位元組計數器（luci.vantage.ports counters：在已安裝 ethtool 的情況下，對裝置自身的每個 DSA 連接埠執行 ethtool -S，或使用 swconfig 讀取舊型交換器的 WAN 連接埠計數器）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"
@@ -3498,6 +3492,10 @@ msgstr "無線設定"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "With Low-power router on, this router's own Wi-Fi is read every 10 seconds, every 30 seconds after five minutes without a tap, and paired access points are asked every 30 seconds."
 msgstr "開啟「低效能路由器」後，每 10 秒讀取一次本機 Wi-Fi 資料，若連續五分鐘未點按螢幕，則改為每 30 秒讀取一次。每 30 秒查詢一次已配對的存取點。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "With some drivers, Receive includes other networks on this channel"
+msgstr "部分驅動程式的「接收」也包含此頻道上的其他網路"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Your name for this device"

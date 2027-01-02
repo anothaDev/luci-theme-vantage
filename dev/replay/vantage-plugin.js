@@ -471,9 +471,9 @@ function argsOk(method, args) {
 	return true;
 }
 
-/* survey: [ { mhz, noise } ] of an nl80211 survey dump of dev (an
+/* survey: [ { mhz, noise, active, busy, tx, rx, ext_busy } ] of an nl80211 survey dump of dev (an
    array of messages; null for none or a failure, false when cut short), as the
-   plugin's survey(): each channel with a noise value, at most MAX_SURVEY.
+   plugin's survey(): each channel with a noise value or time counters, at most MAX_SURVEY.
    wireless(dev) stands for the plugin's phy80211 check: an interface
    cfg80211 does not drive is not asked (#124) */
 const MAX_SURVEY = 256, MAX_MHZ = 100000;

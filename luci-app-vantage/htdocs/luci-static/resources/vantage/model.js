@@ -50,6 +50,7 @@ var AP_IFNAME = /^[A-Za-z0-9_.-]{1,15}$/;
 /* hwmon chips that measure the processor (luci.vantage thermal) */
 var CPU_CHIP = /^(?:coretemp|k8temp|k10temp|zenpower|cpu)/i;
 /* lingering FDB hold past Linux's 300 s ageing, and rounding/RPC skew (#406) */
+var RETRY_FRAMES = 20, RETRY_GONE_MS = 60 * 1000;   /* keepRetries */
 var AP_FDB_HOLD_MS = 6 * 60 * 1000;
 var AP_FDB_SLACK_MS = 2000;
 
@@ -1155,7 +1156,7 @@ return baseclass.extend({
 		return arr(entries).filter(function(x) { return x && num(x.mhz) === mhz; })[0] || null;
 	},
 
-	/* luci.vantage survey [ { mhz, noise } ] -> the noise floor (dBm) on
+	/* luci.vantage survey's entries -> the noise floor (dBm) on
 	   the channel at mhz, or null. A signed byte, as nl80211 carries it;
 	   rpcd's iwinfo survey (1.0.19) gave some drivers' as an unsigned one
 	   (ath12k: 146 for -110 dBm); 0 when the driver has none */
@@ -1197,8 +1198,7 @@ return baseclass.extend({
 		return { busy: busy, tx: tx, rx: rx, other: other, free: free, extBusy: extBusy };
 	},
 
-	/* Extract current survey timing samples per radio id from raw poll data
-	   so the view can maintain prev/last without flickering on cached polls. */
+	/* each radio's survey counters on the channel it is on */
 	surveySamples: function(raw) {
 		raw = raw || {};
 		var self = this, wifiDevs = obj(raw.wifi), iw = obj(raw.iwinfo), hstat = obj(raw.hapdStatus), out = Object.create(null);
@@ -1233,8 +1233,50 @@ return baseclass.extend({
 		return out;
 	},
 
-	/* Extract raw per-station TX delivery counters from assoclist so the
-	   view can compute recent-window retry/failure deltas across polls. */
+	/* st.surveyLast/Prev: each radio's two latest readings. They move on
+	   with a new reading only (Low-power router repeats one between its
+	   slow polls), and stand over a failed call: gone with the radio */
+	keepSurvey: function(st, raw) {
+		var cur = this.surveySamples(raw), known = obj(raw.wifi);
+		if (raw.wifi) Object.keys(st.surveyLast).forEach(function(id) {
+			if (!own(known, id)) { delete st.surveyLast[id]; delete st.surveyPrev[id]; }
+		});
+		Object.keys(cur).forEach(function(id) {
+			var c = cur[id], last = st.surveyLast[id];
+			if (last && last.mhz === c.mhz && c.active === last.active) return;
+			if (last && last.mhz === c.mhz && c.active > last.active) st.surveyPrev[id] = last;
+			else delete st.surveyPrev[id];
+			st.surveyLast[id] = c;
+		});
+	},
+
+	/* st.staRetryLast/Prev: where a client's recent frames are counted
+	   from. They move on once RETRY_FRAMES were sent, so a quiet poll keeps
+	   the last window instead of falling back to the lifetime counters. A
+	   new association starts over; a client missing for a minute is gone,
+	   one missing for a failed call is not */
+	keepRetries: function(st, raw, now) {
+		var cur = this.stationRetryCounters(raw);
+		Object.keys(st.staRetryLast).forEach(function(mac) {
+			if (!cur[mac] && !(now - st.staRetryLast[mac].seen < RETRY_GONE_MS)) { delete st.staRetryLast[mac]; delete st.staRetryPrev[mac]; }
+		});
+		Object.keys(cur).forEach(function(mac) {
+			var c = cur[mac], last = st.staRetryLast[mac];
+			c.seen = now;
+			if (!last || last.src !== c.src || c.txPackets < last.txPackets || c.txRetries < last.txRetries || c.txFailed < last.txFailed ||
+			    (last.connected != null && c.connected != null && c.connected < last.connected)) {
+				delete st.staRetryPrev[mac];
+				st.staRetryLast[mac] = c;
+			}
+			else if (c.txPackets - last.txPackets + c.txFailed - last.txFailed >= RETRY_FRAMES) {
+				st.staRetryPrev[mac] = last;
+				st.staRetryLast[mac] = c;
+			}
+			else { last.seen = now; last.connected = c.connected; }
+		});
+	},
+
+	/* each station's delivery counters, as its driver counts them */
 	stationRetryCounters: function(raw) {
 		raw = raw || {};
 		var assoc = obj(raw.assoc), out = Object.create(null);
@@ -1245,6 +1287,7 @@ return baseclass.extend({
 				var tx = obj(s.tx);
 				out[mac] = {
 					src: ifn,
+					connected: finite(s.connected_time) ? s.connected_time : null,
 					txPackets: num(tx.packets),
 					txRetries: num(tx.retries),
 					txFailed: num(tx.failed)
@@ -1988,7 +2031,9 @@ return baseclass.extend({
 				radio.ssids.push(ss.id);
 				ssids.push(ss);
 			});
-			var radarFallback = !dfsActive && radio.up && cfgChan != null && chan != null &&
+			/* a radio that is also a client follows its upstream's channel */
+			var follows = ifs.some(function(i) { var ic = obj(i.config); return ic.mode === 'sta' && ic.disabled !== true && ic.disabled !== '1'; });
+			var radarFallback = !dfsActive && !follows && radio.up && cfgChan != null && chan != null &&
 				self.isDfsChannel(band, cfgChan) && chan !== cfgChan;
 			if (dfsActive || radarFallback) {
 				radio.dfs = {
