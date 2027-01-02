@@ -1412,7 +1412,7 @@ return view.extend(Object.assign({
 	   through this router, or a client's details (its connections) */
 	trafficWanted: function() {
 		var d = this.ui && this.ui.drawer;
-		return !!(d && d.kind === 'client') || (this.m.wiredHosts || []).some(this.trafficApplies, this);
+		return !!(d && d.kind === 'client') || (this.m.wiredHosts || []).some(function(c) { return this.trafficApplies(c); }, this);
 	},
 
 	/* an answer, where Client rates is every 2 s (and Low-power router
