@@ -1406,6 +1406,11 @@ msgctxt "vantage"
 msgid "Hidden"
 msgstr "隐藏"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "Hide"
+msgstr "隐藏"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Hide %s"
 msgstr "隐藏 %s"
@@ -1417,6 +1422,10 @@ msgstr "截图时隐藏详细信息"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "截图时隐藏详细信息。仅遮盖仪表盘中的名称、地址和 SSID，页眉和搜索中的信息仍可见。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Hide networks under %s"
+msgstr "隐藏 %s 下的网络"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
@@ -2572,6 +2581,21 @@ msgstr "与 LAN VLAN 共用端口且开启了硬件流量分载：分载流量�
 msgid "Shared with a LAN VLAN while software flow offloading is on: upload is counted as download too"
 msgstr "与 LAN VLAN 共用端口且开启了软件流量分载：上行流量也会被计入下行"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d SSID"
+msgid_plural "Show %d SSIDs"
+msgstr[0] "显示 %d 个 SSID"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d item"
+msgid_plural "Show %d items"
+msgstr[0] "显示 %d 项"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d weak client on %s"
+msgid_plural "Show %d weak clients on %s"
+msgstr[0] "显示 %d 个信号弱的客户端（%s）"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Show %s"
 msgstr "显示 %s"
@@ -2592,6 +2616,10 @@ msgstr "显示详情"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
 msgstr "收起"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show networks under %s"
+msgstr "显示 %s 下的网络"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show or hide system details"

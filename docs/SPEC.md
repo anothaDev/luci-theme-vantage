@@ -1308,6 +1308,12 @@ percent smaller than the text around it so it looks the same size.
   it keeps that host's link speed.
   With access points paired, the gateway's state where it is its title
   ("No default route") wraps on a narrow card, never cut.
+- **Fold a branch**: under a radio, and under a paired access point with
+  networks of its own, a button hides or shows what hangs from it. A
+  folded radio keeps its client count, and the number of clients with a
+  weak signal stays beside the button: it opens the Clients list filtered
+  to those, with the focus on the first of that branch. Folding lasts as
+  long as the page and does not change the saved layout.
 - **Path rates, both ways**: every card of the full path that has a
   rate shows it ↓ and ↑ (a radio and the Wired node too, as a port and
   an access point do), "idle" when nothing moves and a dash before the

@@ -1427,6 +1427,11 @@ msgctxt "vantage"
 msgid "Hidden"
 msgstr "Versteckt"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "Hide"
+msgstr "Ausblenden"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Hide %s"
 msgstr "%s ausblenden"
@@ -1438,6 +1443,10 @@ msgstr "Details für Screenshots ausblenden"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "Details für Screenshots ausblenden. Namen, Adressen und SSIDs werden auf dem Dashboard verdeckt, bleiben aber in der Kopfzeile und der Suche sichtbar."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Hide networks under %s"
+msgstr "Netzwerke unter %s ausblenden"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
@@ -2596,6 +2605,24 @@ msgstr "Mit einem LAN-VLAN geteilt, während Hardware-Flow-Offloading aktiv ist:
 msgid "Shared with a LAN VLAN while software flow offloading is on: upload is counted as download too"
 msgstr "Mit einem LAN-VLAN geteilt, während Software-Flow-Offloading aktiv ist: Upload wird auch als Download gezählt"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d SSID"
+msgid_plural "Show %d SSIDs"
+msgstr[0] "%d SSID anzeigen"
+msgstr[1] "%d SSIDs anzeigen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d item"
+msgid_plural "Show %d items"
+msgstr[0] "%d Eintrag anzeigen"
+msgstr[1] "%d Einträge anzeigen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d weak client on %s"
+msgid_plural "Show %d weak clients on %s"
+msgstr[0] "%d Client mit schwachem Signal an %s anzeigen"
+msgstr[1] "%d Clients mit schwachem Signal an %s anzeigen"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Show %s"
 msgstr "%s anzeigen"
@@ -2616,6 +2643,10 @@ msgstr "Details anzeigen"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
 msgstr "Weniger anzeigen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show networks under %s"
+msgstr "Netzwerke unter %s anzeigen"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show or hide system details"
