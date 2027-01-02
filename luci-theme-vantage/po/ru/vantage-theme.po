@@ -248,7 +248,7 @@ msgid "Chains no rule jumps to directly"
 msgstr "Цепочки, на которые ни одно правило не переходит напрямую"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Changed packages"
+msgid "Changed configurations"
 msgstr "Изменённые конфигурации"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
@@ -1143,7 +1143,7 @@ msgstr "Тема"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "These changes affect: %s. Applying them could interrupt access to LuCI or SSH — prefer Save & Apply with auto-rollback over Apply unchecked."
-msgstr "Эти изменения затрагивают: %s. Их применение может прервать доступ к LuCI или SSH — вместо «Применить без проверки» лучше используйте «Применить» с автоматическим откатом."
+msgstr "Эти изменения затрагивают: %s. Их применение может прервать доступ к LuCI или SSH — вместо «Применить без проверки» лучше используйте «Сохранить и применить» с автоматическим откатом."
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"

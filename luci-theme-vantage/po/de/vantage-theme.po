@@ -244,7 +244,7 @@ msgid "Chains no rule jumps to directly"
 msgstr "Ketten, zu denen keine Regel direkt springt"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Changed packages"
+msgid "Changed configurations"
 msgstr "Geänderte Konfigurationen"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
@@ -1138,7 +1138,7 @@ msgstr "Farbschema"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "These changes affect: %s. Applying them could interrupt access to LuCI or SSH — prefer Save & Apply with auto-rollback over Apply unchecked."
-msgstr "Diese Änderungen betreffen: %s. Beim Anwenden könnte der Zugriff auf LuCI oder SSH abbrechen – nimm besser „Speichern & Anwenden“ mit automatischer Wiederherstellung statt „Ungeprüft übernehmen“."
+msgstr "Diese Änderungen betreffen: %s. Beim Anwenden könnte der Zugriff auf LuCI oder SSH abbrechen – verwenden Sie besser „Speichern & Anwenden“ mit automatischer Wiederherstellung statt „Ungeprüft übernehmen“."
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"

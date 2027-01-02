@@ -235,7 +235,7 @@ msgid "Chains no rule jumps to directly"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Changed packages"
+msgid "Changed configurations"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js

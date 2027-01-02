@@ -4267,7 +4267,7 @@ return baseclass.extend({
 					});
 					return btn;
 				});
-				holder.insertBefore(E('div', { 'class': 'vt-uci-summary', 'role': 'group', 'aria-label': _('Changed packages') }, chips), list);
+				holder.insertBefore(E('div', { 'class': 'vt-uci-summary', 'role': 'group', 'aria-label': _('Changed configurations') }, chips), list);
 			}
 		});
 	},

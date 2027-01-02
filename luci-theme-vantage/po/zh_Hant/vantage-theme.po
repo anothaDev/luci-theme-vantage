@@ -240,7 +240,7 @@ msgid "Chains no rule jumps to directly"
 msgstr "沒有規則直接跳轉至的鏈"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Changed packages"
+msgid "Changed configurations"
 msgstr "已變更的設定"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js

@@ -248,7 +248,7 @@ msgid "Chains no rule jumps to directly"
 msgstr "Łańcuchy, do których żadna reguła nie skacze bezpośrednio"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
-msgid "Changed packages"
+msgid "Changed configurations"
 msgstr "Zmienione konfiguracje"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
