@@ -7,7 +7,7 @@
    this router for a wired host on a shared port, after a port of its own
    and the rate a paired access point reports. Without the package, or
    for a login without its group, nothing changes: no call, the same list
-   and details. Top talkers is not touched (an open decision). The view
+   and details. Top talkers ranks such a host by that rate (#426). The view
    runs with stub LuCI modules, as in view.test.js; its helpers for a
    small DOM are repeated here so that this file stands alone. */
 const test = require('node:test');
@@ -113,7 +113,7 @@ test('traffic model: the plugin\'s answer is checked and cut to its cap; anythin
 	assert.deepEqual([ odd.every, odd.acct, odd.partial, odd.hw, odd.zeroed ], [ 5000, null, false, 0, 2 ]);
 });
 
-test('traffic view: a host on a shared port has the rate through this router, in the list and its details; its own port and a paired access point come first; Top talkers is unchanged', () => withFakeDom(() => {
+test('traffic view: a host on a shared port has the rate through this router, in the list and its details; its own port and a paired access point come first; Top talkers ranks by the same (#426)', () => withFakeDom(() => {
 	const m = routerModel(null), self = page(m, [ ANSWER(1000, 0), ANSWER(6000, 1) ]);
 	const printer = host(m, PRINTER);
 	assert.deepEqual([ printer.shared, printer.port ], [ true, 'lan1' ]);
@@ -133,8 +133,36 @@ test('traffic view: a host on a shared port has the rate through this router, in
 	/* the NAS on the same port, not in the answer: as before */
 	assert.equal(self.listRate(host(m, NAS)), null);
 	assert.equal(live(self, host(m, NAS)).textContent, fmt.DASH);
-	/* ranked by its port's rate as before: the desk only */
-	assert.deepEqual(self.talkers(m).map(x => x.mac), [ DESK ]);
+	/* Top talkers: the printer by that rate, the desk by its port's; not the NAS, which has none, nor the access
+	   point, which moved nothing */
+	assert.deepEqual(self.talkers(m).map(x => [ x.mac, x.total, x.pct ]), [ [ PRINTER, 17600, 81 ], [ DESK, 4000, 19 ] ]);
+	self.st.talkers = self.talkers(m);
+	self.el.talkers = new FNode('div');
+	self.tiles = { talk: self.el.talkers };
+	self.paintTalkers();
+	const rowOf = mac => self.el.talkers.children.filter(r => r.getAttribute('data-mac') === mac)[0];
+	const via = rowOf(PRINTER).find('vt-talk-via')[0];
+	assert.equal(via.textContent, 'through this router');
+	assert.equal(via.getAttribute('title'), 'Through this router, from its connection tracking (read every 5 s)\nNot counted: traffic with devices on the same network');
+	assert.equal(rowOf(DESK).find('vt-talk-via').length, 0, 'all of its traffic is counted');
+	/* by the model being taken in, not the one painted: there lan1 became the line's port */
+	const moved = Object.assign({}, m, { uplinks: [ Object.assign({}, m.uplinks[0], { port: 'lan1' }) ] });
+	assert.deepEqual(self.talkers(moved).map(x => x.mac), [ DESK ]);
+	/* nothing to rank yet: a shared port is not called uncounted where the add-on answers for it */
+	const only = routerModel(null);
+	only.wiredHosts = only.wiredHosts.filter(h => h.mac === PRINTER);
+	const empty = answers => {
+		const p = page(only, answers);
+		p.st.talkers = p.talkers(only);
+		p.el.talkers = new FNode('div');
+		p.tiles = { talk: p.el.talkers };
+		p.paintTalkers();
+		return p.el.talkers.find('vt-empty-inline')[0].textContent;
+	};
+	assert.match(empty([]), /not counted per device/);
+	assert.equal(empty([ ANSWER(1000, 0) ]), 'No traffic rates for the connected devices right now.');
+	assert.match(empty([ ANSWER(1000, 0, { acct: false }) ]), /not counted per device/);
+	assert.equal(empty([ ANSWER(1000, 1), ANSWER(6000, 1) ]), 'Nobody is moving data right now.');
 
 	/* ap-hall reports the printer alone on its lan2: that rate, said to be counted there */
 	const both = routerModel({ aps: [ hall([ { mac: PRINTER, port: 'lan2', speed: 1000, rx: 2000, tx: 50000 } ]) ] });

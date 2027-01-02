@@ -824,9 +824,12 @@ percent smaller than the text around it so it looks the same size.
   to the LuCI page that fixes it. Top talkers ranks this device's Wi-Fi
   stations and, by the same measure, the wired hosts with traffic of
   their own (#129): one alone on its port, with the rate the Clients list
-  shows for it. A host on a shared port has none and stays out (the row
-  would name a port, not a device), and so do the gateway and whoever
-  else is on a line's port, whose traffic is the line's. A paired access
+  shows for it. A host on a shared port is ranked where
+  `luci-app-vantage-traffic` counts it (#426), by the rate the Clients
+  list shows, and its row says "through this router", with what that
+  leaves out in its tooltip. Without the add-on it has no rate and stays
+  out (the row would name a port, not a device). So do the gateway and
+  whoever else is on a line's port, whose traffic is the line's. A paired access
   point's clients rank with this device's own (since 1.3.2, #204; before,
   they were left out so that they pushed none of this device's out, and
   a satellite's busiest client was in the Clients list beside the tile
@@ -2835,8 +2838,8 @@ measured on few devices so far.
   off). A port of the host's own comes first (its counters count all of
   its traffic), then the rate a paired access point reports where it
   has the host alone on a port (it counts traffic within the network
-  too), then this. Top talkers does not rank these hosts; whether it
-  should is open. The dashboard asks rpcd once a page, in the batch it
+  too), then this. Top talkers ranks these hosts by the same rate (#426)
+  and says "through this router" on their rows. The dashboard asks rpcd once a page, in the batch it
   sends when it loads, whether the login holds the package's group, and
   calls only then, with the slow part of each poll, in a request of its
   own that no poll waits for: its answer is the next poll's (one call at
@@ -2899,9 +2902,8 @@ measured on few devices so far.
 - **Live per-device traffic for wired and mesh clients** (#110): since
   1.2.0 the experimental `luci-app-vantage-traffic` (section 4,
   "Per-device traffic"), from connection tracking, without firewall
-  rules. Open: what a read costs small routers, whether Top talkers
-  ranks these hosts, and the names of a router's clients on an access
-  point's own dashboard.
+  rules. Open: what a read costs small routers, and the names of a
+  router's clients on an access point's own dashboard.
 
 ## 6. Security requirements
 

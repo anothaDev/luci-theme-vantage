@@ -278,9 +278,11 @@ return baseclass.extend({
 	   as the Clients list has them (#204); not a mesh peer (c.peer),
 	   which carries its node's traffic, not its own.
 	   hosts + hostRates: the wired hosts that have a rate of their own
-	   (the view's pick: a port to themselves, here or on a paired access
-	   point), ranked with the stations and marked wired. A port counts as a radio does, from this side of
-	   the link: its tx went to the device, so down is tx in every row */
+	   (the view's pick, listRate: a port to themselves, here or on a
+	   paired access point, or the traffic add-on's count), ranked with
+	   the stations and marked wired. A port counts as a radio does, from
+	   this side of the link: its tx went to the device, so down is tx in
+	   every row */
 	topTalkers: function(clients, rates, n, hosts, hostRates) {
 		var list = [], sum = 0, seen = Object.create(null);
 		function add(c, r, wired) {
