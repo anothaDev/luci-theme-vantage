@@ -1089,6 +1089,34 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Compare signal (${theme}): readings on a phone`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?scenario=router&text=125&theme=' + theme);
+			await waitReady(page);
+			await page.evaluate(() => window.__vantageTriggerPoll());
+			const signal = await page.evaluate(async () => {
+				document.querySelector('.vt-row[data-mac="00:00:5e:00:53:03"]').click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				document.querySelector('[data-tool="compare"]').click();
+				const panel = document.querySelector('.vt-comparison');
+				const threshold = panel.querySelector('.vt-compare-count .vt-tn');
+				const result = { text: panel.textContent, overflow: panel.scrollWidth - panel.clientWidth,
+					rows: threshold.getClientRects().length, bidi: getComputedStyle(threshold).unicodeBidi,
+					height: document.querySelector('[data-tool="compare"]').getBoundingClientRect().height };
+				document.querySelector('.vt-drawer-close').click();
+				return result;
+			});
+			assert.match(signal.text, /0 of 3 other active clients/);
+			assert.ok(signal.overflow <= 1);
+			assert.equal(signal.rows, 1, 'keep the weak signal threshold together with its unit');
+			assert.equal(signal.bidi, 'isolate', 'the sign, number and unit stay together inside right-to-left text');
+			assert.ok(signal.height >= 44);
+			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('an MLO network on two radios (?scenario=mld): its clients are listed once, without a band, and filter from either radio (#425)', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {

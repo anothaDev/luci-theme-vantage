@@ -35,6 +35,7 @@ var MAX_LINES = 4;
 /* the paired access points (vantage.collector report), cut to the
    collector's own caps: the page never trusts a reply to be smaller */
 var MAX_APS = 16, MAX_AP_SSIDS = 16, MAX_AP_STATIONS = 256, MAX_REMOTE_STATIONS = 1024, MAX_AP_WIRED = 128, MAX_AP_OWN = 64;
+var AP_FRESH_S = 25;  /* fetch interval plus timeout */
 var MAX_AP_MOVES = 64, AP_MOVE_WINDOW_S = 1800, AP_BOUNCE_WINDOW_S = 300, AP_BOUNCE_MIN = 3;
 var AP_ID = /^[0-9a-f]{16}$/;
 /* luci.vantage.pair's rule for the name given at pairing */
@@ -1240,7 +1241,7 @@ return baseclass.extend({
 				var nodeOf = Object.create(null), seen = Object.create(null);
 				/* Older APs did not flag capped reports. The collector can
 				   hold its last answer past a fetch interval + timeout (10 + 15 s). */
-				var stale = !!x.error || a.age == null || a.age > 25;
+				var stale = !!x.error || a.age == null || a.age > AP_FRESH_S;
 				if (rep.wiredIncomplete === true || stale || arr(rep.wired).length >= MAX_AP_WIRED)
 					a.wiredIncomplete = true;
 				if (rep.incomplete === true || stale ||
@@ -1309,6 +1310,62 @@ return baseclass.extend({
 			out.push(a);
 		});
 		return out;
+	},
+
+	/* A cached collector answer's age field stands still. Include the
+	   time since the browser received it. In Low-power mode the page asks
+	   every 30 s only: a report stands until the next one is due, or each
+	   would read as stale for part of every round. */
+	apCurrent: function(a, sample, now, wired) {
+		return !!(a && a.state === 'ok' && !(wired ? a.wiredIncomplete : a.incomplete) &&
+			sample && finite(sample.time) && now >= sample.time && now - sample.time <= AP_FRESH_S * 1000 + num(sample.keep));
+	},
+
+	/* Only the bounds of each current association's usable readings.
+	   The readings themselves are already in clientHist. A new page,
+	   gap, reassociation or radio change cuts off the older history. */
+	signalRuns: function(previous, m, live) {
+		var self = this, runs = Object.create(null), radios = Object.create(null), sources = Object.create(null);
+		var fresh = Object.create(null), owners = Object.create(null), reported = Object.create(null), reporting = 0;
+		live.aps.forEach(function(a) {
+			if (self.apCurrent(a, live.samples[a.id], live.now)) { fresh[a.id] = true; reporting++; }
+			if (a.mac) owners[a.mac] = true;
+			a.macs.forEach(function(mac) { owners[mac] = true; });
+			a.sta.forEach(function(s) { reported[s.mac] = true; });
+		});
+		m.radios.forEach(function(r) { if (r.up && !r.disabled && !r.pending) radios[r.id] = r; });
+		m.ssids.forEach(function(s) {
+			var r = radios[s.radio];
+			if (!s.ifname || s.mode !== 'ap' || !s.up || !r) return;
+			sources[s.ifname] = own(sources, s.ifname) ? null : JSON.stringify([ s.ifname, s.bssid, r.channel ]);
+		});
+		m.clients.forEach(function(c) {
+			var mac = c.mac, ap = c.ap, old = previous && previous.runs[mac];
+			var sample = ap && live.samples[ap.id], t = ap ? sample && sample.chart : live.at;
+			var group = ap ? ap.id + ':' + ap.node : 'local:' + c.radio;
+			var source = ap ? JSON.stringify([ ap.bssid, ap.channel ]) : sources[c.ifname];
+			var rate = ap ? ap.rate : live.rates[mac];
+			var ambiguous = own(runs, mac) || !c.band || (ap ? !ap.node || (ap.also && ap.also.length) : !source || reported[mac]);
+			/* A delayed report after a move can predate the latest point
+			   in clientHist. It cannot start a window on the new radio. */
+			var h = live.history[mac], tail = h && h[h.length - 1];
+			var overlap = tail && (tail[0] > t || (tail[0] === t && finite(c.signal) && tail[1] !== -c.signal));
+			/* Connected time is in whole seconds. A young association can
+			   replace an even younger one between two full readings. */
+			var rejoined = old && finite(c.connected) && ((finite(old.connected) && c.connected < old.connected) ||
+				(c.connected + 1) * 1000 < t - old.at);
+			var measured = ap || (old && old.source === source && !rejoined && !old.bytesMissing && !c.bytesMissing);
+			var active = c.inactive == null ? measured && rate && (rate.rx > 0 || rate.tx > 0) : c.inactive >= 0 && c.inactive < 10000;
+			var reason = ambiguous ? 'ambiguous' : (overlap || (ap ? !fresh[ap.id] : live.missing)) ? 'partial' :
+				!active || !c.authorized ? 'inactive' : !(finite(c.signal) && c.signal >= -120 && c.signal <= -1) ? 'missing' : null;
+			var same = !reason && old && !old.reason && !rejoined && t >= old.at && t - old.at <= live.gap &&
+				old.group === group && old.source === source && old.band === c.band && old.vlan === c.vlanIf &&
+				old.connected != null && c.connected != null;
+			runs[mac] = { group: group, remote: !!ap, source: source, band: c.band, vlan: c.vlanIf, connected: c.connected,
+				at: t, since: same ? old.since : t, reason: reason, rejoined: rejoined,
+				bytesMissing: c.bytesMissing, skip: c.peer || owners[mac] };
+		});
+		return { runs: runs, reporting: reporting, total: m.accessPoints.length };
 	},
 
 	/* Inferred paired-AP association moves from vantage.collector report
@@ -2421,11 +2478,17 @@ return baseclass.extend({
 					wmm: !!(s.wme || h.wmm),
 					caps: { ht: !!h.ht, vht: !!h.vht, he: !!h.he, eht: !!h.eht, mbo: !!h.mbo, rrm: arr(h.rrm).some(function(v) { return +v > 0; }) }
 				};
+				/* A missing field displayed as zero is no baseline for activity. */
+				if (c.bytesFrom === 'none' || !finite(rx.bytes) || !finite(tx.bytes) || rx.bytes < 0 || tx.bytes < 0)
+					c.bytesMissing = true;
 				c.level = wifi.signal(c.signal);
 				c.legacyOnRadio = !!(radio && radio.std && wifi.genRank(c.gen) >= 0 && wifi.genRank(c.gen) < wifi.genRank(wifi.genName(radio.std, radio.band)) &&
 					wifi.genRank(c.gen) <= 4 && wifi.genRank(wifi.genName(radio.std, radio.band)) >= 6);
 				if (radio) { if (!c.peer) radio.clients++; if (c.legacyOnRadio) radio.legacy++; }
 				ss.clients++;
+				/* netifd calls a Wi-Fi interface that no network holds down;
+				   one with a client is on the air */
+				if (radio && radio.up) ss.up = true;
 				clients.push(c);
 			});
 			if (ss.mlo) ssids.forEach(function(s) { if (s.ifname === ss.ifname) s.clients = ss.clients; });
