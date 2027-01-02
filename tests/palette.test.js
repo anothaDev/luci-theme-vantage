@@ -122,6 +122,55 @@ test('predefined palettes: vantage.css and palette.js PRESETS stay in sync and k
 	}
 });
 
+/* every declaration of a selector, over all its blocks */
+function cssAll(selector) {
+	const out = {};
+	for (const m of THEME_CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?<=^|[{}])\s*([^{}@]+?)\s*\{([^{}]*)\}/g))
+		if (m[1].trim() === selector)
+			for (const d of m[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[d[1]] = d[2].trim();
+	return out;
+}
+
+/* CSS color-mix(in oklab, a p, b) */
+function mixOklab(a, p, b) {
+	const lin = x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4;
+	const gam = x => 255 * ((x = Math.min(1, Math.max(0, x))) <= .0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - .055);
+	const mul = (m, v) => m.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+	const to = c => mul([ [ .4122214708, .5363325363, .0514459929 ], [ .2119034982, .6806995451, .1073969566 ], [ .0883024619, .2817188376, .6299787005 ] ], c.slice(0, 3).map(lin)).map(Math.cbrt);
+	const x = to(a), y = to(b);   /* oklab is linear in these, so they can be mixed directly */
+	return mul([ [ 4.0767416621, -3.3077115913, .2309699292 ], [ -1.2684380046, 2.6097574011, -.3413193965 ], [ -.0041960863, -.7034186147, 1.707614701 ] ],
+		x.map((v, i) => (v * p + y[i] * (1 - p)) ** 3)).map(gam).concat(1);
+}
+
+test('palettes: text, status words, chart colours and band tags hold on every surface they are used on', () => {
+	const { vp } = runPalette(), missed = [];
+	const light = cssAll(':root'), dark = Object.assign({}, light, cssAll('html[data-darkmode="true"]'));
+	const app = fs.readFileSync(path.join(ROOT, 'luci-app-vantage/htdocs/luci-static/resources/vantage/app.css'), 'utf8');
+	const ink = [ ...app.matchAll(/--vt-band-ink: (\d+)%/g) ].map(m => m[1] / 100);
+	assert.equal(ink.length, 2, 'the band tag mix, light then dark');
+	for (const id of vp.PALETTES)
+		[ light, dark ].forEach((base, i) => {
+			const own = `html[data-vt-palette="${id}"]`;
+			const t = id === 'vantage' ? base : Object.assign({}, base, cssAll(i ? own + '[data-darkmode="true"]' : own));
+			const c = k => parseColor(t, `var(--${k})`);
+			const need = (what, fg, bg, min) => {
+				const r = vp.ratio(fg, bg);
+				if (r < min) missed.push(`${id}.${i ? 'dark' : 'light'} ${what}: ${r.toFixed(2)} < ${min}`);
+			};
+			for (const g of [ 'bg', 's1', 's2', 's3' ])
+				for (const k of [ 'text-2', 'text-3', 'accent-text' ]) need(`${k} on ${g}`, c(k), c(g), 4.5);
+			for (const k of [ 'text-2', 'accent-text', 'ok-text', 'warn-text', 'err-text', 'info-text' ]) need(`${k} on s4`, c(k), c('s4'), 4.5);
+			for (const k of [ 'ok', 'warn', 'err', 'info' ]) need(`${k}-text on its tint over bg`, c(k + '-text'), over(c(k + '-soft'), c('bg')), 4.5);
+			for (let n = 1; n <= 6; n++) need(`chart-${n} on s1`, c('v-chart-' + n), c('s1'), 3);
+			for (const n of [ 2, 3, 4 ])
+				for (const g of [ 'bg', 's1', 's2' ]) {
+					const band = c('v-chart-' + n);
+					need(`band tag ${n} over ${g}`, mixOklab(band, ink[i], c('text')), over(band.slice(0, 3).concat(.14), c(g)), 4.5);
+				}
+		});
+	assert.deepEqual(missed, []);
+});
+
 test('palette.js: strict parsing, validation and canonical serialization', () => {
 	const { vp } = runPalette();
 	assert.equal(vp.validColors('-'), true);
