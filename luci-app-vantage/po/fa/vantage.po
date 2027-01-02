@@ -811,6 +811,10 @@ msgstr[1] "مشغول؛ بار %s روی %d هسته؛ پرمشغله‌ترین
 msgid "By network"
 msgstr "بر اساس شبکه"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Bypassed"
+msgstr "دورزده‌شده"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1406,6 +1410,18 @@ msgstr "راهرو"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Handshake %s"
 msgstr "دست‌دادن %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading bypasses CAKE traffic shaping. Turn off hardware offloading in Firewall settings to keep SQM active."
+msgstr "سپردن جریان‌ها به سخت‌افزار، شکل‌دهی ترافیک CAKE را دور می‌زند. برای فعال ماندن SQM، آن را در تنظیمات دیوار آتش خاموش کنید."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading bypasses SQM (%s) on %s. Turn off hardware offloading in Firewall settings to keep traffic shaping active."
+msgstr "سپردن جریان‌ها به سخت‌افزار، SQM (%s) را روی %s دور می‌زند. برای فعال ماندن شکل‌دهی ترافیک، آن را در تنظیمات دیوار آتش خاموش کنید."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware offloading is on"
+msgstr "سپردن به سخت‌افزار روشن است"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Headphones"
@@ -2529,6 +2545,11 @@ msgstr "سنجه‌ی مسیر"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Router admin open: %s"
 msgstr "پنل مدیر روتر باز است: %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
+msgid "SQM"
+msgstr "SQM"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "SSH (port 22)"

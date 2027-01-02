@@ -833,6 +833,10 @@ msgstr[2] "Zajęty; obciążenie %s na %d rdzeniach; zobacz najaktywniejsze proc
 msgid "By network"
 msgstr "Według sieci"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Bypassed"
+msgstr "Pomijane"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1428,6 +1432,18 @@ msgstr "Korytarz"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Handshake %s"
 msgstr "Uzgadnianie %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading bypasses CAKE traffic shaping. Turn off hardware offloading in Firewall settings to keep SQM active."
+msgstr "Sprzętowe odciążanie przepływów omija kształtowanie ruchu CAKE. Wyłącz je w ustawieniach zapory sieciowej, aby SQM nadal działało."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading bypasses SQM (%s) on %s. Turn off hardware offloading in Firewall settings to keep traffic shaping active."
+msgstr "Sprzętowe odciążanie przepływów omija SQM (%s) na %s. Wyłącz je w ustawieniach zapory sieciowej, aby kształtowanie ruchu nadal działało."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware offloading is on"
+msgstr "Odciążanie sprzętowe jest włączone"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Headphones"
@@ -2554,6 +2570,11 @@ msgstr "Metryka trasy"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Router admin open: %s"
 msgstr "Panel administracyjny routera otwarty: %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
+msgid "SQM"
+msgstr "SQM"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "SSH (port 22)"

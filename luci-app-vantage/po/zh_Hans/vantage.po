@@ -789,6 +789,10 @@ msgstr[0] "繁忙；负载 %s（%d 核）；查看最繁忙进程"
 msgid "By network"
 msgstr "按网络分组"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Bypassed"
+msgstr "被绕过"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1384,6 +1388,18 @@ msgstr "走廊"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Handshake %s"
 msgstr "上次握手 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading bypasses CAKE traffic shaping. Turn off hardware offloading in Firewall settings to keep SQM active."
+msgstr "硬件流量卸载会绕过 CAKE 流量整形。请在防火墙设置中关闭硬件卸载，使 SQM 保持生效。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading bypasses SQM (%s) on %s. Turn off hardware offloading in Firewall settings to keep traffic shaping active."
+msgstr "硬件流量卸载会绕过 SQM（%s，位于 %s）。请在防火墙设置中关闭硬件卸载，使流量整形保持生效。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware offloading is on"
+msgstr "硬件卸载已开启"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Headphones"
@@ -2504,6 +2520,11 @@ msgstr "路由跃点数"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Router admin open: %s"
 msgstr "路由器管理界面已开放：%s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
+msgid "SQM"
+msgstr "SQM"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "SSH (port 22)"

@@ -2924,6 +2924,7 @@ return baseclass.extend({
 			   internet; networks leaves out only these */
 			uplinks: uplinks,
 			offload: raw.offload === 'none' || raw.offload === 'sw' || raw.offload === 'hw' ? raw.offload : null,
+			sqm: raw.sqm && raw.sqm.active === true ? raw.sqm : null,
 			networks: this.networks(raw.ifaces, uplinks),
 			/* every network with the device's addresses on it, the lines' too (#213) */
 			addrNets: this.addrNets(raw.ifaces),

@@ -1050,6 +1050,12 @@ percent smaller than the text around it so it looks the same size.
   **Unavailable**; the throughput chart leaves a gap, clears stale live
   markers and starts a fresh measurement whenever the counter source or
   reliability changes. Offloading settings are never modified.
+  Hardware flow offloading also bypasses traffic shaping. Where it is on
+  and SQM is too, a health card says so and links to the firewall page:
+  `routes` then has `sqm`, `{ active, cake, queues: [ { dev, qdisc } ] }`,
+  from the enabled queues of `/etc/config/sqm` (16 at most) and the live
+  reference count of the `sch_cake` module. Without either the reply has
+  no `sqm`.
 - **This device's addresses** (#213): the device's node in the network
   path shows the one address that reaches it (the LAN's on a router, its
   line's on an access point). A device with more networks has an IPv4
