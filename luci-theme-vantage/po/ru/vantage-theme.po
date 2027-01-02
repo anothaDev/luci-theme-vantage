@@ -23,6 +23,14 @@ msgstr[0] "%d цепочка"
 msgstr[1] "%d цепочки"
 msgstr[2] "%d цепочек"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "%d change"
+msgid_plural "%d changes"
+msgstr[0] "%d изменение"
+msgstr[1] "%d изменения"
+msgstr[2] "%d изменений"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "%d matching rule"
@@ -261,6 +269,10 @@ msgid "Chains no rule jumps to directly"
 msgstr "Цепочки, на которые ни одно правило не переходит напрямую"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Changed configurations"
+msgstr "Изменённые конфигурации"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Channel"
 msgstr "Канал"
 
@@ -477,6 +489,10 @@ msgstr "Фильтр правил брандмауэра"
 msgctxt "vantage-theme"
 msgid "Filter rules by comment, chain, port, address…"
 msgstr "Фильтр по комментарию, цепочке, порту, адресу…"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Firewall rules or zone policies"
+msgstr "Правила брандмауэра или политики зон"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -702,6 +718,10 @@ msgid "Logging"
 msgstr "Журналирование"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Login accounts (rpcd)"
+msgstr "Учётные записи для входа (rpcd)"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Login background"
 msgstr "Фон страницы входа"
 
@@ -787,6 +807,10 @@ msgstr "Сеть"
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgid "Network device table \"%h\""
 msgstr "Таблица сетевого устройства «%h»"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Network or LAN settings"
+msgstr "Настройки сети или LAN"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Network path background"
@@ -1046,6 +1070,10 @@ msgid "SRV"
 msgstr "SRV"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "SSH (Dropbear) access"
+msgstr "Доступ по SSH (Dropbear)"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Saved in this browser only."
 msgstr "Сохранено только в этом браузере."
 
@@ -1173,6 +1201,10 @@ msgctxt "vantage-theme"
 msgid "Theme"
 msgstr "Тема"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "These changes affect: %s. Applying them could interrupt access to LuCI or SSH — prefer Save & Apply with auto-rollback over Apply unchecked."
+msgstr "Эти изменения затрагивают: %s. Их применение может прервать доступ к LuCI или SSH — вместо «Применить без проверки» лучше используйте «Сохранить и применить» с автоматическим откатом."
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -1290,8 +1322,16 @@ msgid "Warning"
 msgstr "Предупреждение"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Web server (uHTTPd) settings"
+msgstr "Настройки веб-сервера (uHTTPd)"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "What's new"
 msgstr "Что нового"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Wi-Fi settings"
+msgstr "Настройки Wi-Fi"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Wireless"

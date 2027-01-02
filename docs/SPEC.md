@@ -107,7 +107,13 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   without the dashboard) it asks for a page or action and lists pages
   only.
 - **Indicators** as pills; the unsaved-changes count is prominent and
-  opens the changes dialog. When the bar runs short of room the host
+  opens the changes dialog. There the theme puts the number of changes
+  beside each config's name and, with more than one config changed, a
+  button for each that scrolls to its lines. It warns where a change to
+  the network, the firewall, Wi-Fi, SSH, the web server or the login
+  accounts could cut off access; a name, a forward of a port the router
+  isn't managed on or a new WireGuard interface gets no warning. LuCI's
+  own lines and buttons stay as they are. When the bar runs short of room the host
   chip gives way first, and at 900 px and below the pills shrink (the
   auto-refresh pill to a pause or play sign, the changes pill to its
   count), so the breadcrumb is cut last. The auto-refresh dot is the only
