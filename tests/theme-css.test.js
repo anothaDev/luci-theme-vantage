@@ -812,6 +812,15 @@ test('tabs: only the selection moves, the loading cue waits and panel fades neve
 	assert.doesNotMatch(fade[1], /transform|translate|scale|top:/);
 });
 
+test('tabs: the error count is drawn by the li, which has the attribute, and lets clicks through to the link', () => {
+	const badge = themeRules.filter(r => /attr\(data-errors\)/.test(r.body));
+	assert.deepEqual(badge.map(r => r.sel), [ [ '.cbi-tabmenu > li[data-errors]::after' ] ],
+		'attr() reads the element the pseudo-element belongs to');
+	assert.match(badge[0].body, /pointer-events:\s*none/);
+	const link = themeRules.find(r => r.sel.includes('.cbi-tabmenu > li[data-errors] > a') && /grid-area/.test(r.body));
+	assert.match(link.body, /grid-area:\s*1 \/ 1 \/ 2 \/ -1/, 'the link spans the segment, badge included');
+});
+
 test('navigation: keep focus inside the row, leave room for loading, and reveal unpin for mouse and keyboard', () => {
 	const focus = themeRules.find(r => r.sel.includes('.vt-rail-link:focus-visible'));
 	assert.match(focus.body, /outline-offset:\s*-\.125rem;/);

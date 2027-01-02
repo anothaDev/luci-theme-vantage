@@ -55,8 +55,8 @@ In scope:
   service's boot links, `/var/run/vantage-collector` and, on an access
   point, the report's empty lock in `/var/run/vantage-report`
 - the optional per-device traffic add-on (`luci-app-vantage-traffic`):
-  its answer giving away more than a MAC and byte counts per device (an
-  address of either end), the call answered without its permission, its
+  its answer giving away more than a MAC, byte counts and the number of
+  connections per device (an address of either end), the call answered without its permission, its
   state in `/var/run/vantage-traffic` readable by another account, or
   the add-on writing anything else on the device
 - the optional Tailscale tile (`luci-app-vantage-tailscale`): its

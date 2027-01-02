@@ -799,9 +799,10 @@ On a router, a device that shares a port with others (behind a switch,
 or behind an access point that is not paired or not OpenWrt) has no
 traffic of its own on the dashboard: the port counts them together. This
 add-on counts it per device from the router's connection tracking and
-shows it in the Clients list and the device's details, marked "Through
-this router". It is experimental: reports of how it behaves on your
-router are welcome in
+shows it in the Clients list, in Top talkers and in the device's
+details, marked "Through this router". The details also say how many
+connections the device has in that table. It is experimental: reports of
+how it behaves on your router are welcome in
 [#110](https://github.com/anothaDev/luci-theme-vantage/issues/110).
 
 Install it on the router, the device that routes the traffic (on an
@@ -877,7 +878,8 @@ Its permission is its own: `luci-app-vantage-traffic`. An administrator
 has it; a login you restricted to the dashboard (`luci-app-vantage`) sees
 the dashboard as before. To show per-device traffic to that login, add
 `luci-app-vantage-traffic` to its `read` list in `/etc/config/rpcd`;
-whoever holds it sees how much each device sends and receives. Its
+whoever holds it sees how much each device sends and receives and how
+many connections it has. Its
 translation is a package of its own, `luci-i18n-vantage-traffic-<lang>`
 (it translates the permission's description).
 
@@ -1527,11 +1529,11 @@ Then reload the page. To remove Vantage entirely, see
   experimental) reads the router's connection table and neighbour tables,
   in a process rpcd runs for it, and writes nothing but its counters'
   state in `/var/run/vantage-traffic`, readable by root alone. Its answer
-  holds a MAC address and byte counts per device, never the addresses
-  they talk to; the state also keeps each connection's addresses and
-  ports, as the kernel's own table does. It is a permission of
-  its own (`luci-app-vantage-traffic`), since it shows how much each
-  device sends and receives. See
+  holds a MAC address, byte counts and the number of connections per
+  device, never the addresses they talk to; the state also keeps each
+  connection's addresses and ports, as the kernel's own table does. It is
+  a permission of its own (`luci-app-vantage-traffic`), since it shows
+  how much each device sends and receives. See
   [Per-device traffic](#per-device-traffic-optional-experimental).
 - **The Tailscale tile.** `luci-app-vantage-tailscale` (optional) runs a
   service as root, as OpenWrt's other services run; it sends tailscaled

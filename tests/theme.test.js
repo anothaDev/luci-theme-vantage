@@ -2502,3 +2502,397 @@ test('command palette: mentions devices in prompt and aria-label only when the p
 	assert.equal(shell.pal.list.textContent, 'No matching pages');
 	shell.closePalette();
 });
+
+test('cross-page Ctrl+K search: indexes form tabs, section headings and visible table rows safely', () => {
+	require('./luci-stub');
+	const sections = provided('paletteSections', 'rankOnPage', 'rankPalette', 'fuzzy', 'pathScore');
+	const rank = provided('rankPalette', 'fuzzy', 'pathScore');
+	const pages = [
+		{ title: 'DHCP and DNS', path: 'Network', segs: [ 'admin', 'network', 'dhcp' ] },
+		{ title: 'Firewall', path: 'Network', segs: [ 'admin', 'network', 'firewall' ] }
+	];
+	let jumped = null;
+	const onPage = [
+		{ kind: 'onpage', group: 'On this page', title: 'Static Leases', path: 'Tab', find: 'Tab static', run: () => { jumped = 'tab:static'; } },
+		{ kind: 'onpage', group: 'On this page', title: '53-rule', path: 'lan · wan', find: 'lan wan', run: () => { jumped = 'row:title'; } },
+		{ kind: 'onpage', group: 'On this page', title: 'DNS Allow', path: 'UDP 53', find: 'UDP 53', run: () => { jumped = 'row:detail'; } },
+		{ kind: 'onpage', group: 'On this page', title: 'office-printer', path: '192.0.2.50 · 00:00:5e:00:53:50', find: '192.0.2.50 00:00:5e:00:53:50', run: () => { jumped = 'row:printer'; } }
+	];
+	const res1 = sections('static', rank('static', pages), [], 'Pages and actions', onPage);
+	assert.deepEqual(res1.map(x => [ x.head, x.r.e.title, x.path ]), [ [ 'On this page', 'Static Leases', 'Tab' ] ]);
+	res1[0].r.e.run();
+	assert.equal(jumped, 'tab:static');
+
+	/* title match and detail/path match both appear (title first, detail second) */
+	const resMix = sections('53', rank('53', pages), [], 'Pages and actions', onPage);
+	assert.deepEqual(resMix.map(x => x.r.e.title), [ '53-rule', 'DNS Allow', 'office-printer' ]);
+
+	const res2 = sections('192.0.2.50', rank('192.0.2.50', pages), [], 'Pages and actions', onPage);
+	assert.deepEqual(res2.map(x => [ x.head, x.r.e.title, x.path ]), [ [ 'On this page', 'office-printer', '192.0.2.50 · 00:00:5e:00:53:50' ] ]);
+	res2[0].r.e.run();
+	assert.equal(jumped, 'row:printer');
+
+	/* pageCellText skips passwords, .vt-sens, checkboxes/tooltips and reads .cbi-dynlist & .cbi-dropdown */
+	const start = src.indexOf('function visibleNodeText(');
+	const end = src.indexOf('/* The palette without a query:', start);
+	const pageCellText = new Function(src.slice(start, end) + '\nreturn pageCellText;')();
+	const el = (tag, cls, attrs, kids) => {
+		const n = {
+			nodeType: 1, tagName: tag.toUpperCase(), attrs: Object.assign(cls ? { 'class': cls } : {}, attrs || {}),
+			childNodes: [], parentNode: null,
+			matches(sel) {
+				return sel.split(',').some(p => {
+					p = p.trim();
+					if (p.startsWith('.')) return (this.attrs['class'] || '').split(/\s+/).includes(p.slice(1));
+					if (p === 'input[type="password"]') return this.tagName === 'INPUT' && this.attrs.type === 'password';
+					if (p === 'input.cbi-input-password') return this.tagName === 'INPUT' && (this.attrs['class'] || '').split(/\s+/).includes('cbi-input-password');
+					if (p === 'input[type="checkbox"]') return this.tagName === 'INPUT' && this.attrs.type === 'checkbox';
+					if (p.startsWith('input[type="text"]')) return this.tagName === 'INPUT' && this.attrs.type === 'text' && !(this.attrs['class'] || '').includes('create-item-input');
+					return this.tagName.toLowerCase() === p;
+				});
+			},
+			closest(sel) { for (let p = this; p; p = p.parentNode) if (p.matches && p.matches(sel)) return p; return null; },
+			querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+			querySelectorAll(sel) {
+				const found = [];
+				const walk = x => {
+					for (const c of x.childNodes) {
+						if (c.nodeType !== 1) continue;
+						if (sel.includes('.item > span')) {
+							if (c.tagName === 'SPAN' && x.matches('.item')) found.push(c);
+						}
+						else if (sel.includes('li[display]') || sel.includes('li[selected]')) {
+							if (c.tagName === 'LI' && ('selected' in c.attrs || 'display' in c.attrs) && !('placeholder' in c.attrs)) found.push(c);
+						}
+						else if (c.matches(sel)) found.push(c);
+						walk(c);
+					}
+				};
+				walk(this);
+				return found;
+			},
+			get textContent() { return this.childNodes.map(c => c.nodeType === 3 ? c.data : c.textContent).join(''); }
+		};
+		for (const k of kids || []) {
+			const c = typeof k === 'string' ? { nodeType: 3, data: k, textContent: k } : k;
+			if (c.nodeType === 1) c.parentNode = n;
+			n.childNodes.push(c);
+		}
+		return n;
+	};
+	assert.equal(pageCellText(el('td', 'cbi-section-actions', {}, [ 'Edit Delete' ])), '');
+	assert.equal(pageCellText(el('td', 'vt-sens', {}, [ 'secret-host' ])), '');
+	assert.equal(pageCellText(el('td', '', {}, [ 'Incoming ', el('var', '', {}, [ 'IPv4' ]), ', protocol ', el('var', '', {}, [ 'ICMP' ]) ])), 'Incoming IPv4, protocol ICMP', 'no space before a comma');
+	assert.equal(pageCellText(el('td', '', {}, [ Object.assign(el('input', 'cbi-input-password', { type: 'text' }), { value: 's3cr3t' }) ])), '', 'revealed cbi-input-password never indexed');
+	assert.equal(pageCellText(el('td', '', {}, [ Object.assign(el('input', '', { type: 'password' }), { value: 's3cr3t' }) ])), '', 'password input never indexed');
+	assert.equal(pageCellText(el('td', '', {}, [ el('div', 'cbi-checkbox', {}, [ el('input', '', { type: 'checkbox' }), el('label', 'cbi-tooltip-container', {}, [ '!', el('div', 'cbi-tooltip', {}, [ 'Enabled' ]) ]) ]) ])), '', 'checkbox + tooltip skipped');
+	assert.equal(pageCellText(el('td', '', {}, [ 'Allow-Ping', el('div', 'cbi-tooltip', {}, [ 'Hidden tooltip' ]), el('button', 'btn', {}, [ 'Edit' ]) ])), 'Allow-Ping');
+	assert.equal(pageCellText(el('td', '', {}, [ el('div', 'cbi-dynlist', {}, [
+		el('div', 'item', {}, [ el('span', '', {}, [ 'lan' ]) ]),
+		el('div', 'item', {}, [ el('span', '', {}, [ 'wan' ]) ]),
+		el('div', 'add-item', {}, [ Object.assign(el('input', 'cbi-input-text', { type: 'text' }), { value: '' }) ])
+	]) ])), 'lan, wan', 'cbi-dynlist extracts items instead of empty add-item input');
+	assert.equal(pageCellText(el('td', '', {}, [ el('div', 'cbi-dropdown', {}, [ el('ul', '', {}, [
+		el('li', '', { display: '', selected: '' }, [ 'TCP', el('span', 'hide-close', {}, [ '×' ]) ]),
+		el('li', '', {}, [ 'UDP' ]),
+		el('li', '', { placeholder: '' }, [ '-- Please choose --' ])
+	]) ]) ])), 'TCP', 'cbi-dropdown extracts only selected item without unselected options or close button');
+	assert.equal(pageCellText({
+		matches: () => false,
+		querySelector: s => s.includes('select') ? { tagName: 'SELECT', selectedIndex: 1, options: [ { textContent: 'lan' }, { textContent: 'wan' } ] } : null,
+		textContent: ''
+	}), 'wan');
+});
+
+test('cross-page Ctrl+K search: onPageEntries skips .vt-repeat/.vt-app, promotes numeric lead, caches per session and recovers stale rows', () => {
+	require('./luci-stub');
+	const mk = (tag, cls, attrs, kids) => {
+		const n = {
+			nodeType: 1, tagName: tag.toUpperCase(),
+			attrs: Object.assign(cls ? { 'class': cls } : {}, attrs || {}),
+			childNodes: [], parentNode: null, isConnected: true, hidden: false, style: {},
+			classList: {
+				contains: c => (n.attrs['class'] || '').split(/\s+/).includes(c),
+				add: c => { const cur = (n.attrs['class'] || '').split(/\s+/).filter(Boolean); if (!cur.includes(c)) n.attrs['class'] = cur.concat(c).join(' '); },
+				remove: c => { n.attrs['class'] = (n.attrs['class'] || '').split(/\s+/).filter(x => x && x !== c).join(' '); }
+			},
+			get id() { return this.attrs.id || ''; },
+			getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+			setAttribute(k, v) { this.attrs[k] = String(v); },
+			hasAttribute(k) { return k in this.attrs; },
+			getClientRects() { return [ { width: 10, height: 10 } ]; },
+			matches(sel) {
+				return sel.split(',').some(p => {
+					p = p.trim();
+					if (p.startsWith('.')) return this.classList.contains(p.slice(1));
+					if (p.startsWith('[')) {
+						const m = /^\[([^=\]]+)(?:="([^"]*)")?\]$/.exec(p);
+						return m ? (m[2] == null ? this.hasAttribute(m[1]) : this.getAttribute(m[1]) === m[2]) : false;
+					}
+					return this.tagName.toLowerCase() === p;
+				});
+			},
+			closest(sel) { for (let p = this; p; p = p.parentNode) if (p.matches && p.matches(sel)) return p; return null; },
+			contains(t) { for (let p = t; p; p = p.parentNode) if (p === this) return true; return false; },
+			querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+			querySelectorAll(sel) {
+				if (sel === ':scope > td, :scope > .td') return this.childNodes.filter(c => c.nodeType === 1 && (c.tagName === 'TD' || c.classList.contains('td')));
+				const found = [];
+				const walk = x => {
+					for (const c of x.childNodes) {
+						if (c.nodeType !== 1) continue;
+						if (sel.includes('h3') && (c.tagName === 'H3' || c.tagName === 'LEGEND')) found.push(c);
+						else if (sel.includes('tr') && (c.tagName === 'TR' || c.classList.contains('tr'))) found.push(c);
+						walk(c);
+					}
+				};
+				walk(this);
+				return found;
+			},
+			get textContent() { return this.childNodes.map(c => c.nodeType === 3 ? c.data : c.textContent).join(''); }
+		};
+		for (const k of kids || []) {
+			const c = typeof k === 'string' ? { nodeType: 3, data: k, textContent: k } : k;
+			if (c.nodeType === 1) c.parentNode = n;
+			n.childNodes.push(c);
+		}
+		return n;
+	};
+	const staleRow = mk('div', 'tr', { 'data-sid': 'cfg_dropbear' }, [
+		mk('div', 'td', {}, [ '50' ]),
+		mk('div', 'td', {}, [ 'dropbear' ]),
+		mk('div', 'td', {}, [ 'Enabled' ])
+	]);
+	const namedRow = mk('div', 'tr', { 'data-title': 'wan6' }, [
+		mk('div', 'td', {}, [ 'DHCPv6 client' ])
+	]);
+	const descrRow = mk('div', 'tr cbi-section-table-descr', {}, [ mk('div', 'td', {}, [ 'Column help' ]) ]);
+	const appRow = mk('div', 'vt-app', {}, [ mk('div', 'tr', {}, [ mk('div', 'td', {}, [ 'Dashboard internal' ]) ]) ]);
+	const hRepeat = mk('h3', 'vt-repeat', {}, [ 'Repeated title' ]);
+	const hReal = mk('h3', '', {}, [ 'Initscripts' ]);
+	const view = mk('div', '', { id: 'view' }, [ hRepeat, hReal, staleRow, namedRow, descrRow, appRow ]);
+	const body = mk('body', '', {}, [ view ]);
+	const doc = { body, getElementById: id => id === 'view' ? view : null };
+	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'N_', 'document', 'window', 'localStorage', src)(
+		{ extend: x => x }, {}, { declare: () => () => Promise.resolve({}) }, {}, () => ({}), {}, t => t, (n, s, p) => n === 1 ? s : p, doc, {}, { getItem: () => null, setItem() {}, removeItem() {} });
+	const jumped = [];
+	const shell = Object.assign(Object.create(proto), {
+		liveTabs: { jump: true, tree: [ { key: 'sys', title: 'System', subs: [] } ], controls: new Map() },
+		highlightJump(el) { jumped.push(el); }
+	});
+	const entries = shell.onPageEntries();
+	assert.deepEqual(entries.map(e => [ e.title, e.path ]), [
+		[ 'System', 'Section' ],
+		[ 'Initscripts', 'Section' ],
+		[ 'dropbear', '50 · Enabled' ],
+		[ 'wan6', 'DHCPv6 client' ]
+	]);
+
+	/* simulate LuCI polling replacing staleRow with a fresh row carrying the same data-sid */
+	staleRow.isConnected = false;
+	const freshRow = mk('div', 'tr', { 'data-sid': 'cfg_dropbear' }, [
+		mk('div', 'td', {}, [ '50' ]),
+		mk('div', 'td', {}, [ 'dropbear' ]),
+		mk('div', 'td', {}, [ 'Enabled' ])
+	]);
+	freshRow.parentNode = view;
+	view.childNodes[2] = freshRow;
+	entries[2].run();
+	assert.equal(jumped[0], freshRow, 'stale row resolves to live row by data-sid');
+
+	/* a long table is searched to its end, and a process goes by its command */
+	const row = (...cells) => mk('tr', '', {}, cells.map(c => mk('td', '', {}, [ c ])));
+	const table = [];
+	for (let i = 1; i <= 90; i++) table.push(row(String(i), 'root', `[kworker/${i}]`, '0%'));
+	table.push(row('1234', 'root', '/usr/sbin/uhttpd', '0%'), row('1235', 'dnsmasq', '/usr/sbin/dnsmasq', '0%'));
+	view.childNodes = [ mk('table', 'table', {}, table) ];
+	const long = shell.onPageEntries().slice(1);
+	assert.equal(long.length, 92);
+	assert.deepEqual(long.slice(90).map(e => [ e.title, e.path ]), [ [ '/usr/sbin/uhttpd', '1234 · root' ], [ 'dnsmasq', '1235 · /usr/sbin/dnsmasq' ] ]);
+
+	/* with a dialog open there is nothing behind it to go to */
+	body.classList.add('modal-overlay-active');
+	assert.deepEqual(shell.onPageEntries(), []);
+});
+
+test('pending UCI changes: uciChangesSummary classifies counts and lockout-risk packages accurately', () => {
+	const start = src.indexOf('const UCI_RISK_NETWORK');
+	const end = src.indexOf('function uciRiskLabel(');
+	assert.ok(start > 0 && end > start, 'found uciChangesSummary');
+	const uciChangesSummary = new Function(src.slice(start, end) + '\nreturn uciChangesSummary;')();
+
+	/* benign packages: counts only, no lockout warning */
+	const benign = uciChangesSummary([
+		{ pkg: 'system', lines: [ { kind: 'change', text: "uci set system.@system[0].zonename='UTC'" } ] },
+		{ pkg: 'dhcp', lines: [
+			{ kind: 'add', text: 'uci add dhcp host # =cfg012345' },
+			{ kind: 'change', text: "uci set dhcp.@host[-1].name='printer'" },
+			{ kind: 'remove', text: 'uci del dhcp.cfg999999' }
+		] }
+	]);
+	assert.deepEqual(benign.risks, []);
+	assert.equal(benign.total, 4);
+	assert.deepEqual([ benign.add, benign.change, benign.remove ], [ 1, 2, 1 ]);
+	assert.deepEqual(benign.packages.map(p => [ p.pkg, p.total ]), [ [ 'system', 1 ], [ 'dhcp', 3 ] ]);
+
+	/* risky packages: network LAN/IP, firewall, uhttpd, dropbear, wireless radio/key */
+	const risky = uciChangesSummary([
+		{ pkg: 'network', lines: [
+			{ kind: 'change', text: "uci set network.lan.ipaddr='192.0.2.1'" },
+			{ kind: 'change', text: "uci set network.lan.netmask='255.255.255.0'" }
+		] },
+		{ pkg: 'firewall', lines: [ { kind: 'change', text: "uci set firewall.@zone[0].input='DROP'" } ] },
+		{ pkg: 'dropbear', lines: [ { kind: 'change', text: "uci set dropbear.@dropbear[0].Port='2222'" } ] },
+		{ pkg: 'uhttpd', lines: [ { kind: 'change', text: "uci set uhttpd.main.redirect_https='1'" } ] },
+		{ pkg: 'wireless', lines: [ { kind: 'change', text: "uci set wireless.default_radio0.disabled='1'" } ] }
+	]);
+	assert.deepEqual(risky.risks, [ 'network', 'firewall', 'dropbear', 'uhttpd', 'wireless' ]);
+	assert.equal(risky.total, 6);
+
+	/* non-risky network/wireless tweaks (including option deletions & benign section adds) stay quiet */
+	const quiet = uciChangesSummary([
+		{ pkg: 'network', lines: [
+			{ kind: 'change', text: "uci set network.wan.metric='20'" },
+			{ kind: 'remove', text: 'uci del network.wan.metric' },
+			{ kind: 'add', text: 'uci add network rule # =cfg01' }
+		] },
+		{ pkg: 'wireless', lines: [
+			{ kind: 'change', text: "uci set wireless.radio0.country='US'" },
+			{ kind: 'remove', text: 'uci del wireless.radio0.country' }
+		] }
+	]);
+	assert.deepEqual(quiet.risks, []);
+
+	/* whole-section delete/rename, structural add, IPv6/VLAN/Wi-Fi mode/macfilter trigger risk */
+	for (const [ pkg, line ] of [
+		[ 'network', 'uci del network.wan' ],
+		[ 'network', 'uci rename network.wan=uplink' ],
+		[ 'network', 'uci add network interface # =cfg02' ],
+		[ 'network', "uci set network.wan6.ip6addr='2001:db8::1/64'" ],
+		[ 'network', "uci set network.br_lan.vlan_filtering='1'" ],
+		[ 'wireless', 'uci del wireless.default_radio0' ],
+		[ 'wireless', 'uci add wireless wifi-iface # =cfg03' ],
+		[ 'wireless', "uci set wireless.default_radio0.mode='sta'" ],
+		[ 'wireless', "uci set wireless.default_radio0.macfilter='allow'" ],
+		[ 'wireless', "uci add_list wireless.default_radio0.maclist='00:00:5E:00:53:01'" ],
+		[ 'network', "uci set network.cfg04.local='0'" ],
+		[ 'network', "uci set network.lan6.auto='0'" ],
+		[ 'rpcd', "uci del_list rpcd.cfg05.write='*'" ],
+		[ 'firewall', "uci set firewall.cfg06.dest_port='22'" ],
+		[ 'firewall', 'uci del firewall.cfg07' ]
+	]) {
+		const res = uciChangesSummary([ { pkg, lines: [ { kind: 'change', text: line } ] } ]);
+		assert.deepEqual(res.risks, [ pkg ], `expected ${pkg} risk for: ${line}`);
+	}
+
+	/* no warning for a name, a forward of another port or a new WireGuard interface */
+	const risks = (pkg, lines) => uciChangesSummary([ { pkg, lines: lines.map(text => ({ kind: 'change', text })) } ]).risks;
+	const forward = port => [ 'uci add firewall redirect # =cfg08', "uci set firewall.@redirect[-1].name='Xbox'", "uci set firewall.@redirect[-1].dest_ip='192.0.2.10'" ]
+		.concat(port ? [ `uci set firewall.@redirect[-1].src_dport='${port}'` ] : []);
+	assert.deepEqual(risks('firewall', [ "uci set firewall.cfg1.name='Xbox'" ]), []);
+	assert.deepEqual(risks('firewall', forward('3074')), []);
+	for (const port of [ '443', '20-30', '' ]) assert.deepEqual(risks('firewall', forward(port)), [ 'firewall' ], 'forwards ' + (port || 'every port'));
+	assert.deepEqual(risks('firewall', forward('3074').concat(forward('22'))), [ 'firewall' ]);
+	const wg = [ 'uci set network.wg0=interface', "uci set network.wg0.proto='wireguard'", "uci set network.wg0.disabled='0'", 'uci add network wireguard_wg0 # =cfg09' ];
+	assert.deepEqual(risks('network', wg), []);
+	assert.deepEqual(risks('network', wg.slice(1)), [ 'network' ], 'an interface that exists already');
+	assert.deepEqual(risks('network', wg.concat("uci set network.lan.ipaddr='192.0.2.1'")), [ 'network' ]);
+});
+
+test('pending UCI changes: decorateUciChanges adds package chips, counts and passive lockout note once', () => {
+	require('./luci-stub');
+	const mk = (tag, cls, text, kids) => {
+		const attrs = cls ? { 'class': cls } : {};
+		const node = {
+			nodeType: 1, tagName: tag.toUpperCase(), attrs, children: [], parentNode: null, scrolled: 0, scrollTop: 0, scrollCalls: [], listeners: {}, rectTop: 0,
+			setAttribute(k, v) { this.attrs[k] = String(v); },
+			getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+			hasAttribute(k) { return k in this.attrs; },
+			appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+			insertBefore(c, ref) {
+				c.parentNode = this;
+				const i = this.children.indexOf(ref);
+				if (i >= 0) this.children.splice(i, 0, c); else this.children.push(c);
+				return c;
+			},
+			remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } },
+			addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
+			click() { (this.listeners.click || []).forEach(f => f({ type: 'click', target: this })); },
+			scrollIntoView() { this.scrolled++; },
+			getBoundingClientRect() { return { top: this.rectTop }; },
+			scrollTo(opts) { this.scrollCalls.push(opts); this.scrollTop = opts.top; },
+			querySelector(sel) {
+				if (sel === 'del') return this.children.find(c => c.tagName === 'DEL') || null;
+				if (sel === 'ins') return this.children.find(c => c.tagName === 'INS') || null;
+				if (sel === '.vt-uci-count') return this.children.find(c => (c.attrs['class'] || '').includes('vt-uci-count')) || null;
+				return null;
+			},
+			querySelectorAll(sel) {
+				if (sel === ':scope > .vt-uci-warn, :scope > .vt-uci-summary')
+					return this.children.filter(c => /(^| )vt-uci-(warn|summary)( |$)/.test(c.attrs['class'] || ''));
+				return [];
+			},
+			get textContent() { return text != null ? text : this.children.map(c => (c.nodeType === 3 ? c.data : c.textContent)).join(''); }
+		};
+		for (const k of kids || []) node.appendChild(k);
+		return node;
+	};
+	const hNet = mk('h5', '', '# /etc/config/network');
+	hNet.rectTop = 100;
+	const hSys = mk('h5', '', '# /etc/config/foo.bar');
+	hSys.rectTop = 260;
+	const list = mk('div', 'uci-change-list', null, []);
+	list.rectTop = 100;
+	const section = mk('div', 'cbi-section', null, [ list ]);
+	const E = (tag, attrs, kids) => {
+		const n = mk(tag, attrs && attrs['class'], null);
+		for (const [ k, v ] of Object.entries(attrs || {})) if (k !== 'class') n.setAttribute(k, v);
+		for (const c of [].concat(kids == null ? [] : kids))
+			n.appendChild(typeof c === 'object' ? c : { nodeType: 3, data: String(c), textContent: String(c) });
+		return n;
+	};
+	const doc = {
+		querySelectorAll: sel => sel.includes('.uci-change-list') && !list.hasAttribute('data-vt-uci-done') ? [ list ] : [],
+		createElementNS: (ns, tag) => mk(tag)
+	};
+	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'N_', 'document', 'window', 'localStorage', src)(
+		{ extend: x => x }, {}, { declare: () => () => Promise.resolve({}) }, {}, E, {}, t => t, (n, s, p) => n === 1 ? s : p, doc, {}, { getItem: () => null, setItem() {}, removeItem() {} });
+	const shell = Object.assign(Object.create(proto), { stillNavigation: () => true });
+
+	/* empty list does not stamp data-vt-uci-done so async population still decorates */
+	shell.decorateUciChanges();
+	assert.equal(list.hasAttribute('data-vt-uci-done'), false);
+
+	/* single-package list gets count + warning, omits redundant 1-chip strip */
+	list.appendChild(hNet);
+	list.appendChild(mk('var', '', "uci set network.lan.ipaddr='192.0.2.1'", [ mk('ins', '', "uci set network.lan.ipaddr='192.0.2.1'") ]));
+	list.appendChild(mk('ins', '', 'uci add network device # =cfg01'));
+	shell.decorateUciChanges();
+	assert.equal(section.children.find(c => (c.attrs['class'] || '').includes('vt-uci-summary')), undefined, 'single package omits chip strip');
+
+	/* reset and populate 2 packages (including dotted package name) */
+	delete list.attrs['data-vt-uci-done'];
+	list.appendChild(hSys);
+	list.appendChild(mk('var', '', "uci set foo.bar.@main[0].opt='1'", [ mk('ins', '', '') ]));
+	shell.decorateUciChanges();
+	/* idempotent second call does nothing */
+	shell.decorateUciChanges();
+
+	const warn = section.children.find(c => (c.attrs['class'] || '').includes('vt-uci-warn'));
+	const summary = section.children.find(c => (c.attrs['class'] || '').includes('vt-uci-summary'));
+	assert.ok(warn, 'lockout warning banner inserted');
+	assert.match(warn.textContent, /These changes affect: Network or LAN settings/);
+	assert.match(warn.textContent, /Save & Apply/);
+	assert.ok(summary, 'package summary strip inserted');
+	assert.equal(summary.getAttribute('role'), 'group');
+	assert.equal(summary.children.length, 2);
+	assert.equal(summary.children[0].textContent, 'network2');
+	assert.equal(summary.children[0].getAttribute('aria-label'), 'network — 2 changes');
+	assert.equal(summary.children[1].textContent, 'foo.bar1');
+	assert.equal(summary.children[1].getAttribute('aria-label'), 'foo.bar — 1 change');
+	assert.equal(hNet.children.find(c => (c.attrs['class'] || '').includes('vt-uci-count')).textContent, '2');
+	assert.equal(hSys.children.find(c => (c.attrs['class'] || '').includes('vt-uci-count')).textContent, '1');
+	summary.children[1].click();
+	assert.equal(hSys.scrolled, 0, 'container scroll used instead of scrollIntoView');
+	assert.deepEqual(list.scrollCalls, [ { top: 152, behavior: 'instant' } ]);
+});

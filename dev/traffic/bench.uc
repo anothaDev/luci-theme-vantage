@@ -150,7 +150,7 @@ function add(mac, rx, tx, now, st) {
 function feed(f, neigh, now, stop, st) {
 	let empty = !length(flows);
 	// "src=A" -> its host's MAC, '' (no host), false (no src field): once each
-	let memo = {}, e = [], n = 0, counted = 0, noacct = 0, off = 0, hw = 0, zeroed = 0, partial = false;
+	let memo = {}, conns = {}, e = [], n = 0, counted = 0, noacct = 0, off = 0, hw = 0, zeroed = 0, partial = false;
 	let who = (a) => {
 		let v = false;
 		if (substr(a, 0, 4) == 'src=') {
@@ -215,6 +215,7 @@ function feed(f, neigh, now, stop, st) {
 		// opened to (a port forward, another of this router's networks)
 		// sent the reply. As this router counts them: rx from, tx to
 		if (lo) {
+			conns[lo] = (conns[lo] ?? 0) + 1;
 			let t = totals[lo];
 			if (!t)
 				add(lo, dob, drb, now, st);
@@ -225,6 +226,7 @@ function feed(f, neigh, now, stop, st) {
 			}
 		}
 		if (lr && lr != lo) {
+			conns[lr] = (conns[lr] ?? 0) + 1;
 			let t = totals[lr];
 			if (!t)
 				add(lr, drb, dob, now, st);
@@ -243,6 +245,7 @@ function feed(f, neigh, now, stop, st) {
 	st.hw = hw;
 	st.zeroed = zeroed;
 	st.partial = partial;
+	st.conns = conns;
 
 	// An entry the read did not see may have ended, or the read missed
 	// it: a read stops short, and the kernel lists the table by position,

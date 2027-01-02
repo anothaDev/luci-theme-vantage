@@ -104,10 +104,21 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   no header). On a phone such a row has its second text under its name.
   With a listener answering, the prompt mentions devices (`Jump to a
   page, device or action…`); with no listener (any other page, the theme
-  without the dashboard) it asks for a page or action and lists pages
-  only.
+  without the dashboard) it asks for a page or action and lists pages,
+  and with a query also what the open LuCI page shows, under "On this
+  page": its form tabs, its section headings and the visible rows of its
+  tables (a firewall rule, a lease, an interface). Choosing one scrolls
+  to it and gives it the focus, and never presses anything. Passwords,
+  values marked sensitive and the cells of buttons are left out, and the
+  entries stay in the page.
 - **Indicators** as pills; the unsaved-changes count is prominent and
-  opens the changes dialog. When the bar runs short of room the host
+  opens the changes dialog. There the theme puts the number of changes
+  beside each config's name and, with more than one config changed, a
+  button for each that scrolls to its lines. It warns where a change to
+  the network, the firewall, Wi-Fi, SSH, the web server or the login
+  accounts could cut off access; a name, a forward of a port the router
+  isn't managed on or a new WireGuard interface gets no warning. LuCI's
+  own lines and buttons stay as they are. When the bar runs short of room the host
   chip gives way first, and at 900 px and below the pills shrink (the
   auto-refresh pill to a pause or play sign, the changes pill to its
   count), so the breadcrumb is cut last. The auto-refresh dot is the only
@@ -404,7 +415,13 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   `view.status.nftables`, so a step's conditions and what it does come
   from one snapshot; LuCI's table on the page is from LuCI's own read
   and is not used, and where LuCI's view cannot draw a rule the step
-  shows no conditions); the System and Kernel Log filters
+  shows no conditions; a search finds rules by comment, chain, port or
+  address, "Matched only" keeps those whose counter has moved, and
+  "Drops & rejects" those that block, by their own verdict or by sending
+  what they match to a chain that does nothing else, as fw4's named
+  rules do; a chain shows the hits of its rules and, behind a rule
+  without a counter, of the chains it alone leads to: a chain that
+  several share cannot say which way its packets came); the System and Kernel Log filters
   are wrapping rows, and the log (a read-only viewer) keeps its own text
   size on touch and wraps on phones, where it grows to its text so that
   LuCI's Scroll to tail and Scroll to head reach its ends (in a browser
@@ -746,6 +763,20 @@ percent smaller than the text around it so it looks the same size.
   never included, and data hidden by permissions is marked
   `unavailable`. The device's other
   interfaces (its own networks, a VPN) have no inspector.
+- **Compare signal** (#418). In a Wi-Fi client's details, compare its
+  median signal with the median of other active clients on the same
+  radio, across up to one minute of readings from the current page.
+  Each of them contributes one median. The count below −75 dBm uses the
+  same threshold as Signal. A local station needs activity within
+  ten seconds or, if its idle time is unknown, measured traffic.
+  A paired access point identifies the wireless interface, so the others
+  must be on that same interface and access point and have measured
+  traffic. Repeated reports of an access point count once. A report is
+  current for 25 s after it was made, with Low-power router for the 30 s
+  until the page asks again as well. The comparison explains when a
+  report is stale or incomplete, a link is ambiguous or fewer than two
+  others qualify. Incomplete coverage of the access points also appears
+  beside local health.
 - **Wi-Fi walk test** (#306, `walk.js`). LuCI loads the module on first
   use, including a direct link or a client drawer with a saved walk in
   this tab. Loading the module starts no measurement. The test is a view
@@ -851,9 +882,12 @@ percent smaller than the text around it so it looks the same size.
   to the LuCI page that fixes it. Top talkers ranks this device's Wi-Fi
   stations and, by the same measure, the wired hosts with traffic of
   their own (#129): one alone on its port, with the rate the Clients list
-  shows for it. A host on a shared port has none and stays out (the row
-  would name a port, not a device), and so do the gateway and whoever
-  else is on a line's port, whose traffic is the line's. A paired access
+  shows for it. A host on a shared port is ranked where
+  `luci-app-vantage-traffic` counts it (#426), by the rate the Clients
+  list shows, and its row says "through this router", with what that
+  leaves out in its tooltip. Without the add-on it has no rate and stays
+  out (the row would name a port, not a device). So do the gateway and
+  whoever else is on a line's port, whose traffic is the line's. A paired access
   point's clients rank with this device's own (since 1.3.2, #204; before,
   they were left out so that they pushed none of this device's out, and
   a satellite's busiest client was in the Clients list beside the tile
@@ -1077,6 +1111,33 @@ percent smaller than the text around it so it looks the same size.
   **Unavailable**; the throughput chart leaves a gap, clears stale live
   markers and starts a fresh measurement whenever the counter source or
   reliability changes. Offloading settings are never modified.
+  Hardware flow offloading also bypasses traffic shaping. Where both are
+  switched on, a health card says that shaping may be bypassed (the
+  device may not support it, and fw4 then offloads in software; of
+  queues other than CAKE only the config is known) and links to the
+  firewall page:
+  `routes` then has `sqm`, `{ active, cake, queues: [ { dev, qdisc } ] }`,
+  from the enabled queues of `/etc/config/sqm` (16 at most) and the live
+  reference count of the `sch_cake` module. Without either the reply has
+  no `sqm`.
+- **Channel airtime**: a radio's details split the time since the last
+  reading into transmit, receive, other (the channel was busy with
+  neither) and free, from the driver's survey counters. What counts as
+  received is the driver's: ath10k and ath11k count this radio's own
+  traffic, mt76 every frame it hears, other networks' too, and the
+  details say so. They also name the extension channel's share where the
+  driver has it. Counters that went backwards, another channel or a driver without
+  them give no split. The radio's card shows the same busy share, and
+  hostapd's own figure where there is no split.
+- **Radar check** (DFS): a radio that listens for radar before it may
+  transmit is shown as checking its channel, with the time left where
+  hostapd reports it, and is no fault. One that runs on another channel
+  than the DFS channel it is set to is said to have likely moved away
+  from radar, unless it is also a client, which follows its upstream.
+- **Recent retries**: a client's experience score counts the retries and
+  failures of its latest frames (20 at least, over as many polls as they
+  take), so that it recovers when the link does. A new association, a
+  hidden tab or a pause starts over; airtime does too.
 - **This device's addresses** (#213): the device's node in the network
   path shows the one address that reaches it (the LAN's on a router, its
   line's on an access point). A device with more networks has an IPv4
@@ -1238,6 +1299,13 @@ percent smaller than the text around it so it looks the same size.
   layout hides the Clients tile, the rest of a port's hosts open in the
   details. A poll's rebuild keeps the keyboard on the same host's row
   (by its MAC), and Escape ends a name form from any of its controls.
+  **Watch port** (#417) measures changes from the latest full reading
+  while the drawer stays open. It preserves missing counters as unknown,
+  shows +0 for a steady count after two readings and records observed
+  link and speed changes. A swconfig port has link readings only. Brief
+  changes between polls can go unseen. A reset, source change, reboot
+  or gap starts a fresh interval. Restart watch changes only the
+  browser's baseline and leaves all device counters alone.
   An access
   point with one port has no tile: that port
   is on the path already, as the uplink's.
@@ -1320,6 +1388,18 @@ percent smaller than the text around it so it looks the same size.
   without samples (page hidden, failed polls) is hatched as "no data".
   The pick is saved with the layout and validated on read; the tile's
   size and place don't change with it.
+  **Inspect** (#419) pins a time by click, tap or arrow key. The chart
+  keeps updating. The panel uses each link's, the CPU's and the clients'
+  latest readings at or before that time (the uplink is read more often
+  than the radios), and none across a gap. It shows the primary uplink and any change
+  observed since the preceding full poll.
+  It shows the three busiest individually measured client links, which
+  can include local transfers. A shared port's total cannot be assigned
+  to one device, and what `luci-app-vantage-traffic` counts for it comes a
+  poll late, so the panel says that devices sharing a port are not
+  listed. The page keeps at most one ranking per full poll for
+  five minutes in memory. An earlier page's chart has no saved ranking.
+  Escape or **Back to live** releases the selection.
 - **Path cards say what they are**: a Wi-Fi network's card (this
   device's or a paired access point's) carries a muted Wi-Fi icon in its
   top right corner, and the Wired node and an access point's wired hosts'
@@ -1335,6 +1415,13 @@ percent smaller than the text around it so it looks the same size.
   it keeps that host's link speed.
   With access points paired, the gateway's state where it is its title
   ("No default route") wraps on a narrow card, never cut.
+- **Fold a branch**: under a radio, and under a paired access point with
+  networks of its own, a button hides or shows what hangs from it. A
+  folded radio keeps its client count, and the number of clients with a
+  weak signal stays beside the button: it opens the Clients list filtered
+  to those (an access point's: to all of its clients), with the focus on
+  the first weak one of that branch. Folding lasts as
+  long as the page and does not change the saved layout.
 - **Path rates, both ways**: every card of the full path that has a
   rate shows it ↓ and ↑ (a radio and the Wired node too, as a port and
   an access point do), "idle" when nothing moves and a dash before the
@@ -1456,7 +1543,15 @@ percent smaller than the text around it so it looks the same size.
   web ports to any address. Every item links to the LuCI tab that changes
   it. When no zone or uplink qualifies it says it found none (expected on
   an access point), with a neutral marker, and shows the zones only; a
-  config it cannot read is an error, not that. It covers only what the
+  config it cannot read is an error, not that. With two zones or more a
+  matrix shows what each zone may reach, the router included: accepted,
+  blocked, only by specific rules or port forwards (with their number),
+  or one address family only, each cell a link to the tab that decides
+  it, and marked where one of the warnings above applies. A port forward
+  counts for the zone its address is in, and for the zones it is
+  reflected to; one whose target zone cannot be told is counted below.
+  Where zones share a device and the first match decides, the cell says
+  "?" unless none of them lets more through. It covers only what the
   config says, and says so: with nothing open the headline is "Nothing is
   open in your firewall rules"; ports UPnP opens at run time get a note
   when luci-app-upnp is installed (its menu entry exists), custom rule
@@ -1866,8 +1961,10 @@ percent smaller than the text around it so it looks the same size.
   its clients show no band, name all of the network's radios in their
   details, and are in no radio's client count or rate.
   `survey({device})` returns the channel survey of one Wi-Fi interface,
-  for the noise floor: `{ mhz, noise }` for each channel the driver gives
-  a noise value (dBm, a signed byte), at most 256, from one read-only
+  for the noise floor and the airtime: `{ mhz, noise, active, busy, tx,
+  rx, ext_busy }` for each channel the driver gives a noise value (dBm, a
+  signed byte) or time counters (ms since it started; each only where the
+  driver has it), at most 256, from one read-only
   NL80211 survey dump (`ucode-mod-nl80211`, NL80211_CMD_GET_SURVEY), and
   only for an interface that cfg80211 drives (`/sys/class/net/<if>/phy80211`);
   any other device gets no channels without the kernel being asked.
@@ -2706,7 +2803,7 @@ measured on few devices so far.
   reports one.
 - **The answer.** `luci.vantage.traffic hosts`, no argument:
   `{ v, at, took, every, slow, low, acct, entries, partial, offloaded,
-  hw, zeroed, dropped, hosts: [ { mac, rx, tx } ] }`. `at`: when the read
+  hw, zeroed, dropped, hosts: [ { mac, rx, tx, conns } ] }`. `at`: when the read
   began, ms on the router's monotonic clock, the same in every answer
   until the next read; `took`: how long it took; `every`: when the next
   one is due, by the window it read by (below); `low`: that window was
@@ -2717,8 +2814,12 @@ measured on few devices so far.
   `entries`). `{}` when there is no answer to give: no read has finished
   yet and one is running, the state directory is not the plugin's, or
   the read's state could not be written (a full `/tmp`).
+  `conns` is how many entries of the table that read saw for the host,
+  as the one that opened the connection or the one it was opened to. Its
+  details show it as "Active connections", and as "at least" that many
+  after a read that stopped early.
   No remote address, port or destination ever leaves the router: a MAC
-  and two numbers a host.
+  and three numbers a host.
 - **Out of rpcd.** The plugin is an executable rpcd plugin
   (`/usr/libexec/rpcd/luci.vantage.traffic`, a ucode script): rpcd runs
   it as a process of its own for each call and goes on answering
@@ -2862,14 +2963,15 @@ measured on few devices so far.
   off). A port of the host's own comes first (its counters count all of
   its traffic), then the rate a paired access point reports where it
   has the host alone on a port (it counts traffic within the network
-  too), then this. Top talkers does not rank these hosts; whether it
-  should is open. The dashboard asks rpcd once a page, in the batch it
+  too), then this. Top talkers ranks these hosts by the same rate (#426)
+  and says "through this router" on their rows. The dashboard asks rpcd once a page, in the batch it
   sends when it loads, whether the login holds the package's group, and
   calls only then, with the slow part of each poll, in a request of its
   own that no poll waits for: its answer is the next poll's (one call at
   a time). Once the dashboard has a model, both polling paths skip traffic
-  reads while no shared host can use them. A returning host needs two
-  fresh samples. With Client rates every 2 s (section 4, Client rates) the
+  reads while nothing on the page can use them: no host on a shared port,
+  and no client's details open, which show its connections. A returning
+  host needs two fresh samples. With Client rates every 2 s (section 4, Client rates) the
   client lane asks too, at each of its steps, where the plugin's last
   answer says it reads faster than the poll asks, and an answer is
   taken in and painted when it comes (one left from before, by the lane
@@ -2926,9 +3028,8 @@ measured on few devices so far.
 - **Live per-device traffic for wired and mesh clients** (#110): since
   1.2.0 the experimental `luci-app-vantage-traffic` (section 4,
   "Per-device traffic"), from connection tracking, without firewall
-  rules. Open: what a read costs small routers, whether Top talkers
-  ranks these hosts, and the names of a router's clients on an access
-  point's own dashboard.
+  rules. Open: what a read costs small routers, and the names of a
+  router's clients on an access point's own dashboard.
 
 ## 6. Security requirements
 
@@ -3017,8 +3118,8 @@ measured on few devices so far.
   the device: its plugin, a process rpcd runs, reads the connection
   table, the accounting switch, the neighbour tables and the theme's
   Low-power option, keeps its counters in `/var/run/vantage-traffic`
-  (0700, files 0600: root's alone), and answers MACs and byte counts,
-  never an address. Its group (`luci-app-vantage-traffic`) is the only one
+  (0700, files 0600: root's alone), and answers MACs, byte counts and
+  the number of connections, never an address. Its group (`luci-app-vantage-traffic`) is the only one
   that grants the call; `test_acl_policy.js` holds the plugin to those
   reads and writes and the dashboard to one call behind the check.
 - `luci-app-vantage-updater` (optional) sits in its own package and

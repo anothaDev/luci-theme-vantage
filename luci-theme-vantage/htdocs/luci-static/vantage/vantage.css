@@ -1803,6 +1803,18 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 .vt-pal-enter { visibility: hidden; }
 .vt-pal-item[aria-selected="true"] .vt-pal-enter { visibility: visible; }
 .vt-pal-empty { padding: var(--sp-6); text-align: center; color: var(--text-3); }
+.vt-pal-hit:not(tr):not(.tr) { outline: .125rem solid var(--focus); outline-offset: .125rem; background: var(--accent-soft); border-radius: var(--r-sm); }
+:is(tr, .tr).vt-pal-hit > :is(td, .td) {
+	background: var(--accent-soft);
+	box-shadow: inset 0 1px 0 var(--accent-line), inset 0 -1px 0 var(--accent-line);
+}
+:is(tr, .tr).vt-pal-hit > :is(td, .td):first-child {
+	box-shadow: inset .1875rem 0 0 var(--accent-text), inset 0 1px 0 var(--accent-line), inset 0 -1px 0 var(--accent-line);
+}
+@media (forced-colors: active) {
+	.vt-pal-hit:not(tr):not(.tr) { outline-color: Highlight; }
+	:is(tr, .tr).vt-pal-hit > :is(td, .td) { outline: 1px solid Highlight; }
+}
 .vt-pal-foot {
 	display: flex; gap: var(--sp-4); align-items: center;
 	padding: var(--sp-2) var(--sp-4);
@@ -2982,13 +2994,23 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 }
 @keyframes vt-load-in { from { opacity: 0; } }
 @keyframes vt-pane-in { from { opacity: .65; } to { opacity: 1; } }
-.cbi-tabmenu > li[data-errors] > a::after {
+/* The count of invalid fields. LuCI sets it on the li, and attr() in the
+   link's own pseudo-element would read the link. The link still covers
+   the whole segment (ring, moving ring, hit area): it shares the li's
+   columns (space, label, badge, space), so the badge lies over it beside
+   the label, also where the segment is stretched and its label centred. */
+.cbi-tabmenu > li[data-errors] { display: grid; grid-template-columns: 1fr auto auto 1fr; }
+.cbi-tabmenu > li[data-errors] > a { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: subgrid; gap: 0; }
+.cbi-tabmenu > li[data-errors] > a::before { content: ""; }
+.cbi-tabmenu > li[data-errors]::after {
 	content: attr(data-errors);
+	grid-area: 1 / 3; align-self: center; margin-inline-start: .375rem;
 	display: inline-flex; align-items: center; justify-content: center;
 	min-width: 1.125rem; height: 1.125rem; padding: 0 .3125rem;
 	border-radius: 999px;
 	background: var(--err); color: var(--err-ink);
 	font: 700 var(--fs-micro)/1 var(--mono);
+	pointer-events: none;
 }
 .cbi-tabmenu > li.cbi-tab-disabled[data-errors] > a { color: var(--err); }
 [data-tab-title]:not([data-tab-active="true"]) { display: none; }
@@ -3477,12 +3499,54 @@ body.modal-overlay-active #modal_overlay { display: block; }
 	overflow: auto;
 }
 .uci-change-list > h5 {
+	display: flex; align-items: center; gap: .5rem;
 	margin: var(--sp-3) 0 var(--sp-1);
 	font: 600 var(--fs-micro)/1.4 var(--font);
 	letter-spacing: .08em; text-transform: uppercase;
 	color: var(--text-3);
 }
 .uci-change-list > h5:first-child { margin-top: 0; }
+.vt-uci-count {
+	flex: none;
+	padding: 0 .375rem; border-radius: 999px;
+	background: var(--s3); color: var(--text-2);
+	font-family: var(--mono); font-size: var(--fs-micro); letter-spacing: 0;
+}
+.vt-uci-warn {
+	display: flex; align-items: flex-start; gap: .5rem;
+	margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3);
+	border: 1px solid color-mix(in oklab, var(--warn) 45%, var(--line));
+	border-inline-start: .1875rem solid var(--warn);
+	border-radius: var(--r);
+	background: var(--warn-soft); color: var(--text);
+	font-size: var(--fs-sm); line-height: 1.45;
+}
+.vt-uci-warn > svg {
+	flex: none; width: 1rem; height: 1rem; margin-top: .125rem; color: var(--warn-text);
+	fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+}
+.vt-uci-summary {
+	display: flex; flex-wrap: wrap; align-items: center; gap: .375rem;
+	margin: 0 0 var(--sp-3);
+}
+.vt-uci-chip {
+	display: inline-flex; align-items: center; gap: .375rem;
+	min-height: var(--ctl-h); padding: .1875rem .625rem;
+	border: 1px solid var(--line-2); border-radius: 999px;
+	background: var(--s1); color: var(--text-2);
+	font: 500 var(--fs-sm)/1.2 var(--font); cursor: pointer;
+	transition: border-color .15s, background .15s, color .15s;
+}
+.vt-uci-chip:hover { border-color: var(--text-3); color: var(--text); background: var(--s2); }
+.vt-uci-chip:focus-visible { outline: .125rem solid var(--focus); outline-offset: .125rem; }
+.vt-uci-chip-n {
+	padding: 0 .375rem; border-radius: 999px;
+	background: var(--s2); color: var(--text-2);
+	font-family: var(--mono); font-size: var(--fs-micro);
+}
+@media (forced-colors: active) {
+	.vt-uci-warn { border-color: CanvasText; }
+}
 .uci-change-list ins, .uci-change-list del, .uci-change-list var {
 	display: block;
 	padding: 1px .5rem;
@@ -4268,6 +4332,57 @@ html[data-darkmode="true"] body[data-page^="admin-quickstart"]:is([data-quicksta
 :not(.v-nft-flowmode) > .v-nft > .v-nft-panel { display: none; }
 .v-nft-panel > h3 { margin: var(--sp-5) 0 var(--sp-3); font-size: var(--fs-md); }
 .v-nft-panel > h3:first-child { margin-top: 0; }
+.v-nft-panel > h3[hidden], .v-nft-chains[hidden], .v-nft-card[hidden], .v-nft-empty[hidden], .v-nft-nomatch[hidden], .v-nft-clear[hidden], .v-nft-status[hidden] { display: none; }
+.v-nft-bar {
+	display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+	margin: var(--sp-4) 0 0;
+}
+.v-nft-search-wrap { position: relative; flex: 1 1 15rem; min-width: 10rem; max-width: 24rem; }
+.v-nft-search {
+	width: 100%; min-height: var(--ctl-h); margin: 0; padding: .25rem .625rem;
+	border: 1px solid var(--line-2); border-radius: var(--r-ctl);
+	background: var(--s1); color: var(--text); font-family: inherit;
+}
+/* as wide as its box, which the clear button sits in; that is the one clear button */
+.v-nft-search-wrap > input.v-nft-search[type="search"] { max-width: none; padding-inline-end: 2rem; }
+.v-nft-search::-webkit-search-cancel-button { display: none; }
+.v-nft-search:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 0 0 .25rem var(--accent-soft); }
+.v-nft-clear {
+	position: absolute; top: 50%; inset-inline-end: .375rem; transform: translateY(-50%);
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; padding: 0;
+	border: 0; border-radius: var(--r-xs); background: transparent;
+	color: var(--text-3); font-size: var(--fs-md); line-height: 1; box-shadow: none; cursor: pointer;
+}
+.v-nft-clear:hover { background: var(--s3); color: var(--text); }
+.v-nft-pill {
+	display: inline-flex; align-items: center; gap: .375rem;
+	min-height: var(--ctl-h); margin: 0; padding: .25rem .625rem;
+	border: 1px solid var(--line-2); border-radius: 999px;
+	background: var(--s1); color: var(--text-2);
+	font-family: inherit; font-size: var(--fs-sm); font-weight: 500; text-transform: none; box-shadow: none; cursor: pointer;
+	transition: border-color .15s, background .15s, color .15s;
+}
+.v-nft-pill:hover { border-color: var(--text-3); color: var(--text); }
+.v-nft-pill[aria-pressed="true"] {
+	border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-text); font-weight: 600;
+}
+@media (forced-colors: active) {
+	.v-nft-pill[aria-pressed="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
+}
+.v-nft-pill:focus-visible, .v-nft-clear:focus-visible { outline: .125rem solid var(--focus); outline-offset: .125rem; }
+.v-nft-status { margin-inline-start: auto; color: var(--text-3); font-size: var(--fs-sm); }
+.v-nft-nomatch {
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3);
+	margin-top: var(--sp-3); padding: .75rem var(--card-px);
+	border: 1px dashed var(--line-2); border-radius: var(--r-lg);
+	background: var(--s1); color: var(--text-2); font-size: var(--fs-sm);
+}
+.v-nft-hits {
+	display: inline-flex; align-items: center; padding: 1px .4375rem;
+	border-radius: 999px; background: var(--accent-soft); color: var(--accent-text);
+	font: 600 var(--fs-micro)/1.4 var(--mono); white-space: nowrap;
+}
 .v-nft-chains { display: grid; gap: var(--sp-2); }
 .v-nft-chart, .v-nft-card {
 	background: var(--s1);
@@ -4408,6 +4523,7 @@ html[data-darkmode="true"] body[data-page^="admin-quickstart"]:is([data-quicksta
 .v-nft-also { color: var(--text-3); }
 .v-nft-empty { margin: 0; padding: 0 var(--sp-1); color: var(--text-3); font-size: var(--fs-sm); }
 .v-nft-count { color: var(--text-3); font: var(--fs-micro) var(--mono); white-space: nowrap; }
+.v-nft-count[data-matched="true"] { color: var(--accent-text); font-weight: 600; }
 .v-nft-then { display: flex; flex-direction: column; align-items: flex-end; gap: .1875rem; }
 .v-nft-verdict {
 	display: inline-flex; align-items: center; gap: .25rem;

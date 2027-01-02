@@ -18,11 +18,12 @@ if (!String.prototype.format) {
 		value: function() {
 			let i = 0;
 			const args = arguments;
-			return this.replace(/%(%|s|d|\.?\d*f)/g, (m, k) => {
+			return this.replace(/%(%|s|d|\.?\d*f|\.\d+m)/g, (m, k) => {
 				if (k === '%') return '%';
 				const v = args[i++];
 				if (k === 's') return String(v);
 				if (k === 'd') return String(Math.trunc(+v));
+				if (k.endsWith('m')) return v + ' ';      /* %.1024mB: the unit follows, not scaled */
 				const p = /\.(\d+)f/.exec(k);
 				return (+v).toFixed(p ? +p[1] : 6);
 			});

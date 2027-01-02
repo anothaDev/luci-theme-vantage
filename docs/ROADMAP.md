@@ -36,9 +36,10 @@ tracking, without firewall rules
 @MohdMusab; see the spec, "Per-device traffic"). It reads in a process
 of its own, so rpcd and LuCI are never held up by a read. Still open:
 what a read costs small routers with large connection tables (a tenth
-of one core at most, by design); flows offloaded to hardware; whether
-Top talkers should rank these devices; living beside nlbwmon, which
-resets the same counters.
+of one core at most, by design); flows offloaded to hardware; living
+beside nlbwmon, which resets the same counters. Top talkers ranks these
+devices too ([#426](https://github.com/anothaDev/luci-theme-vantage/issues/426)
+by @sebszp99).
 
 ### WireGuard tile
 

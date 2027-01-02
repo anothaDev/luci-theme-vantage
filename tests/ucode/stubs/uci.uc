@@ -57,13 +57,16 @@ function cursor(...args) {
 
 	return {
 		load: function(conf) {
-			only(conf, [ VANTAGE_FILE, 'wireless', 'network', 'firewall' ], 'load');
+			only(conf, [ VANTAGE_FILE, 'wireless', 'network', 'firewall', 'sqm' ], 'load');
 
 			if (conf == 'network' && global.STUB.network == 'no load')
 				die('uci stub: config network loaded where it may not be');
 
 			if (conf == 'firewall' && global.STUB.firewall == 'no load')
 				die('uci stub: config firewall loaded where it may not be');
+
+			if (conf == 'sqm' && global.STUB.sqm == 'no load')
+				die('uci stub: config sqm loaded where it may not be');
 
 			if (conf == VANTAGE_FILE) {
 				if (global.STUB.no_config)
@@ -87,7 +90,7 @@ function cursor(...args) {
 		},
 
 		foreach: function(conf, stype, fn) {
-			only(conf, [ 'vantage', 'wireless', 'network', 'firewall' ], 'foreach');
+			only(conf, [ 'vantage', 'wireless', 'network', 'firewall', 'sqm' ], 'foreach');
 
 			for (let s in [ ...sections(conf) ])
 				if (!stype || s['.type'] == stype)

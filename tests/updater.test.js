@@ -1129,6 +1129,44 @@ test('updater e2e: an upgrade whose result cannot be saved reads as unconfirmed,
 	}
 });
 
+test('updater e2e: a check whose result cannot be saved ends as a failure', { skip: NO_UCODE }, async () => {
+	const sb = setupSandbox('opkg');
+	try {
+		const wrapper = path.join(sb.dir, 'worker-run.sh'), worker = path.join(sb.dir, 'pending.sh');
+		fs.renameSync(wrapper, worker);
+		fs.writeFileSync(wrapper, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+		sb.on('update', blockState(sb));
+		assert.equal(sb.call('call', 'check').ok, true);
+		assert.equal(spawnSync(worker, [ 'check' ], { encoding: 'utf8' }).status, 1);
+		assert.equal(JSON.parse(fs.readFileSync(path.join(sb.stateDir, 'state.json'), 'utf8')).status, 'running', 'the result was not saved');
+		/* with room again the same check ends well */
+		fs.rmdirSync(path.join(sb.stateDir, 'state.json.new'));
+		sb.on('update', '');
+		assert.equal(spawnSync(worker, [ 'check' ], { encoding: 'utf8' }).status, 0);
+	} finally {
+		sb.cleanup();
+	}
+});
+
+test('updater e2e: an upgrade whose result cannot be saved ends as a failure', { skip: NO_UCODE }, async () => {
+	for (const full of [ true, false ]) {
+		const sb = setupSandbox('opkg');
+		try {
+			assert.equal(sb.call('call', 'check').ok, true);
+			const { confirmation } = await sb.waitDone();
+			const wrapper = path.join(sb.dir, 'worker-run.sh'), worker = path.join(sb.dir, 'pending.sh');
+			fs.renameSync(wrapper, worker);
+			fs.writeFileSync(wrapper, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+			if (full) sb.on('upgrade', blockState(sb));
+			assert.equal(sb.call('call', 'upgrade', { confirmation }).ok, true);
+			assert.equal(spawnSync(worker, [ 'upgrade' ], { encoding: 'utf8' }).status, full ? 1 : 0);
+			assert.match(fs.readFileSync(sb.callsLog, 'utf8'), /opkg upgrade/);
+		} finally {
+			sb.cleanup();
+		}
+	}
+});
+
 test('updater e2e: no upgrade starts when its state cannot be saved', { skip: NO_UCODE }, async () => {
 	const sb = setupSandbox('opkg');
 	try {

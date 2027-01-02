@@ -397,6 +397,83 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	await run('tabs: the error count shows beside the label, inside the link, on desktop and phone', async () => {
+		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=router');
+			await waitReady(page);
+			await page.evaluate(() => {
+				/* LuCI's ui.tabs: the count is on the li, never on the link. */
+				const tab = (title, on, errors) => E('li', Object.assign({ 'class': on ? 'cbi-tab' : 'cbi-tab-disabled' },
+					errors ? { 'data-errors': errors } : {}), [ E('a', { href: '#' }, [ title ]) ]);
+				const menu = (id, on, errors) => E('ul', { 'class': 'cbi-tabmenu', id }, [
+					tab('General', on === 0, errors), tab('Advanced', on === 1, errors), tab('Firewall', on === 2) ]);
+				document.body.prepend(E('div', { id: 'view' }, [ menu('tabs-plain', 0), menu('tabs-few', 0, '2'), menu('tabs-many', 0, '1234') ]));
+				window.scrollTo(0, 0);
+			});
+			const measure = () => page.evaluate(() => {
+				const out = {};
+				for (const id of [ 'plain', 'few', 'many' ]) {
+					out[id] = Array.from(document.querySelectorAll('#tabs-' + id + ' > li')).map(li => {
+						const a = li.querySelector('a'), box = li.getBoundingClientRect(), link = a.getBoundingClientRect();
+						const range = document.createRange();
+						range.selectNodeContents(a);
+						const text = range.getBoundingClientRect(), css = getComputedStyle(li, '::after');
+						const res = { height: box.height, width: box.width, textWidth: text.width,
+							before: text.left - box.left, after: box.right - text.right,
+							covered: Math.abs(link.width - box.width) < .5 && Math.abs(link.height - box.height) < .5,
+							drawn: css.content !== 'none' };
+						if (res.drawn) {
+							/* the li's third column holds the badge and its gap */
+							const cols = getComputedStyle(li).gridTemplateColumns.split(' ').map(parseFloat);
+							res.badge = cols[2];
+							res.gap = cols[0] + cols[1] - (text.right - box.left);
+							res.edges = cols[0] - cols[3];
+							res.hit = document.elementFromPoint(box.left + cols[0] + cols[1] + cols[2] - 6, box.top + box.height / 2) === a;
+							res.fill = css.backgroundColor;
+							res.ink = css.color;
+						}
+						return res;
+					});
+				}
+				return out;
+			});
+			const near = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1, `${msg}: ${a} and ${b}`);
+			for (const dark of [ 'false', 'true' ]) {
+				await page.evaluate(d => document.documentElement.setAttribute('data-darkmode', d), dark);
+				for (const width of [ 1440, 390 ]) {
+					await page.setViewport(width, 900);
+					await waitReady(page);
+					const seen = await measure();
+					/* the current tab, then another one */
+					for (const i of [ 0, 1 ]) {
+						const at = `${width}px, dark ${dark}, tab ${i}`;
+						const plain = seen.plain[i], few = seen.few[i], many = seen.many[i];
+						assert.equal(plain.drawn, false, `${at}: no badge without errors`);
+						for (const t of [ few, many ]) {
+							assert.ok(t.drawn, `${at}: the li, which has the count, draws the badge`);
+							assert.ok(t.covered, `${at}: the link covers the segment`);
+							assert.ok(t.hit, `${at}: a click on the badge reaches the link`);
+							near(t.gap, 0, `${at}: the badge follows the label`);
+							near(t.edges, 0, `${at}: label and badge are centred together`);
+							near(t.height, plain.height, `${at}: the height stays`);
+							near(t.textWidth, plain.textWidth, `${at}: the label stays whole`);
+							assert.notEqual(t.fill, t.ink, `${at}: the count stands out from its badge`);
+						}
+						/* Firefox reports content as attr(), so the width tells
+						   whether the count is drawn: an empty badge is one size */
+						assert.ok(many.badge > few.badge + 8, `${at}: the badge holds its count (${few.badge}, ${many.badge})`);
+						if (width === 1440) {
+							near(few.before, plain.before, `${at}: the label keeps its place`);
+							near(few.width, plain.width + few.badge, `${at}: only the badge is added`);
+						}
+					}
+				}
+			}
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('PassWall: component updates align with form fields and stack on phones (#335)', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {
@@ -1050,6 +1127,124 @@ async function runSuite(driver, baseUrl) {
 			assert.equal(byId.radio3 && byId.radio3.hasSpec, false, 'disabled radio with unknown channel omits empty .vt-spectrum');
 			assert.doesNotMatch(info.headline, /Client list incomplete/, 'disabled radio assoclist error does not mark client list incomplete');
 			assert.deepEqual(page.consoleErrors, []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Port watch (${theme}): readings on a phone`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?scenario=router&text=125&theme=' + theme);
+			await waitReady(page);
+			const port = await page.evaluate(async () => {
+				const doc = document, watch = () => doc.querySelector('[data-tool="watch"]');
+				Array.from(doc.querySelectorAll('.vt-port')).find(n => n.querySelector('.vt-port-name').textContent === 'lan2').click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				watch().focus();
+				watch().click();
+				const waiting = doc.querySelector('.vt-port-watch').textContent;
+				await window.__vantageTriggerPoll();
+				const panel = doc.querySelector('.vt-port-watch');
+				const result = { waiting, measured: panel.textContent, focus: doc.activeElement === watch(),
+					controls: Array.from(doc.querySelectorAll('.vt-drawer .vt-tools button')).map(n => n.getBoundingClientRect().height),
+					hidden: Array.from(doc.querySelectorAll('.vt-inspection .vt-tools button')).map(n => n.getBoundingClientRect().height),
+					overflow: panel.scrollWidth - panel.clientWidth };
+				doc.querySelector('[data-tool="restart"]').click();
+				result.restarted = doc.querySelector('.vt-port-watch').textContent;
+				doc.querySelector('.vt-drawer-close').click();
+				return result;
+			});
+			assert.match(port.waiting, /Waiting for the next reading/);
+			assert.match(port.measured, /\+0 in · \+0 out/);
+			assert.match(port.measured, /Collisions—/, 'an absent field is unknown');
+			assert.equal(port.focus, true);
+			assert.equal(port.controls.length, 2);
+			assert.deepEqual(port.hidden, [ 0 ], 'the separate Back to live button stays hidden until inspection');
+			assert.ok(port.controls.every(h => h >= 44), 'watch controls must be reachable on touch screens');
+			assert.ok(port.overflow <= 1);
+			assert.match(port.restarted, /Waiting for the next reading/);
+			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Compare signal (${theme}): readings on a phone`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?scenario=router&text=125&theme=' + theme);
+			await waitReady(page);
+			await page.evaluate(() => window.__vantageTriggerPoll());
+			const signal = await page.evaluate(async () => {
+				document.querySelector('.vt-row[data-mac="00:00:5e:00:53:03"]').click();
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				document.querySelector('[data-tool="compare"]').click();
+				const panel = document.querySelector('.vt-comparison');
+				const threshold = panel.querySelector('.vt-compare-count .vt-tn');
+				const result = { text: panel.textContent, overflow: panel.scrollWidth - panel.clientWidth,
+					rows: threshold.getClientRects().length, bidi: getComputedStyle(threshold).unicodeBidi,
+					height: document.querySelector('[data-tool="compare"]').getBoundingClientRect().height };
+				document.querySelector('.vt-drawer-close').click();
+				return result;
+			});
+			assert.match(signal.text, /0 of 3 other active clients/);
+			assert.ok(signal.overflow <= 1);
+			assert.equal(signal.rows, 1, 'keep the weak signal threshold together with its unit');
+			assert.equal(signal.bidi, 'isolate', 'the sign, number and unit stay together inside right-to-left text');
+			assert.ok(signal.height >= 44);
+			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Inspect throughput (${theme}): readings on a phone`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?scenario=router&text=125&theme=' + theme);
+			await waitReady(page);
+			await page.evaluate(() => window.__vantageTriggerPoll());
+			await waitLayout(page);
+			const at = await page.evaluate(async () => {
+				const plot = document.querySelector('.vt-mult-wrap');
+				const panel = document.querySelector('.vt-inspection');
+				const fold = document.querySelector('.vt-chart .vt-fold-btn');
+				if (!plot.getClientRects().length) fold.click();
+				const inspect = document.querySelector('.vt-inspect-open');
+				const box = inspect.getBoundingClientRect(), icon = inspect.querySelector('svg').getBoundingClientRect();
+				const toggle = fold.getBoundingClientRect();
+				const align = {
+					onRow: Math.abs(box.top + box.height / 2 - toggle.top - toggle.height / 2) <= 1,
+					touch: box.width >= 44 && box.height >= 44,
+					centered: inspect.querySelector('span').getClientRects().length > 0 ||
+						Math.abs(box.left + box.width / 2 - icon.left - icon.width / 2) <= 1
+				};
+				document.documentElement.setAttribute('data-vt-power', 'low');
+				plot.scrollIntoView({ block: 'start' });
+				plot.focus({ preventScroll: true });
+				plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				const rect = panel.querySelector('.vt-inspect-head').getBoundingClientRect();
+				const firstRow = panel.querySelector('.vt-inspect-clients .vt-inspect-row').getBoundingClientRect();
+				const first = panel.textContent;
+				const result = { align, back: panel.querySelector('button').getBoundingClientRect().height, visible: rect.top >= 0 && rect.bottom <= innerHeight && firstRow.bottom <= innerHeight,
+					rows: panel.querySelectorAll('.vt-inspect-clients .vt-sens').length, overflow: panel.scrollWidth - panel.clientWidth };
+				document.querySelector('.vt-private-btn').click();
+				result.masked = Array.from(panel.querySelectorAll('.vt-inspect-clients .vt-sens')).every(n => getComputedStyle(n).color === 'rgba(0, 0, 0, 0)');
+				document.querySelector('.vt-private-btn').click();
+				await window.__vantageTriggerPoll();
+				result.steady = panel.textContent === first;
+				panel.querySelector('button').click();
+				result.released = panel.hidden && document.activeElement === plot && !panel.querySelector('.vt-sens');
+				return result;
+			});
+			assert.deepEqual(at.align, { onRow: true, touch: true, centered: true });
+			assert.ok(at.back >= 44, 'Back to live must be reachable on touch screens');
+			assert.equal(at.visible, true, 'the selected reading must be reachable without guessing it opened off-screen');
+			assert.equal(at.rows, 3);
+			assert.ok(at.overflow <= 1);
+			assert.equal(at.masked, true);
+			assert.equal(at.steady, true);
+			assert.equal(at.released, true);
+			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }
 	});
