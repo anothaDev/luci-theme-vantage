@@ -397,6 +397,83 @@ async function runSuite(driver, baseUrl) {
 		} finally { await page.close(); }
 	});
 
+	await run('tabs: the error count shows beside the label, inside the link, on desktop and phone', async () => {
+		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
+		try {
+			await page.goto(baseUrl + '/?scenario=router');
+			await waitReady(page);
+			await page.evaluate(() => {
+				/* LuCI's ui.tabs: the count is on the li, never on the link. */
+				const tab = (title, on, errors) => E('li', Object.assign({ 'class': on ? 'cbi-tab' : 'cbi-tab-disabled' },
+					errors ? { 'data-errors': errors } : {}), [ E('a', { href: '#' }, [ title ]) ]);
+				const menu = (id, on, errors) => E('ul', { 'class': 'cbi-tabmenu', id }, [
+					tab('General', on === 0, errors), tab('Advanced', on === 1, errors), tab('Firewall', on === 2) ]);
+				document.body.prepend(E('div', { id: 'view' }, [ menu('tabs-plain', 0), menu('tabs-few', 0, '2'), menu('tabs-many', 0, '1234') ]));
+				window.scrollTo(0, 0);
+			});
+			const measure = () => page.evaluate(() => {
+				const out = {};
+				for (const id of [ 'plain', 'few', 'many' ]) {
+					out[id] = Array.from(document.querySelectorAll('#tabs-' + id + ' > li')).map(li => {
+						const a = li.querySelector('a'), box = li.getBoundingClientRect(), link = a.getBoundingClientRect();
+						const range = document.createRange();
+						range.selectNodeContents(a);
+						const text = range.getBoundingClientRect(), css = getComputedStyle(li, '::after');
+						const res = { height: box.height, width: box.width, textWidth: text.width,
+							before: text.left - box.left, after: box.right - text.right,
+							covered: Math.abs(link.width - box.width) < .5 && Math.abs(link.height - box.height) < .5,
+							drawn: css.content !== 'none' };
+						if (res.drawn) {
+							/* the li's third column holds the badge and its gap */
+							const cols = getComputedStyle(li).gridTemplateColumns.split(' ').map(parseFloat);
+							res.badge = cols[2];
+							res.gap = cols[0] + cols[1] - (text.right - box.left);
+							res.edges = cols[0] - cols[3];
+							res.hit = document.elementFromPoint(box.left + cols[0] + cols[1] + cols[2] - 6, box.top + box.height / 2) === a;
+							res.fill = css.backgroundColor;
+							res.ink = css.color;
+						}
+						return res;
+					});
+				}
+				return out;
+			});
+			const near = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1, `${msg}: ${a} and ${b}`);
+			for (const dark of [ 'false', 'true' ]) {
+				await page.evaluate(d => document.documentElement.setAttribute('data-darkmode', d), dark);
+				for (const width of [ 1440, 390 ]) {
+					await page.setViewport(width, 900);
+					await waitReady(page);
+					const seen = await measure();
+					/* the current tab, then another one */
+					for (const i of [ 0, 1 ]) {
+						const at = `${width}px, dark ${dark}, tab ${i}`;
+						const plain = seen.plain[i], few = seen.few[i], many = seen.many[i];
+						assert.equal(plain.drawn, false, `${at}: no badge without errors`);
+						for (const t of [ few, many ]) {
+							assert.ok(t.drawn, `${at}: the li, which has the count, draws the badge`);
+							assert.ok(t.covered, `${at}: the link covers the segment`);
+							assert.ok(t.hit, `${at}: a click on the badge reaches the link`);
+							near(t.gap, 0, `${at}: the badge follows the label`);
+							near(t.edges, 0, `${at}: label and badge are centred together`);
+							near(t.height, plain.height, `${at}: the height stays`);
+							near(t.textWidth, plain.textWidth, `${at}: the label stays whole`);
+							assert.notEqual(t.fill, t.ink, `${at}: the count stands out from its badge`);
+						}
+						/* Firefox reports content as attr(), so the width tells
+						   whether the count is drawn: an empty badge is one size */
+						assert.ok(many.badge > few.badge + 8, `${at}: the badge holds its count (${few.badge}, ${many.badge})`);
+						if (width === 1440) {
+							near(few.before, plain.before, `${at}: the label keeps its place`);
+							near(few.width, plain.width + few.badge, `${at}: only the badge is added`);
+						}
+					}
+				}
+			}
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
 	await run('PassWall: component updates align with form fields and stack on phones (#335)', async () => {
 		const page = await driver.newPage({ viewport: { width: 1440, height: 900 } });
 		try {
