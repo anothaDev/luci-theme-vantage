@@ -3155,9 +3155,9 @@ const TRAFFIC_PINS = [
 		'feed(f, neighbours(), t0, t0 + STOP_MS, st);',
 		'f.close();'
 	] ],
-	/* the answer: a MAC and two counts a host, and the read's numbers */
+	/* the answer: a MAC, two byte counts and active connection count a host, and the read's numbers */
 	[ '\\bpush\\(out\\b|\\br\\.(?:st|acct|hosts)\\b', [
-		'push(out, { mac: k, rx: totals[k][0], tx: totals[k][1] });',
+		'push(out, { mac: k, rx: totals[k][0], tx: totals[k][1], conns: st.conns[k] ?? 0 });',
 		'v: 1, at: t0, took, every, slow: took * SLOW_FACTOR > win, low: win == LOW_MS, acct: r.acct,',
 		'entries: r.st.entries, partial: r.st.partial, offloaded: r.st.offloaded, hw: r.st.hw,',
 		'zeroed: r.st.zeroed, dropped: r.st.dropped, hosts: r.hosts'
@@ -3234,7 +3234,7 @@ test('traffic: the plugin rules catch each breach', () => {
 		'another netlink request': add('rtnl.request(rtnl.const.RTM_NEWNEIGH, 0, {});'),
 		'the bridge table dumped': swap('[ rtnl.const.AF_INET, rtnl.const.AF_INET6 ]', '[ rtnl.const.AF_INET, rtnl.const.AF_BRIDGE ]'),
 		'rtnl by reference': add('let nl = rtnl;'),
-		'a remote address in the answer': swap('push(out, { mac: k, rx: totals[k][0], tx: totals[k][1] });', 'push(out, { mac: k, rx: totals[k][0], tx: totals[k][1], peers: totals[k][3] });'),
+		'a remote address in the answer': swap('push(out, { mac: k, rx: totals[k][0], tx: totals[k][1], conns: st.conns[k] ?? 0 });', 'push(out, { mac: k, rx: totals[k][0], tx: totals[k][1], conns: st.conns[k] ?? 0, peers: totals[k][3] });'),
 		'the entries in the answer': swap('zeroed: r.st.zeroed, dropped: r.st.dropped, hosts: r.hosts', 'zeroed: r.st.zeroed, dropped: r.st.dropped, hosts: r.hosts, flows'),
 		'an argument taken': swap('print(\'{ "hosts": {} }\\n\');', 'print(\'{ "hosts": { "cmd": "string" } }\\n\');'),
 		'a second method': swap('else if (ARGV[0] == \'call\' && ARGV[1] == \'hosts\')', 'else if (ARGV[0] == \'call\' && (ARGV[1] == \'hosts\' || ARGV[1] == \'flows\'))'),

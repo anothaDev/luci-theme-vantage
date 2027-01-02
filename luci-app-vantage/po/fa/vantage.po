@@ -673,6 +673,7 @@ msgstr "نقاط دسترسی"
 msgid "Active"
 msgstr "فعال"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Active connections"
 msgstr "اتصال‌های فعال"
@@ -1306,6 +1307,7 @@ msgstr "از دستگاه: %s"
 msgid "From network"
 msgstr "از شبکه"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From part of the connection table: reading all of it took too long"
 msgstr "از بخشی از جدول اتصال: خواندن تمامش بیش از حد طول کشید"
@@ -3470,6 +3472,10 @@ msgstr "هر ناحیه (سیاست پیش‌فرض)"
 msgctxt "vantage-icon"
 msgid "ap"
 msgstr "نقطهٔ دسترسی"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "at least %s"
+msgstr "دست‌کم %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"

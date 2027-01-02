@@ -694,6 +694,7 @@ msgstr "Punkty dostępowe"
 msgid "Active"
 msgstr "Aktywne"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Active connections"
 msgstr "Aktywne połączenia"
@@ -1328,6 +1329,7 @@ msgstr "Od urządzenia: %s"
 msgid "From network"
 msgstr "Z sieci"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From part of the connection table: reading all of it took too long"
 msgstr "Z części tabeli połączeń: odczyt całości trwał zbyt długo"
@@ -3497,6 +3499,10 @@ msgstr "dowolna strefa (zasada domyślna)"
 msgctxt "vantage-icon"
 msgid "ap"
 msgstr "Punkt dostępowy"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "at least %s"
+msgstr "co najmniej %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"

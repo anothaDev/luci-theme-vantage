@@ -652,6 +652,7 @@ msgstr "接入点"
 msgid "Active"
 msgstr "活跃"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Active connections"
 msgstr "活动连接"
@@ -1284,6 +1285,7 @@ msgstr "来自设备：%s"
 msgid "From network"
 msgstr "来自网络"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From part of the connection table: reading all of it took too long"
 msgstr "仅来自部分连接表：读取整个连接表耗时过长"
@@ -3443,6 +3445,10 @@ msgstr "任意区域（默认策略）"
 msgctxt "vantage-icon"
 msgid "ap"
 msgstr "无线接入点"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "at least %s"
+msgstr "至少 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"

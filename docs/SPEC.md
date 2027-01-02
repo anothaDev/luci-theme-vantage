@@ -2679,7 +2679,7 @@ measured on few devices so far.
   reports one.
 - **The answer.** `luci.vantage.traffic hosts`, no argument:
   `{ v, at, took, every, slow, low, acct, entries, partial, offloaded,
-  hw, zeroed, dropped, hosts: [ { mac, rx, tx } ] }`. `at`: when the read
+  hw, zeroed, dropped, hosts: [ { mac, rx, tx, conns } ] }`. `at`: when the read
   began, ms on the router's monotonic clock, the same in every answer
   until the next read; `took`: how long it took; `every`: when the next
   one is due, by the window it read by (below); `low`: that window was
@@ -2690,8 +2690,12 @@ measured on few devices so far.
   `entries`). `{}` when there is no answer to give: no read has finished
   yet and one is running, the state directory is not the plugin's, or
   the read's state could not be written (a full `/tmp`).
+  `conns` is how many entries of the table that read saw for the host,
+  as the one that opened the connection or the one it was opened to. Its
+  details show it as "Active connections", and as "at least" that many
+  after a read that stopped early.
   No remote address, port or destination ever leaves the router: a MAC
-  and two numbers a host.
+  and three numbers a host.
 - **Out of rpcd.** The plugin is an executable rpcd plugin
   (`/usr/libexec/rpcd/luci.vantage.traffic`, a ucode script): rpcd runs
   it as a process of its own for each call and goes on answering
@@ -2990,8 +2994,8 @@ measured on few devices so far.
   the device: its plugin, a process rpcd runs, reads the connection
   table, the accounting switch, the neighbour tables and the theme's
   Low-power option, keeps its counters in `/var/run/vantage-traffic`
-  (0700, files 0600: root's alone), and answers MACs and byte counts,
-  never an address. Its group (`luci-app-vantage-traffic`) is the only one
+  (0700, files 0600: root's alone), and answers MACs, byte counts and
+  the number of connections, never an address. Its group (`luci-app-vantage-traffic`) is the only one
   that grants the call; `test_acl_policy.js` holds the plugin to those
   reads and writes and the dashboard to one call behind the check.
 - `luci-app-vantage-updater` (optional) sits in its own package and
