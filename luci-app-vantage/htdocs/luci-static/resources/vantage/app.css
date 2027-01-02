@@ -1356,6 +1356,10 @@ html[data-darkmode="true"] .vt-app {
 		repeating-linear-gradient(-45deg, color-mix(in srgb, var(--vt-meter) 55%, transparent) 0 .1875rem, color-mix(in srgb, var(--vt-meter) 25%, transparent) .1875rem .375rem);
 }
 .vt-app .vt-seg-free { background: transparent; }
+.vt-app .vt-seg-tx { background: var(--vt-dir-up); }
+.vt-app .vt-seg-rx { background: var(--vt-dir-dn); }
+.vt-app .vt-seg-other { background: var(--vt-warn); }
+.vt-app .vt-airtime { display: flex; flex-direction: column; gap: .4375rem; }
 .vt-app .vt-legend { display: flex; flex-wrap: wrap; gap: .25rem .875rem; font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
 .vt-app .vt-legend-item { display: inline-flex; align-items: center; gap: .375rem; white-space: nowrap; }
 /* Wrap the memory label, keeping the value and its unit together. */
@@ -1488,6 +1492,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-status { margin-left: auto; display: inline-flex; align-items: center; gap: .3125rem; font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); color: var(--vt-text-2); }
 .vt-app .vt-status::before { content: ""; width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--vt-ok); }
 .vt-app .vt-status-warn::before { background: var(--vt-warn); }
+.vt-app .vt-status-info::before { background: var(--vt-info); }
 .vt-app .vt-status-err::before { background: var(--vt-err); }
 /* a radio switched off on purpose: grey, not a warning */
 .vt-app .vt-status-off::before { background: var(--vt-text-3); }
@@ -2295,4 +2300,8 @@ html[data-darkmode="true"] .vt-app {
 		outline: .125rem solid CanvasText; outline-offset: .125rem;
 	}
 	.vt-app .vt-sort-group.vt-sort-group-on { background: Highlight; color: HighlightText; border-color: Highlight; }
+	.vt-app .vt-seg-tx { background: Highlight; }
+	.vt-app .vt-seg-rx { background: CanvasText; }
+	.vt-app .vt-seg-other { background: repeating-linear-gradient(-45deg, CanvasText 0 .125rem, Canvas .125rem .25rem); }
+	.vt-app .vt-status-info::before { background: Highlight; }
 }

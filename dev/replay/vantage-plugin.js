@@ -477,15 +477,30 @@ function argsOk(method, args) {
    wireless(dev) stands for the plugin's phy80211 check: an interface
    cfg80211 does not drive is not asked (#124) */
 const MAX_SURVEY = 256, MAX_MHZ = 100000;
+function surveyCounter(v) {
+	return Number.isInteger(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER ? v : null;
+}
 function survey(dev, dump, wireless) {
 	const out = [];
 	if (typeof dev !== 'string' || !/^[A-Za-z0-9_.-]{1,15}$/.test(dev) || dev === '.' || dev === '..' || !wireless(dev)) return out;
 	const res = Array.isArray(dump) ? dump : (dump && typeof dump === 'object') ? [ dump ] : [];
 	for (const m of res) {
 		const s = (m && typeof m === 'object' && !Array.isArray(m) && m.survey_info && typeof m.survey_info === 'object' && !Array.isArray(m.survey_info)) ? m.survey_info : null;
-		const mhz = s ? s.frequency : null, noise = s ? s.noise : null;
-		if (!Number.isInteger(mhz) || mhz <= 0 || mhz > MAX_MHZ || !Number.isInteger(noise) || noise === 0 || noise < -128 || noise > 127) continue;
-		out.push({ mhz, noise });
+		const mhz = s ? s.frequency : null, noise = s ? s.noise : null, active = s ? surveyCounter(s.time) : null;
+		const hasNoise = Number.isInteger(noise) && noise !== 0 && noise >= -128 && noise <= 127;
+		const hasTime = active != null && active > 0;
+		if (!Number.isInteger(mhz) || mhz <= 0 || mhz > MAX_MHZ || (!hasNoise && !hasTime)) continue;
+		const row = { mhz };
+		if (hasNoise) row.noise = noise;
+		if (hasTime) {
+			row.active = active;
+			const busy = surveyCounter(s.busy), tx = surveyCounter(s.time_tx), rx = surveyCounter(s.time_rx), ext = surveyCounter(s.ext_busy);
+			if (busy != null) row.busy = busy;
+			if (tx != null) row.tx = tx;
+			if (rx != null) row.rx = rx;
+			if (ext != null) row.ext_busy = ext;
+		}
+		out.push(row);
 		if (out.length >= MAX_SURVEY) break;
 	}
 	return out;

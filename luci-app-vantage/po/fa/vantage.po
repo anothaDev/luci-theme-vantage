@@ -223,6 +223,14 @@ msgid "%s (%s)"
 msgstr "%s (%s)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s (%s) is checking its DFS channel for radar"
+msgstr "%s (%s) در حال بررسی کانال DFS برای رادار است"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s (%s) is checking its DFS channel for radar (%s left)"
+msgstr "%s (%s) در حال بررسی کانال DFS برای رادار است (%s مانده)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s (%s) is disabled"
 msgstr "%s (%s) غیرفعال است"
 
@@ -297,6 +305,10 @@ msgstr "%s در %s؛ زیر %s رومینگ و گذردهی افت می‌کند
 msgctxt "vantage"
 msgid "%s available"
 msgstr "%s موجود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s checking channel"
+msgstr "%s در حال بررسی کانال"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%s dB"
@@ -484,6 +496,18 @@ msgstr "%s از اتصال‌های جدید IPv6"
 msgid "%s of new connections"
 msgstr "%s از اتصال‌های جدید"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s of recent frames fail"
+msgstr "%s از قاب‌های اخیر ناکام می‌شوند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s of recent frames to the device fail"
+msgstr "%s از قاب‌های اخیر به‌سوی دستگاه ناکام می‌شوند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s of recent frames to the device fail; interference likely"
+msgstr "%s از قاب‌های اخیر به‌سوی دستگاه ناکام می‌شوند؛ احتمالاً تداخل"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s over %d core"
 msgid_plural "%s over %d cores"
@@ -499,6 +523,10 @@ msgstr[1] "%s همتا"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "%s radio"
 msgstr "رادیوی %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s recent retries"
+msgstr "%s تلاش مجدد اخیر"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "%s reports these as addresses of its own too: %s"
@@ -539,6 +567,10 @@ msgstr "%s · %d دستگاه"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s · %s"
 msgstr "%s · %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "%s · %s left"
+msgstr "%s · %s مانده"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "%s · channel %d · %d MHz"
@@ -697,6 +729,7 @@ msgstr "پس از خرابی"
 msgid "Air conditioner"
 msgstr "کولر گازی"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Airtime"
 msgstr "زمان هوایی"
@@ -875,6 +908,14 @@ msgid "Channel"
 msgstr "کانال"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Channel airtime"
+msgstr "زمان هوایی کانال"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Channel airtime %s busy"
+msgstr "زمان هوایی کانال: %s مشغول"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Channel width"
 msgstr "پهنای کانال"
 
@@ -885,6 +926,14 @@ msgstr "کانال —"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Check which devices can reach the source zone before allowing traffic between these zones."
 msgstr "پیش از مجاز کردن ترافیک بین این ناحیه‌ها، بررسی کنید کدام دستگاه‌ها به ناحیهٔ مبدأ دسترسی دارند."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Checking DFS channel for radar"
+msgstr "در حال بررسی کانال DFS برای رادار"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Checking DFS channel for radar (%s left)"
+msgstr "در حال بررسی کانال DFS برای رادار (%s مانده)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgctxt "vantage"
@@ -1020,6 +1069,25 @@ msgstr "سفارشی‌سازی"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Customize the dashboard"
 msgstr "سفارشی‌سازی داشبورد"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "DFS channel check"
+msgstr "بررسی کانال DFS"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "DFS channel check (%s left)"
+msgstr "بررسی کانال DFS (%s مانده)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "DFS check"
+msgstr "بررسی DFS"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "DFS · %s"
+msgstr "DFS · %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/names.js
 msgid "DHCP"
@@ -1181,6 +1249,10 @@ msgstr "کتاب‌خوان الکترونیکی"
 msgid "Edit"
 msgstr "ویرایش"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Elevated recent Wi-Fi retries (%s)"
+msgstr "تلاش‌های مجدد اخیر Wi-Fi بالاست (%s)"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "Enhanced Open (OWE)"
 msgstr "Enhanced Open (OWE)"
@@ -1219,6 +1291,10 @@ msgstr "پایان در %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "Export as JSON"
 msgstr "خروجی JSON"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Extension channel busy: %s"
+msgstr "کانال گسترشی مشغول: %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "External port %s"
@@ -1285,6 +1361,7 @@ msgstr "هدایت به‌طور پیش‌فرض پذیرفته می‌شود"
 msgid "Frames to device"
 msgstr "قاب‌های به‌سوی دستگاه"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/model.js
 msgctxt "vantage"
 msgid "Free"
@@ -1439,6 +1516,10 @@ msgstr "پنهان کردن جزئیات برای عکس از صفحه"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "پنهان کردن جزئیات برای عکس از صفحه. نام‌ها، نشانی‌ها و SSIDها در داشبورد پوشانده می‌شوند، اما در سربرگ صفحه و جستجو دیده می‌شوند."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "High recent Wi-Fi retries (%s); interference or poor link"
+msgstr "تلاش‌های مجدد اخیر Wi-Fi زیاد است (%s)؛ تداخل یا پیوند ضعیف"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
@@ -2226,9 +2307,18 @@ msgstr "شبکه‌ی باز"
 msgid "OpenWrt device"
 msgstr "دستگاه OpenWrt"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Operating on channel %d (configured channel %d, likely radar fallback)"
+msgstr "روی کانال %d کار می‌کند (کانال تنظیم‌شده %d است؛ احتمالاً به‌خاطر رادار عوض شده)"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Option %s in General Settings has a value firewall4 refuses, so it loads no new rules: what is open is unknown."
 msgstr "گزینه‌ی %s در تنظیمات عمومی مقداری دارد که firewall4 ردش می‌کند، پس قاعده‌ی تازه‌ای بار نمی‌کند: میزان بازبودن دانسته نیست."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Other"
+msgstr "دیگر"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Other access points"
@@ -2426,6 +2516,11 @@ msgstr "در حال خواندن نگاشت‌های پورت…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Realtime graphs"
 msgstr "نمودارهای لحظه‌ای"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Receive"
+msgstr "دریافت"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -3060,6 +3155,11 @@ msgstr "ترافیکی از اینترنت که هیچ هدایتی پوشش ن�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Traffic to the internet goes through %s, a tunnel over this line"
 msgstr "ترافیک به اینترنت از %s می‌گذرد، تونلی روی این خط"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Transmit"
+msgstr "ارسال"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Tunnel"
@@ -3790,6 +3890,10 @@ msgstr "نرخ‌ها در دسترس نیستند"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "received on %s"
 msgstr "دریافتی روی %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "recent: %s retried · %s failed"
+msgstr "اخیر: %s دوباره · %s ناکام"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
