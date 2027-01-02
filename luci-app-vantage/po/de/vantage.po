@@ -44,6 +44,20 @@ msgid_plural "%d SSIDs · %d idle"
 msgstr[0] "%d SSID · %d inaktiv"
 msgstr[1] "%d SSIDs · %d inaktiv"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block"
+msgid_plural "%d blocks"
+msgstr[0] "%d Sperre"
+msgstr[1] "%d Sperren"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block rule"
+msgid_plural "%d block rules"
+msgstr[0] "%d Sperrregel"
+msgstr[1] "%d Sperrregeln"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d change of access point"
 msgid_plural "%d changes of access point"
@@ -83,6 +97,13 @@ msgstr[1] "vor %d Tagen"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d devices"
 msgstr "%d Geräte"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d forward"
+msgid_plural "%d forwards"
+msgstr[0] "%d Weiterleitung"
+msgstr[1] "%d Weiterleitungen"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d gap"
@@ -161,6 +182,13 @@ msgstr[1] "%d oder mehr IPv4-Portzuweisungen"
 msgid "%d peers"
 msgstr "%d Peers"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d port forward has no resolved destination zone and is omitted from the grid."
+msgid_plural "%d port forwards have no resolved destination zone and are omitted from the grid."
+msgstr[0] "%d Portweiterleitung lässt sich keiner Zielzone zuordnen und fehlt in der Tabelle."
+msgstr[1] "%d Portweiterleitungen lassen sich keiner Zielzone zuordnen und fehlen in der Tabelle."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d radio down"
 msgid_plural "%d radios down"
@@ -189,6 +217,13 @@ msgid_plural "%d readings"
 msgstr[0] "%d Messwert"
 msgstr[1] "%d Messwerte"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d rule"
+msgid_plural "%d rules"
+msgstr[0] "%d Regel"
+msgstr[1] "%d Regeln"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgctxt "vantage"
 msgid "%d s"
@@ -199,6 +234,13 @@ msgstr "%d s"
 msgctxt "vantage"
 msgid "%d s ago"
 msgstr "vor %d s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d standard rule"
+msgid_plural "%d standard rules"
+msgstr[0] "%d Standardregel"
+msgstr[1] "%d Standardregeln"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
@@ -524,6 +566,70 @@ msgstr "%s gesendet · %s Wiederholungen · %s fehlgeschlagen"
 msgid "%s shown"
 msgstr "%s angezeigt"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise dropped)"
+msgstr "%s nach %s: %s (sonst verworfen)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise rejected)"
+msgstr "%s nach %s: %s (sonst abgelehnt)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family dropped by default"
+msgstr "%s nach %s: IPv%d durch Zonenweiterleitung zugelassen, die andere Adressfamilie wird standardmäßig verworfen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family rejected by default"
+msgstr "%s nach %s: IPv%d durch Zonenweiterleitung zugelassen, die andere Adressfamilie wird standardmäßig abgelehnt"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by default Forward policy"
+msgstr "%s nach %s: durch die Standardrichtlinie „Weiterleitung“ zugelassen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone Input policy"
+msgstr "%s nach %s: durch die Zonenrichtlinie „Eingehend“ zugelassen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone forwarding"
+msgstr "%s nach %s: durch Zonenweiterleitung zugelassen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted within the same zone"
+msgstr "%s nach %s: innerhalb derselben Zone zugelassen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: cannot tell, as zones share a device"
+msgstr "%s nach %s: nicht feststellbar, da sich Zonen ein Gerät teilen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: different address families"
+msgstr "%s nach %s: unterschiedliche Adressfamilien"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by default Forward policy"
+msgstr "%s nach %s: durch die Standardrichtlinie „Weiterleitung“ verworfen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by zone Input policy"
+msgstr "%s nach %s: durch die Zonenrichtlinie „Eingehend“ verworfen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped within the same zone"
+msgstr "%s nach %s: innerhalb derselben Zone verworfen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by default Forward policy"
+msgstr "%s nach %s: durch die Standardrichtlinie „Weiterleitung“ abgelehnt"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by zone Input policy"
+msgstr "%s nach %s: durch die Zonenrichtlinie „Eingehend“ abgelehnt"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected within the same zone"
+msgstr "%s nach %s: innerhalb derselben Zone abgelehnt"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s up"
 msgstr "%s in Betrieb"
@@ -668,6 +774,11 @@ msgstr "WLAN-Stationen zeigen die Verbindungsdauer, kabelgebundene Geräte den Z
 msgid "A walk test with %s is not finished."
 msgstr "Der Rundgang mit %s ist noch nicht abgeschlossen."
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Accept"
+msgstr "Zulassen"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
@@ -802,6 +913,11 @@ msgstr "Schlafzimmer"
 msgid "Behind %s, its port %s"
 msgstr "Hinter %s, an dessen Port %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Blocked"
+msgstr "Gesperrt"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Brief link changes between polls may be missed. A dash means unavailable."
 msgstr "Kurze Änderungen zwischen Abfragen können unbemerkt bleiben. Ein Strich steht für fehlende Daten."
@@ -880,6 +996,10 @@ msgstr "Gehen Sie mit diesem Gerät durch die Wohnung und lassen Sie diese Seite
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
 msgstr "Ursache"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Cells with “?” depend on the order of zones that share a device: %s."
+msgstr "Felder mit „?“ hängen von der Reihenfolge der Zonen ab, die sich ein Gerät teilen: %s."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"
@@ -1216,6 +1336,11 @@ msgstr "Ziehen Sie eine Kachel am Griff oder verwenden Sie ihre Schaltflächen. 
 msgid "Drag to move"
 msgstr "Zum Verschieben ziehen"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Drop"
+msgstr "Verwerfen"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Dropped"
@@ -1347,6 +1472,10 @@ msgstr "Frames an das Gerät"
 msgctxt "vantage"
 msgid "Free"
 msgstr "Frei"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "From / To"
+msgstr "Von / Nach"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From another package: %s"
@@ -1513,6 +1642,10 @@ msgstr "Luftbefeuchter"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
 msgstr "IP-Adressen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "IPv%d only"
+msgstr "nur IPv%d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -1959,6 +2092,10 @@ msgstr "Diesen Port benennen"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Named ports not reported right now:"
 msgstr "Benannte Ports, die derzeit nicht gemeldet werden:"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Needs attention"
+msgstr "Erfordert Aufmerksamkeit"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2574,6 +2711,11 @@ msgstr "Kühlschrank"
 msgid "Refused this device's key"
 msgstr "Schlüssel dieses Geräts abgelehnt"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Reject"
+msgstr "Ablehnen"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reload page"
 msgstr "Seite neu laden"
@@ -2794,6 +2936,10 @@ msgstr "Peers von %s anzeigen"
 msgid "Show the wired devices of %s"
 msgstr "Kabelgebundene Geräte an %s anzeigen"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Shown from the configured zones and rules; actual traffic depends on the setup notes above."
+msgstr "Nach den konfigurierten Zonen und Regeln; der tatsächliche Datenverkehr hängt von den Hinweisen oben ab."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -2839,6 +2985,10 @@ msgstr "Clients sortieren"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Source"
 msgstr "Quelle"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Specific rules"
+msgstr "Einzelne Regeln"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -3109,6 +3259,7 @@ msgid "This radio is not reported any more."
 msgstr "Dieses Funkmodul wird nicht mehr gemeldet."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "This router"
 msgstr "Dieser Router"
@@ -3273,6 +3424,10 @@ msgstr "Unbenannte Portweiterleitung"
 msgctxt "vantage"
 msgid "Unnamed rule"
 msgstr "Unbenannte Regel"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Unzoned traffic (%s) is not a row here and uses the default policies."
+msgstr "Datenverkehr ohne Zone (%s) hat hier keine Zeile; für ihn gelten die Standardrichtlinien."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -3609,6 +3764,18 @@ msgstr "Ihr Name für dieses Gerät"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zone %s"
 msgstr "Zone %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix"
+msgstr "Zonenmatrix"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix legend"
+msgstr "Legende der Zonenmatrix"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone-to-zone traffic policy matrix"
+msgstr "Matrix der Richtlinien für Datenverkehr zwischen Zonen"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zones"
