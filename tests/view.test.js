@@ -2216,6 +2216,49 @@ test('an AP interface whose netdev rate trails its stations: radio and network r
 	}
 });
 
+test('an MLO interface under two radios: its traffic is the network\'s once, and no radio\'s (#425)', async () => {
+	const ifc = ifname => ({ ifname, section: ifname, config: { mode: 'ap', ssid: 'S-' + ifname } });
+	const saved = { L: global.L, window: global.window, now: Date.now };
+	let t = 1.8e12, step = 0;
+	Date.now = () => t;
+	global.L = { env: {}, require: () => new Promise(() => {}), resolveDefault: (p, d) => Promise.resolve(p).then(v => v == null ? d : v, () => d) };
+	global.window = { sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: () => null, setItem() {} } };
+	const sta = (mac, rx, tx) => ({ mac, signal: -50, rx: { bytes: rx, rate: 866700 }, tx: { bytes: tx, rate: 866700 } });
+	const calls = {
+		'luci.vantage wireless': () => Promise.resolve({
+			radio0: { up: true, config: { band: '2g' }, interfaces: [ ifc('ap-mld0') ] },
+			radio1: { up: true, config: { band: '5g' }, interfaces: [ ifc('ap-mld0'), ifc('phy1-ap1') ] }
+		}),
+		'network.device status': () => Promise.resolve({
+			'ap-mld0': { statistics: { rx_bytes: step * 1000, tx_bytes: 0 } },
+			'phy1-ap1': { statistics: { rx_bytes: step * 12500, tx_bytes: step * 2500 } }
+		}),
+		'system info': () => Promise.resolve({ localtime: t / 1000 }),
+		'iwinfo assoclist': device => Promise.resolve({
+			'ap-mld0': [ sta('00:00:5E:00:53:11', step * 10000, step * 50000), sta('00:00:5E:00:53:12', step * 5000, step * 30000) ],
+			'phy1-ap1': [ sta('00:00:5E:00:53:13', step * 2500, step * 5000) ]
+		}[device] || []),
+		'iwinfo info': () => Promise.resolve({ channel: 36, bssid: '00:00:5E:00:53:A0' })
+	};
+	for (const ifn of [ 'ap-mld0', 'phy1-ap1' ]) for (const m of [ 'get_clients', 'get_status' ])
+		calls['hostapd.' + ifn + ' ' + m] = () => Promise.resolve(m === 'get_status' ? { bssid: '00:00:5e:00:53:a0', ssid: 'S', channel: 36, freq: 5180 } : { clients: {} });
+	Object.assign(REPLIES, calls);
+	try {
+		const self = Object.create(view);
+		self.initState({ board: {}, canWrite: false, canRdns: false, mdns: null });
+		self.ingest(await self.fetch());
+		t += 5000; step = 1;
+		self.ingest(await self.fetch());
+		assert.deepEqual(self.st.ssidRates['ap-mld0'], { rx: 24000, tx: 128000 });
+		assert.equal(self.st.radioRates.radio0, undefined, 'nothing but the MLO network there: not known');
+		assert.deepEqual(self.st.radioRates.radio1, { rx: 20000, tx: 8000 }, 'its other network\'s alone');
+		assert.deepEqual(self.m.clients.map(c => [ c.mac, c.radio ]), [ [ '00:00:5e:00:53:11', null ], [ '00:00:5e:00:53:12', null ], [ '00:00:5e:00:53:13', 'radio1' ] ]);
+	} finally {
+		global.L = saved.L; global.window = saved.window; Date.now = saved.now;
+		for (const k of Object.keys(calls)) delete REPLIES[k];
+	}
+});
+
 /* Qualcomm's qcawificfg80211 (QSDK firmware such as QWRT): its driver answers no station dump, so iwinfo's
    assoclist has 0 bytes for every station; the plugin asks it for each station (luci.vantage stations) */
 test('a qcawificfg80211 radio from the config: its stations\' traffic from luci.vantage stations; a counter going back starts the rate over', async () => {
@@ -7757,21 +7800,41 @@ test('older devices: a newer client whose last frames were legacy or HT ones is 
 		'a Wi-Fi 4 device stays one');
 });
 
+test('older devices: a Wi-Fi 5 client that moves to 2.4 GHz is shown and marked as the Wi-Fi 4 one it is there', () => {
+	const model = load('vantage.model'), self = Object.create(view), A = '00:00:5E:00:53:01';
+	self.st = { bestStd: Object.create(null) };
+	const ap = (ifname, band, htmode) => ({ up: true, config: { band, htmode }, interfaces: [ { ifname, config: { ssid: 'home', mode: 'ap' } } ] });
+	const sta = f => f ? [ { mac: A, signal: -60, rx: Object.assign({ rate: 72200, mhz: 20 }, f), tx: Object.assign({ rate: 72200, mhz: 20 }, f) } ] : [];
+	const poll = (on5, on2) => {
+		const m = model.build({ wifi: { radio0: ap('phy0-ap0', '5g', 'HE80'), radio1: ap('phy1-ap0', '2g', 'HE20') },
+			iwinfo: { 'phy0-ap0': { htmode: 'HE80' }, 'phy1-ap0': { htmode: 'HE20' } },
+			assoc: { 'phy0-ap0': sta(on5), 'phy1-ap0': sta(on2) } });
+		self.stickyGen(m);
+		return [ m.clients.map(c => [ c.band, c.gen, c.legacyOnRadio ]), m.radios.map(r => r.legacy) ];
+	};
+	assert.deepEqual(poll({ vht: true }, null), [ [ [ '5g', 'Wi-Fi 5', false ] ], [ 0, 0 ] ]);
+	/* the radio it left can list it for a while yet */
+	assert.deepEqual(poll({}, { ht: true }), [ [ [ '5g', 'Wi-Fi 5', false ], [ '2g', 'Wi-Fi 4', true ] ], [ 0, 1 ] ]);
+	assert.deepEqual(poll(null, {}), [ [ [ '2g', 'Wi-Fi 4', true ] ], [ 0, 1 ] ]);
+	assert.deepEqual(poll({ ht: true }, null), [ [ [ '5g', 'Wi-Fi 5', false ] ], [ 0, 0 ] ], 'back on 5 GHz');
+});
+
 test('presence: partial reads preserve the last baseline without growing unbounded client history', () => {
 	const self = Object.create(view), before = { firstSeen: { original: 10 } };
-	self.st = { presence: before, hist: { net: {} }, clientHist: { original: [] }, bestStd: { original: 'HE' } };
+	self.st = { presence: before, hist: { net: {} }, clientHist: { original: [] }, bestStd: { 'original 5g': 'HE' } };
 	self.saveStore = () => {};
 	for (let i = 0; i < 100; i++) {
 		const mac = 'test-' + i;
 		self.st.clientHist[mac] = [];
-		self.st.bestStd[mac] = 'HE';
+		self.st.bestStd[mac + ' 5g'] = 'HE';
 		self.keepSeen({ uplinks: [] }, { firstSeen: { [mac]: 20 + i } }, 20 + i, true);
 	}
 	assert.equal(self.st.presence, before);
 	assert.deepEqual(Object.keys(self.st.clientHist), [ 'original', 'test-99' ]);
-	assert.deepEqual(Object.keys(self.st.bestStd), [ 'original', 'test-99' ]);
+	assert.deepEqual(Object.keys(self.st.bestStd), [ 'original 5g', 'test-99 5g' ]);
 	self.keepSeen({ uplinks: [] }, { firstSeen: {} }, 130, false);
 	assert.deepEqual(Object.keys(self.st.clientHist), []);
+	assert.deepEqual(Object.keys(self.st.bestStd), []);
 });
 
 test('clients: unmeasured experience has no number and sorts last either way', () => withClientsDom(() => {
