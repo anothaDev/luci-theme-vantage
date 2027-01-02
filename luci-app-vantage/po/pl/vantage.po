@@ -1644,6 +1644,11 @@ msgctxt "vantage"
 msgid "Hidden"
 msgstr "Ukryty"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgctxt "vantage"
+msgid "Hide"
+msgstr "Ukryj"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Hide %s"
 msgstr "Ukryj %s"
@@ -2908,6 +2913,27 @@ msgstr "Współdzielony z VLAN-em LAN przy włączonym sprzętowym flow offloadi
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Shared with a LAN VLAN while software flow offloading is on: upload is counted as download too"
 msgstr "Współdzielony z VLAN-em LAN przy włączonym programowym flow offloadingu: wysyłanie jest wliczane również do pobierania"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d SSID"
+msgid_plural "Show %d SSIDs"
+msgstr[0] "Pokaż %d SSID"
+msgstr[1] "Pokaż %d SSID"
+msgstr[2] "Pokaż %d SSID"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d item"
+msgid_plural "Show %d items"
+msgstr[0] "Pokaż %d element"
+msgstr[1] "Pokaż %d elementy"
+msgstr[2] "Pokaż %d elementów"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+msgid "Show %d weak client on %s"
+msgid_plural "Show %d weak clients on %s"
+msgstr[0] "Pokaż %d klienta ze słabym sygnałem na %s"
+msgstr[1] "Pokaż %d klientów ze słabym sygnałem na %s"
+msgstr[2] "Pokaż %d klientów ze słabym sygnałem na %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Show %s"
