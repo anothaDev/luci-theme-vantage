@@ -167,6 +167,8 @@ const PROVIDED_KINDS = [ 'client', 'radio', 'ssid', 'interface' ];
 const PROVIDED_MAX = 8;
 const PROVIDED_SCAN = 64;                 /* entries looked at, of however many came */
 const PROVIDED_TEXT = 128, PROVIDED_WORDS = 512;
+/* rows of the open page the search looks through */
+const ONPAGE_ROWS = 1000;
 const callLookSet = rpc.declare({ object: 'uci', method: 'set', params: [ 'config', 'section', 'values' ], reject: true });
 const callLookCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ], reject: true });
 /* While an apply awaits its rollback, rpcd refuses commit and revert alike, but not set: a pick set
@@ -555,17 +557,37 @@ function providedEntries(list) {
 	return out;
 }
 
+/* On-page entries rank title matches first, then detail/word matches
+   without discarding detail matches when a title also matches. */
+function rankOnPage(query, pool) {
+	const onTitle = [], onPath = [];
+	for (const e of pool) {
+		const t = fuzzy(query, e.title);
+		if (t) { onTitle.push({ e, score: t.score, idx: t.idx }); continue; }
+		const p = pathScore(query, e.find || e.path);
+		if (p != null) onPath.push({ e, score: p, idx: [] });
+	}
+	onTitle.sort((a, b) => b.score - a.score);
+	onPath.sort((a, b) => b.score - a.score);
+	return onTitle.concat(onPath);
+}
+
 /* The palette with a query: the pages as rankPalette left them and, where
    a provider answered, its entries ranked the same way a kind at a time,
-   each kind under its header. The part that holds the best match comes
-   first, the pages on a tie; while they lead they go without a header,
-   as they do alone. pages: [ { e, score, idx } ]; provided:
-   providedEntries'; pagesHead: the pages' header -> [ { r, head, path } ] */
-function paletteSections(query, pages, provided, pagesHead) {
+   each kind under its header (plus optional on-page entries for other LuCI
+   views). The part that holds the best match comes first, the pages on a
+   tie; while they lead they go without a header, as they do alone. pages:
+   [ { e, score, idx } ]; provided: providedEntries'; pagesHead: the pages'
+   header; extra: optional on-page entries -> [ { r, head, path } ] */
+function paletteSections(query, pages, provided, pagesHead, extra) {
 	const parts = [ { rows: pages, head: pagesHead, pages: true } ];
 	for (const kind of PROVIDED_KINDS) {
 		const mine = provided.filter(e => e.kind === kind);
 		if (mine.length) parts.push({ rows: rankPalette(query, mine), head: mine[0].group });
+	}
+	if (Array.isArray(extra) && extra.length) {
+		const ranked = rankOnPage(query, extra).slice(0, PROVIDED_MAX);
+		if (ranked.length) parts.push({ rows: ranked, head: extra[0].group });
 	}
 	/* sort() keeps the order of equals: the pages, then the kinds as listed */
 	const order = parts.filter(p => p.rows.length).sort((a, b) => b.rows[0].score - a.rows[0].score);
@@ -639,6 +661,69 @@ function uciRiskLabel(risk) {
 	case 'wireless': return _('Wi-Fi settings');
 	}
 	return null;
+}
+
+/* Visible text of a DOM subtree, excluding tooltips, buttons, form controls,
+   hidden dropdown fragments and sensitive values (.vt-sens). */
+function visibleNodeText(root) {
+	if (!root) return '';
+	if (!root.childNodes || !root.childNodes.length)
+		return String(root.textContent || '').replace(/\s+/g, ' ').trim();
+	const parts = [];
+	const walk = n => {
+		if (!n) return;
+		if (n.nodeType === 3) {
+			const s = String(n.data != null ? n.data : n.textContent || '').replace(/\s+/g, ' ').trim();
+			if (s) parts.push(s);
+			return;
+		}
+		if (n.nodeType !== 1) return;
+		if (n.hidden || (n.style && n.style.display === 'none')) return;
+		if (n.matches && n.matches('.cbi-tooltip, .hide-close, .vt-sens, button, .btn, .cbi-button, script, style, input, select, textarea')) return;
+		for (const c of Array.from(n.childNodes || [])) walk(c);
+	};
+	for (const c of Array.from(root.childNodes)) walk(c);
+	return parts.join(' ').replace(/\s+/g, ' ').replace(/ ([,;])/g, '$1').trim();
+}
+
+/* Readable text of one LuCI table cell for cross-page Ctrl+K search:
+   skips passwords, sensitive values and action/checkbox cells; understands
+   LuCI's .cbi-dynlist and .cbi-dropdown widgets as well as plain text,
+   text inputs and selects. */
+function pageCellText(cell) {
+	if (!cell || (cell.matches && cell.matches('.cbi-section-actions, .drag-handle, .cbi-section-remove, .vt-sens'))) return '';
+	if (cell.closest && cell.closest('.vt-sens')) return '';
+	if (cell.querySelector && cell.querySelector('input[type="password"], input.cbi-input-password')) return '';
+	const dyn = cell.querySelector ? cell.querySelector('.cbi-dynlist') : null;
+	if (dyn && dyn.querySelectorAll) {
+		const items = [];
+		for (const sp of dyn.querySelectorAll('.item > span')) {
+			const t = visibleNodeText(sp);
+			if (t && items.indexOf(t) < 0) items.push(t);
+		}
+		return items.join(', ');
+	}
+	const dd = cell.querySelector ? cell.querySelector('.cbi-dropdown') : null;
+	if (dd && dd.querySelectorAll) {
+		let lis = Array.from(dd.querySelectorAll('ul:not(.dropdown) > li[display]:not([placeholder]), ul:not(.dropdown) > li[selected]:not([placeholder])'));
+		if (!lis.length) lis = Array.from(dd.querySelectorAll('ul > li[selected]:not([placeholder])'));
+		const items = [];
+		for (const li of lis) {
+			const t = visibleNodeText(li);
+			if (t && items.indexOf(t) < 0) items.push(t);
+		}
+		return items.join(', ');
+	}
+	const ctrl = cell.querySelector ? cell.querySelector('select, input[type="text"]:not(.create-item-input), input:not([type]):not(.create-item-input)') : null;
+	if (ctrl) {
+		if (ctrl.tagName === 'SELECT' && ctrl.options && ctrl.selectedIndex >= 0) {
+			const opt = ctrl.options[ctrl.selectedIndex];
+			return opt ? String(opt.textContent || '').replace(/\s+/g, ' ').trim() : '';
+		}
+		return String(ctrl.value || '').replace(/\s+/g, ' ').trim();
+	}
+	if (cell.querySelector && cell.querySelector('.cbi-checkbox, input[type="checkbox"]')) return '';
+	return visibleNodeText(cell);
 }
 
 /* The palette without a query: rows under their category's header, which
@@ -2693,7 +2778,7 @@ return baseclass.extend({
 		const overlay = E('div', { 'class': 'vt-pal-overlay' }, box);
 		overlay.addEventListener('mousedown', ev => { if (ev.target === overlay) this.closePalette(); });
 
-		this.pal = { overlay, input, list, count, items: [], active: 0, answered: false };
+		this.pal = { overlay, input, list, count, items: [], active: 0, answered: false, onPage: null };
 		input.addEventListener('input', () => this.filterPalette());
 		input.addEventListener('keydown', ev => this.handlePaletteKeys(ev));
 
@@ -2727,6 +2812,136 @@ return baseclass.extend({
 		return { entries, answered };
 	},
 
+	/* On-page search entries for non-dashboard LuCI pages (tabs, visible
+	   section headings, and visible table rows). Never runs when a page
+	   already answers PALETTE_EVENT (the dashboard). Jumping scrolls and
+	   focuses passively, never clicking action buttons. */
+	highlightJump(target) {
+		if (!target || !target.isConnected) return;
+		if (this.jumpHit && this.jumpHit.el) {
+			this.jumpHit.el.classList.remove('vt-pal-hit');
+			window.clearTimeout(this.jumpHit.timer);
+		}
+		if (!target.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(target.tagName))
+			target.setAttribute('tabindex', '-1');
+		if (target.focus) target.focus({ preventScroll: true });
+		if (target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: this.stillNavigation() ? 'instant' : 'smooth' });
+		target.classList.add('vt-pal-hit');
+		const timer = window.setTimeout(() => {
+			target.classList.remove('vt-pal-hit');
+			if (this.jumpHit && this.jumpHit.el === target) this.jumpHit = null;
+		}, 1600);
+		this.jumpHit = { el: target, timer };
+	},
+
+	onPageEntries() {
+		const view = document.getElementById('view');
+		/* an open dialog keeps the focus: nothing behind it to go to */
+		if (!view || document.body.classList.contains('modal-overlay-active')) return [];
+		const out = [], seen = new Set(), group = _('On this page');
+		const clip = (s, max) => s.length > max ? s.slice(0, max) : s;
+		const pushEntry = (title, detail, words, run) => {
+			const t = clip(String(title || '').replace(/\s+/g, ' ').trim(), PROVIDED_TEXT);
+			if (!t) return;
+			const d = clip(String(detail || '').replace(/\s+/g, ' ').trim(), PROVIDED_TEXT);
+			const k = t.toLowerCase() + '|' + d.toLowerCase();
+			if (seen.has(k)) return;
+			seen.add(k);
+			out.push({ kind: 'onpage', group, title: t, path: d, find: clip((d + ' ' + String(words || '')).trim(), PROVIDED_WORDS), run });
+		};
+		/* 1. Form tabs / page section jumps tracked by watchPageTabs() */
+		const tabKind = (this.liveTabs && this.liveTabs.jump) ? _('Section', 'vantage-theme') : _('Tab', 'vantage-theme');
+		const walkTabs = (list, parent, depth) => {
+			if (!Array.isArray(list) || depth > 3) return;
+			for (const t of list) {
+				if (!t || !t.title || !t.key) continue;
+				pushEntry(t.title, parent || tabKind, t.key, () => {
+					this.selectFormTab(t.key, false);
+					if (this.liveTabs && !this.liveTabs.jump) {
+						const ctl = this.liveTabs.controls.get(t.key);
+						if (ctl && ctl.isConnected) {
+							if (ctl.focus) ctl.focus({ preventScroll: true });
+							if (ctl.scrollIntoView) ctl.scrollIntoView({ block: 'nearest', behavior: this.stillNavigation() ? 'instant' : 'smooth' });
+						}
+					}
+				});
+				if (t.subs && t.subs.length) walkTabs(t.subs, t.title, depth + 1);
+			}
+		};
+		if (this.liveTabs && Array.isArray(this.liveTabs.tree)) walkTabs(this.liveTabs.tree, '', 1);
+		/* 2. Visible section headings outside modals and Vantage app views */
+		let hCount = 0;
+		const headings = view.querySelectorAll('.cbi-section > h3, .cbi-section > .cbi-title > h3, fieldset > legend');
+		for (const h of headings) {
+			if (hCount >= 24) break;
+			if (h.classList && h.classList.contains('vt-repeat')) continue;
+			if ((h.closest && h.closest('.modal, [role="dialog"], [data-tab-active="false"], .vt-app, .vt-sens')) || h.hidden) continue;
+			if (h.getClientRects && !h.getClientRects().length) continue;
+			const raw = Array.from(h.childNodes || []).filter(n => n.nodeType === 3).map(n => n.data || n.textContent || '').join('').trim() || visibleNodeText(h);
+			const title = raw.replace(/\s+/g, ' ').trim();
+			if (!title || seen.has(title.toLowerCase() + '|' + tabKind.toLowerCase())) continue;
+			hCount++;
+			pushEntry(title, _('Section', 'vantage-theme'), '', () => this.highlightJump(h));
+		}
+		/* 3. Visible table rows (DHCP leases, firewall rules, wireless, interfaces, startup...) */
+		const rowVals = tr => {
+			const vals = [];
+			const trTitle = tr.getAttribute ? String(tr.getAttribute('data-title') || '').replace(/\s+/g, ' ').trim() : '';
+			if (trTitle) vals.push(trTitle);
+			const cells = tr.querySelectorAll ? tr.querySelectorAll(':scope > td, :scope > .td') : [];
+			for (const c of cells) {
+				const v = pageCellText(c);
+				if (v && vals.indexOf(v) < 0) vals.push(v);
+			}
+			return vals;
+		};
+		const findLiveRow = (tr, sid, id, fp) => {
+			if (tr && tr.isConnected) return tr;
+			const liveView = document.getElementById('view');
+			if (!liveView) return null;
+			if (id && document.getElementById) {
+				const byId = document.getElementById(id);
+				if (byId && liveView.contains && liveView.contains(byId)) return byId;
+			}
+			const candidates = liveView.querySelectorAll ? liveView.querySelectorAll('table.table tbody > tr, .table > .tr') : [];
+			for (const c of candidates) {
+				if (sid && c.getAttribute && c.getAttribute('data-sid') === sid) return c;
+				if (fp && rowVals(c).slice(0, 3).join('\0') === fp) return c;
+			}
+			return null;
+		};
+		const rows = view.querySelectorAll('table.table tbody > tr, .table > .tr');
+		const found = [], times = new Map();
+		for (const tr of rows) {
+			if (found.length >= ONPAGE_ROWS) break;
+			if (tr.matches && tr.matches('.table-titles, .cbi-section-table-titles, .cbi-section-table-descr, .cbi-section-table-filter, .cbi-section-table-footer, .placeholder')) continue;
+			if ((tr.closest && tr.closest('.modal, [role="dialog"], [data-tab-active="false"], .vt-app, .vt-sens')) || tr.hidden || (tr.style && tr.style.display === 'none')) continue;
+			if (tr.getClientRects && !tr.getClientRects().length) continue;
+			const vals = rowVals(tr);
+			if (!vals.length) continue;
+			found.push([ tr, vals ]);
+			for (const v of vals) times.set(v, (times.get(v) || 0) + 1);
+		}
+		for (const [ tr, vals ] of found) {
+			const sid = tr.getAttribute ? (tr.getAttribute('data-sid') || '') : '';
+			const id = tr.id || '';
+			const fp = vals.slice(0, 3).join('\0');
+			/* rows that lead with a number (Startup priority, Processes PID) go
+			   by their rarest word: the command, not the owner "root" */
+			let title = vals[0];
+			if (/^\d+$/.test(title)) {
+				for (const v of vals)
+					if (/\p{L}/u.test(v) && (title === vals[0] || times.get(v) < times.get(title))) title = v;
+			}
+			const rest = vals.filter(v => v !== title);
+			pushEntry(title, rest.slice(0, 2).join(' · '), rest.slice(2).join(' '), () => {
+				const live = findLiveRow(tr, sid, id, fp);
+				if (live) this.highlightJump(live);
+			});
+		}
+		return out;
+	},
+
 	filterPalette() {
 		const pal = this.pal;
 		const q = pal.input.value.trim();
@@ -2739,9 +2954,14 @@ return baseclass.extend({
 		}
 		const found = q ? rankPalette(q, pool) : null;
 		const results = q ? found.slice(0, 40) : pool.map(e => ({ e, idx: [] }));
+		let onPage = [];
+		if (q && !got.answered) {
+			if (!pal.onPage) pal.onPage = this.onPageEntries();
+			onPage = pal.onPage;
+		}
 		/* without a query a provider's entries come after the pages and
 		   actions, which stay where they are on every page */
-		const rows = q ? paletteSections(q, results, got.entries, _('Pages and actions'))
+		const rows = q ? paletteSections(q, results, got.entries, _('Pages and actions'), onPage)
 			: paletteLayout(results.concat(got.entries.map(e => ({ e, idx: [] }))));
 
 		pal.list.textContent = '';
@@ -2763,7 +2983,7 @@ return baseclass.extend({
 		});
 
 		if (!rows.length)
-			pal.list.appendChild(E('li', { 'class': 'vt-pal-empty', 'role': 'presentation' }, [ got.answered ? _('Nothing found') : _('No matching pages') ]));
+			pal.list.appendChild(E('li', { 'class': 'vt-pal-empty', 'role': 'presentation' }, [ (got.answered || onPage.length) ? _('Nothing found') : _('No matching pages') ]));
 
 		/* every page that matched, shown or not, and the provider's rows */
 		const total = q ? found.length + rows.length - results.length : 0;

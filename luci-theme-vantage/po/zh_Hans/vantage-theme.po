@@ -875,6 +875,10 @@ msgid "On"
 msgstr "开启"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "On this page"
+msgstr "本页内容"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address and the address this page was opened at. For this browser only."
 msgstr "此浏览器每天读取一次本项目在 GitHub Pages 上的软件包列表，GitHub 会因此得知这台电脑的 IP 地址以及打开此页面所用的地址。仅对此浏览器生效。"
 
@@ -1079,6 +1083,11 @@ msgid "Search pages and devices"
 msgstr "搜索页面和设备"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Section"
+msgstr "区段"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "See the latest release"
 msgstr "查看最新版本"
 
@@ -1172,6 +1181,11 @@ msgstr "已用交换空间"
 msgctxt "vantage-theme"
 msgid "System"
 msgstr "系统"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Tab"
+msgstr "选项卡"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
