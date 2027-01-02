@@ -807,6 +807,10 @@ msgid "On"
 msgstr "Вкл."
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "On this page"
+msgstr "На этой странице"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Once a day this browser reads the project's package list on GitHub Pages, which shows GitHub this computer's IP address and the address this page was opened at. For this browser only."
 msgstr "Раз в день этот браузер читает список пакетов проекта на GitHub Pages, из-за чего GitHub видит IP-адрес этого компьютера и адрес, по которому открыта эта страница. Только для этого браузера."
 
@@ -1007,6 +1011,11 @@ msgid "Search pages and devices"
 msgstr "Поиск страниц и устройств"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Section"
+msgstr "Раздел"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "See the latest release"
 msgstr "Смотреть последний релиз"
 
@@ -1102,6 +1111,11 @@ msgstr "Подкачка занята"
 msgctxt "vantage-theme"
 msgid "System"
 msgstr "Система"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "Tab"
+msgstr "Вкладка"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"

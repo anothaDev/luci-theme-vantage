@@ -104,8 +104,13 @@ everywhere: theme dir `vantage`, media URL `/luci-static/vantage`, uci
   no header). On a phone such a row has its second text under its name.
   With a listener answering, the prompt mentions devices (`Jump to a
   page, device or action…`); with no listener (any other page, the theme
-  without the dashboard) it asks for a page or action and lists pages
-  only.
+  without the dashboard) it asks for a page or action and lists pages,
+  and with a query also what the open LuCI page shows, under "On this
+  page": its form tabs, its section headings and the visible rows of its
+  tables (a firewall rule, a lease, an interface). Choosing one scrolls
+  to it and gives it the focus, and never presses anything. Passwords,
+  values marked sensitive and the cells of buttons are left out, and the
+  entries stay in the page.
 - **Indicators** as pills; the unsaved-changes count is prominent and
   opens the changes dialog. When the bar runs short of room the host
   chip gives way first, and at 900 px and below the pills shrink (the
