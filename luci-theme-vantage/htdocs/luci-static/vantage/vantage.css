@@ -115,7 +115,7 @@
 	--warn-ink: #ffffff;        /* text on a --warn fill (counts, warning tooltips); #1a1200 was 3.4:1 */
 	--info: #1c64c4;
 	--info-ink: #ffffff;
-	--ok-text: #0a7262;         /* --ok as text on control fills (s3, s4) */
+	--ok-text: #0a6d5e;         /* --ok as text on control fills (s3, s4) */
 	/* red, blue and amber as text on their own soft fill, which a hovered
 	   row darkens: >= 4.5:1 there too (--err itself was 4.4:1) */
 	--err-text: #b02525;
@@ -292,7 +292,7 @@ html[data-darkmode="true"] {
 	--v-chart-1: #6f9c00;
 	--v-chart-2: #2a78d6;
 	--v-chart-3: #e0632f;
-	--v-chart-4: #0f9fb0;
+	--v-chart-4: #0e99a9;
 	--v-chart-5: #8b5cf6;
 	--v-chart-6: #d55181;
 	--v-chart-grid: color-mix(in srgb, var(--text) 8%, transparent);
@@ -655,7 +655,7 @@ html[data-vt-palette="gruvbox"][data-darkmode="true"] {
 	--line-2: #534c47;
 	--text: #ebdbb2;
 	--text-2: #c7b897;
-	--text-3: #ad9f86;
+	--text-3: #afa188;
 	--accent: #fabd2f;
 	--accent-hover: #fcc94f;
 	--accent-ink: #1f1600;
@@ -671,7 +671,7 @@ html[data-vt-palette="gruvbox"][data-darkmode="true"] {
 	--warn-soft: rgba(254, 150, 66, .13);
 	--warn-ink: #241000;
 	--err: #fb7365;
-	--err-text: #fd8b7f;
+	--err-text: #fe9a90;
 	--err-soft: rgba(251, 115, 101, .13);
 	--err-ink: #260805;
 	--info: #8ec0b8;
@@ -794,12 +794,12 @@ html[data-vt-palette="solarized"][data-darkmode="true"] {
 	--s1: #073642;
 	--s2: #0d414f;
 	--s3: #144d5c;
-	--s4: #1d5b6c;
+	--s4: #185363;
 	--line: #164d5c;
 	--line-2: #256778;
 	--text: #e5eeec;
 	--text-2: #adc2c6;
-	--text-3: #95aeb3;
+	--text-3: #a3b9bd;
 	--accent: #42cfc4;
 	--accent-hover: #60dbd1;
 	--accent-ink: #021e1c;
@@ -815,7 +815,7 @@ html[data-vt-palette="solarized"][data-darkmode="true"] {
 	--warn-soft: rgba(234, 184, 57, .13);
 	--warn-ink: #211800;
 	--err: #f68580;
-	--err-text: #fc9b96;
+	--err-text: #fda9a4;
 	--err-soft: rgba(246, 133, 128, .13);
 	--err-ink: #260806;
 	--info: #6db5fa;
@@ -879,8 +879,8 @@ a:hover { text-decoration: underline; text-underline-offset: .125rem; }
 :focus-visible {
 	outline: .125rem solid var(--focus);
 	outline-offset: .125rem;
-	border-radius: var(--r-sm);
 }
+:where(:focus-visible) { border-radius: var(--r-sm); }   /* only what has no corners of its own */
 
 h1, h2, h3, h4, h5 { margin: 0 0 var(--sp-3); line-height: 1.25; font-weight: 600; color: var(--text); letter-spacing: -.005em; }
 h2 { font-size: var(--fs-xl); }
@@ -897,7 +897,7 @@ code, kbd, pre, samp, tt, var, .vt-num {
 	font-family: var(--mono);
 	font-variant-numeric: tabular-nums slashed-zero;
 }
-code { font-size: .92em; padding: 1px .3125rem; border-radius: var(--r-sm); background: var(--s3); border: 1px solid var(--line); }
+code { font-size: max(.92em, var(--fs-micro)); padding: 1px .3125rem; border-radius: var(--r-sm); background: var(--s3); border: 1px solid var(--line); }
 pre {
 	margin: 0 0 var(--sp-3);
 	padding: var(--sp-3);
@@ -911,7 +911,7 @@ pre {
 	word-break: break-word;
 }
 pre code { border: 0; padding: 0; background: none; }
-.vt-num { font-size: .96em; letter-spacing: -.01em; }
+.vt-num { font-size: max(.96em, var(--fs-micro)); letter-spacing: -.01em; }
 
 ul, ol { padding-left: var(--sp-5); }
 
@@ -1709,7 +1709,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	background: var(--warn); color: var(--warn-ink);
 	font: 700 var(--fs-micro)/1 var(--mono);
 }
-#indicators > span[data-indicator="media_error"] { color: var(--err); border-color: var(--err); background: var(--err-soft); }
+#indicators > span[data-indicator="media_error"] { color: var(--err-text); border-color: var(--err); background: var(--err-soft); }
 
 /* level-3 page tabs: on the content column, drawn as every other tab
    level (.vt-pagetabs shares the .cbi-tabmenu rules below). They scroll with
@@ -2118,7 +2118,7 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 	overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .cbi-value.cbi-value-error .cbi-value-title,
-.cbi-value-field .cbi-input-invalid + .cbi-value-description { color: var(--err); }
+.cbi-value-field .cbi-input-invalid + .cbi-value-description { color: var(--err-text); }
 
 .cbi-section-create {
 	display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
@@ -2253,6 +2253,8 @@ input[readonly] { cursor: default; }
 	color: var(--text) !important;
 	box-shadow: 0 0 0 .1875rem var(--err-soft) !important;
 }
+/* red says what is wrong, the ring where the keyboard is */
+:is(input, select, textarea).cbi-input-invalid:focus, .cbi-input-invalid :is(input, select, textarea):focus { box-shadow: 0 0 0 .125rem var(--focus) !important; }
 
 /* a select's list drawn by the browser (Firefox, Safari, Chromium before
    135, and the selects below that keep it) takes little from the page
@@ -2907,7 +2909,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 }
 .vt-actmenu-item:hover { background: var(--s4); }
 .vt-actmenu-item:focus-visible { background: var(--s4); outline: none; box-shadow: inset .125rem 0 0 var(--accent-text); }
-.vt-actmenu-item.is-danger { color: var(--err); }
+.vt-actmenu-item.is-danger { color: var(--err-text); }
 .vt-actmenu-item[disabled] { opacity: .5; cursor: default; }
 .vt-actmenu-item[disabled]:hover { background: none; }
 .drag-handle { cursor: grab; color: var(--text-3); padding: 0 .375rem; font-family: var(--mono); }
@@ -3012,7 +3014,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	font: 700 var(--fs-micro)/1 var(--mono);
 	pointer-events: none;
 }
-.cbi-tabmenu > li.cbi-tab-disabled[data-errors] > a { color: var(--err); }
+.cbi-tabmenu > li.cbi-tab-disabled[data-errors] > a { color: var(--err-text); }
 [data-tab-title]:not([data-tab-active="true"]) { display: none; }
 .cbi-section-node-tabbed { padding-top: 0; }
 
@@ -3029,8 +3031,8 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 .label[data-clickable] { cursor: pointer; }
 .label[data-clickable]:hover { color: var(--text); border-color: var(--text-3); }
 .label.notice, .label.important { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
-.label.warning { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
-.label.success { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+.label.warning { color: var(--warn-text); border-color: var(--warn); background: var(--warn-soft); }
+.label.success { color: var(--ok-text); border-color: var(--ok); background: var(--ok-soft); }
 .cbi-title > h3 > .label { margin-left: auto; }
 .cbi-title > h3::before { margin-right: 0; }
 
@@ -3501,8 +3503,7 @@ body.modal-overlay-active #modal_overlay { display: block; }
 .uci-change-list > h5 {
 	display: flex; align-items: center; gap: .5rem;
 	margin: var(--sp-3) 0 var(--sp-1);
-	font: 600 var(--fs-micro)/1.4 var(--font);
-	letter-spacing: .08em; text-transform: uppercase;
+	font: 600 var(--fs-sm)/1.4 var(--mono);   /* a path: its case counts */
 	color: var(--text-3);
 }
 .uci-change-list > h5:first-child { margin-top: 0; }

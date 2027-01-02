@@ -103,7 +103,7 @@
 	--vt-chart-1: var(--v-chart-1, #6f9c00);
 	--vt-chart-2: var(--v-chart-2, #2a78d6);
 	--vt-chart-3: var(--v-chart-3, #e0632f);
-	--vt-chart-4: var(--v-chart-4, #0f9fb0);
+	--vt-chart-4: var(--v-chart-4, #0e99a9);
 	--vt-chart-5: var(--v-chart-5, #8b5cf6);
 	--vt-chart-grid: var(--v-chart-grid, color-mix(in srgb, var(--vt-text) 8%, transparent));
 	--vt-chart-axis: var(--v-chart-axis, var(--vt-text-3));
@@ -113,7 +113,7 @@
 	--vt-b5: var(--vt-chart-3);
 	--vt-b6: var(--vt-chart-4);
 	--vt-b60: var(--vt-text-2);
-	--vt-band-ink: 60%;   /* band colour in a chip's text: 4.5:1 on light surfaces */
+	--vt-band-ink: 50%;   /* band colour in a chip's text: 4.5:1 in every palette */
 	--vt-series-up: var(--vt-chart-1);
 	--vt-tunnel: var(--vt-chart-4);  /* a VPN's pipe on the line: apart from the accent, which the packets in it keep */
 	/* throughput directions: download keeps the uplink colour, upload
@@ -183,7 +183,7 @@ html[data-darkmode="true"] .vt-app {
 	--vt-chart-5: var(--v-chart-5, #9a7cf2);
 	--vt-chart-grid: var(--v-chart-grid, color-mix(in srgb, var(--vt-text) 7%, transparent));
 	--vt-fill-op: var(--v-chart-fill-opacity, .2);
-	--vt-band-ink: 78%;
+	--vt-band-ink: 55%;
 	--vt-av-l: 24%;
 	--vt-av-s: 30%;
 	--vt-av-ink-l: 76%;
@@ -227,12 +227,12 @@ html[data-darkmode="true"] .vt-app {
 	justify-content: flex-start; align-items: center; text-align: left;
 	height: auto; min-height: 0; white-space: normal; user-select: auto; vertical-align: baseline;
 }
-.vt-app .vt-mono { font-family: var(--vt-mono); font-size: .92em; letter-spacing: -.01em; }
+.vt-app .vt-mono { font-family: var(--vt-mono); font-size: max(.92em, var(--vt-fs-micro)); letter-spacing: -.01em; }
 .vt-app .vt-tn { font-variant-numeric: tabular-nums; }
 .vt-app .vt-muted { color: var(--vt-text-3); }
 .vt-app .vt-hint { color: var(--vt-text-3); font-size: var(--vt-fs-sm); }
-.vt-app .vt-t-warn { color: var(--vt-warn); }
-.vt-app .vt-t-err { color: var(--vt-err); }
+.vt-app .vt-t-warn { color: var(--vt-warn-text); }
+.vt-app .vt-t-err { color: var(--vt-err-text); }
 .vt-app .vt-label { display: block; color: var(--vt-text-3); font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); letter-spacing: .08em; text-transform: uppercase; }
 .vt-app .vt-big { font-size: var(--vt-fs-2xl); font-weight: var(--vt-fw-bold); letter-spacing: -.02em; line-height: 1.05; }
 
@@ -346,7 +346,7 @@ html[data-darkmode="true"] .vt-app {
 }
 .vt-app .vt-sk-thresh {
 	position: absolute; transform: translate(-100%, -120%);
-	font-size: var(--vt-fs-micro); line-height: 1; color: var(--vt-warn); white-space: nowrap; pointer-events: none;
+	font-size: var(--vt-fs-micro); line-height: 1; color: var(--vt-warn-text); white-space: nowrap; pointer-events: none;
 }
 .vt-app .vt-sk-note { position: absolute; right: 0; bottom: .25rem; font-size: var(--vt-fs-micro); color: var(--vt-chart-axis); }
 .vt-app .vt-spark-cpu { --vt-sc: var(--vt-chart-5); }
@@ -678,7 +678,7 @@ html[data-darkmode="true"] .vt-app {
 /* the client drawer's "Don't warn about its signal" (#110) */
 .vt-app .vt-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 var(--vt-sp-3); font-size: var(--vt-fs-sm); color: var(--vt-text-2); }
 .vt-app .vt-quiet input { margin: 0; }
-.vt-app .vt-quiet-err { color: var(--vt-err); }
+.vt-app .vt-quiet-err { color: var(--vt-err-text); }
 .vt-app .vt-quiet-err:empty { display: none; }
 @keyframes vt-beat { 0% { transform: scale(1); opacity: 1; } 70%, 100% { transform: scale(2.75); opacity: 0; } }
 @keyframes vt-beat-soft { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.2); opacity: 0; } }
@@ -960,9 +960,9 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-mesh .vt-leaf-row:hover .vt-leaf-name { text-decoration: underline; }
 .vt-app .vt-path-mesh .vt-leaf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vt-text); }
 .vt-app .vt-path-mesh .vt-leaf-sig { text-align: right; white-space: nowrap; }
-.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-ok { color: var(--vt-ok); }
-.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-warn { color: var(--vt-warn); }
-.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-crit { color: var(--vt-err); }
+.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-ok { color: var(--vt-ok-text); }
+.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-warn { color: var(--vt-warn-text); }
+.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-crit { color: var(--vt-err-text); }
 .vt-app .vt-path-mesh .vt-leaf-rate { white-space: nowrap; }
 .vt-app .vt-path-mesh .vt-leaf-ip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-3); }
 .vt-app .vt-path-mesh .vt-leaf-more { grid-column: 1 / -1; font-size: var(--vt-fs-sm); color: var(--vt-text-3); cursor: pointer; }
@@ -1715,7 +1715,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-fmenu-check .vt-ico { width: .875rem; height: .875rem; }
 .vt-app .vt-fmenu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-app .vt-fmenu-n { color: var(--vt-text-3); font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); }
-.vt-app .vt-fmenu-warn .vt-fmenu-n { color: var(--vt-warn); }
+.vt-app .vt-fmenu-warn .vt-fmenu-n { color: var(--vt-warn-text); }
 .vt-app .vt-fchip {
 	display: inline-flex; align-items: center; gap: .375rem; height: var(--vt-ctl); padding: 0 .75rem; margin: 0;
 	border: 1px solid var(--vt-line); border-radius: 999px; background: var(--vt-surface);
@@ -2179,7 +2179,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-icon-pick[aria-pressed="true"] { background: var(--vt-accent-fill); border-color: var(--vt-accent-line); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-rename-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .vt-app .vt-rename-actions .vt-hint { flex-basis: 100%; font-size: var(--vt-fs-micro); }
-.vt-app .vt-form-err { color: var(--vt-err); font-size: var(--vt-fs-sm); }
+.vt-app .vt-form-err { color: var(--vt-err-text); font-size: var(--vt-fs-sm); }
 
 /* ------------------------------------------- 11b. firewall overview */
 /* view/vantage/firewall.js: warnings, then tiles for what is open from

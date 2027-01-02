@@ -962,3 +962,22 @@ test('one scale of corners: no surface has a size of its own, and a segment foll
 	/* the drawn segment (2px) and its 3px border are the track's 5px */
 	assert.match(themeCss, /--r-xs: \.125rem;[^}]*--r-lg: \.3125rem;[^}]*--r-seg: var\(--r-xs\);/);
 });
+
+test('focus: an invalid field shows it, and it changes no corners', () => {
+	const text = stripComments(themeCss), at = s => text.indexOf(s);
+	const invalid = at('.cbi-input-invalid input, select.cbi-input-invalid {'), focus = at('.cbi-input-invalid :is(input, select, textarea):focus { box-shadow: 0 0 0 .125rem var(--focus) !important; }');
+	assert.ok(invalid > 0 && focus > invalid, 'after the red halo, which is !important too');
+	assert.doesNotMatch(themeRules.find(r => r.sel.join() === ':focus-visible').body, /border-radius/);
+});
+
+test('a status word takes the text colour of its status, not the colour of its mark', () => {
+	for (const s of [ '.label.warning', '.label.success', '.vt-actmenu-item.is-danger' ])
+		assert.match(themeRules.find(r => r.sel.join() === s).body, /^\s*color:\s*var\(--(ok|warn|err)-text\)/, s);
+	const appRules = rules(stripComments(read('luci-app-vantage/htdocs/luci-static/resources/vantage/app.css')));
+	for (const s of [ '.vt-t-warn', '.vt-t-err', '.vt-quiet-err', '.vt-form-err' ])
+		assert.match(appRules.find(r => r.sel.join() === '.vt-app ' + s).body, /color:\s*var\(--vt-(warn|err)-text\)/, s);
+});
+
+test('pending changes: the path of a config file keeps its case', () => {
+	assert.doesNotMatch(themeRules.find(r => r.sel.join() === '.uci-change-list > h5').body, /text-transform/);
+});
