@@ -677,6 +677,10 @@ msgid "Logging"
 msgstr "Logowanie"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Login accounts (rpcd)"
+msgstr "Konta logowania (rpcd)"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Login background"
 msgstr "Tło logowania"
 

@@ -575,8 +575,34 @@ function paletteSections(query, pages, provided, pagesHead) {
 /* Pending UCI changes summary and lockout-risk classification (LuCI's
    .uci-dialog modal). Pure over extracted [ { pkg, lines: [ { kind, text } ] } ]
    so unit tests cover every package and risk rule without a DOM. */
-const UCI_RISK_NETWORK = /^uci (?:add network (?:interface|device|bridge-vlan|switch(?:_vlan|_port)?)\b|del network\.[^\s.]+$|rename network\.[^\s.=]+=)|\bnetwork\.(?:lan\b|[^\s.]+\.(?:ipaddr|ip6addr|netmask|gateway|proto|disabled|device|ports|ifname|vid|vlan|type|name|vlan_filtering|enable_vlan)\b)/;
-const UCI_RISK_WIRELESS = /^uci (?:add wireless (?:wifi-device|wifi-iface)\b|del wireless\.[^\s.]+$|rename wireless\.[^\s.=]+=)|\bwireless\.[^\s.]+\.(?:disabled|ssid|encryption|key|channel|network|mode|macfilter)\b/;
+const UCI_RISK_NETWORK = /^uci (?:add network (?:interface|device|bridge-vlan|switch(?:_vlan|_port)?)\b|del network\.[^\s.]+$|rename network\.[^\s.=]+=)|\bnetwork\.(?:lan\b|[^\s.]+\.(?:ipaddr|ip6addr|netmask|gateway|proto|disabled|device|ports|ifname|vid|vlan|type|name|vlan_filtering|enable_vlan|local|auto)\b)/;
+const UCI_RISK_WIRELESS = /^uci (?:add wireless (?:wifi-device|wifi-iface)\b|del wireless\.[^\s.]+$|rename wireless\.[^\s.=]+=)|\bwireless\.[^\s.]+\.(?:disabled|ssid|encryption|key|channel|network|mode|macfilter|maclist)\b/;
+const UCI_QUIET_FIREWALL = /^uci \S+ firewall\.[^\s.]+\.(?:name|counter|log|log_limit|reflection\w*)(?:=|$)/;
+/* A new port forward can lock nobody out unless it takes a port the router
+   is managed on (or names none, which takes them all). */
+function uciFirewallRisk(texts) {
+	const ports = [];
+	for (const t of texts) {
+		const opt = /\bfirewall\.@redirect\[-1\]\.(\w+)=(.*)$/.exec(t);
+		if (/^uci add firewall redirect\b/.test(t)) ports.push('');
+		else if (opt && ports.length) {
+			if (opt[1] === 'src_dport') ports[ports.length - 1] = opt[2].replace(/'/g, '');
+		}
+		else if (!UCI_QUIET_FIREWALL.test(t)) return true;
+	}
+	return ports.some(p => {
+		const m = /^(\d+)(?:[-:](\d+))?$/.exec(p);
+		return !m || [ 22, 80, 443 ].some(n => n >= +m[1] && n <= +(m[2] || m[1]));
+	});
+}
+/* Nothing runs over a WireGuard interface that is only being added. */
+function uciNetworkRisk(texts) {
+	const has = t => texts.indexOf(t) >= 0;
+	return texts.some(t => {
+		const m = /\bnetwork\.([^\s.=]+)\./.exec(t);
+		return UCI_RISK_NETWORK.test(t) && !(m && has(`uci set network.${m[1]}=interface`) && has(`uci set network.${m[1]}.proto='wireguard'`));
+	});
+}
 function uciChangesSummary(groups) {
 	const packages = [], risks = [];
 	const addRisk = r => { if (risks.indexOf(r) < 0) risks.push(r); };
@@ -590,14 +616,13 @@ function uciChangesSummary(groups) {
 			if (l.kind === 'add') pAdd++;
 			else if (l.kind === 'remove') pRemove++;
 			else pChange++;
-			const text = String(l.text || '').trim();
-			if (pkg === 'network' && UCI_RISK_NETWORK.test(text)) addRisk('network');
-			else if (pkg === 'firewall') addRisk('firewall');
-			else if (pkg === 'uhttpd') addRisk('uhttpd');
-			else if (pkg === 'dropbear') addRisk('dropbear');
-			else if (pkg === 'wireless' && UCI_RISK_WIRELESS.test(text)) addRisk('wireless');
 		}
 		const pTotal = pAdd + pChange + pRemove;
+		const texts = g.lines.filter(Boolean).map(l => String(l.text || '').trim());
+		if (pTotal && (pkg === 'uhttpd' || pkg === 'dropbear' || pkg === 'rpcd' ||
+			(pkg === 'network' && uciNetworkRisk(texts)) ||
+			(pkg === 'firewall' && uciFirewallRisk(texts)) ||
+			(pkg === 'wireless' && texts.some(t => UCI_RISK_WIRELESS.test(t))))) addRisk(pkg);
 		total += pTotal; add += pAdd; change += pChange; remove += pRemove;
 		packages.push({ pkg, total: pTotal, add: pAdd, change: pChange, remove: pRemove });
 	}
@@ -610,6 +635,7 @@ function uciRiskLabel(risk) {
 	case 'firewall': return _('Firewall rules or zone policies');
 	case 'uhttpd': return _('Web server (uHTTPd) settings');
 	case 'dropbear': return _('SSH (Dropbear) access');
+	case 'rpcd': return _('Login accounts (rpcd)');
 	case 'wireless': return _('Wi-Fi settings');
 	}
 	return null;

@@ -675,6 +675,10 @@ msgid "Logging"
 msgstr "ثبت گزارش"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Login accounts (rpcd)"
+msgstr "حساب‌های ورود (rpcd)"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Login background"
 msgstr "پس‌زمینه‌ی صفحه‌ی ورود"
 

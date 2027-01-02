@@ -669,6 +669,10 @@ msgid "Logging"
 msgstr "日志记录"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Login accounts (rpcd)"
+msgstr "登录账户（rpcd）"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Login background"
 msgstr "登录背景"
 

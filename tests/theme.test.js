@@ -2561,11 +2561,30 @@ test('pending UCI changes: uciChangesSummary classifies counts and lockout-risk 
 		[ 'wireless', 'uci del wireless.default_radio0' ],
 		[ 'wireless', 'uci add wireless wifi-iface # =cfg03' ],
 		[ 'wireless', "uci set wireless.default_radio0.mode='sta'" ],
-		[ 'wireless', "uci set wireless.default_radio0.macfilter='allow'" ]
+		[ 'wireless', "uci set wireless.default_radio0.macfilter='allow'" ],
+		[ 'wireless', "uci add_list wireless.default_radio0.maclist='00:00:5E:00:53:01'" ],
+		[ 'network', "uci set network.cfg04.local='0'" ],
+		[ 'network', "uci set network.lan6.auto='0'" ],
+		[ 'rpcd', "uci del_list rpcd.cfg05.write='*'" ],
+		[ 'firewall', "uci set firewall.cfg06.dest_port='22'" ],
+		[ 'firewall', 'uci del firewall.cfg07' ]
 	]) {
 		const res = uciChangesSummary([ { pkg, lines: [ { kind: 'change', text: line } ] } ]);
 		assert.deepEqual(res.risks, [ pkg ], `expected ${pkg} risk for: ${line}`);
 	}
+
+	/* no warning for a name, a forward of another port or a new WireGuard interface */
+	const risks = (pkg, lines) => uciChangesSummary([ { pkg, lines: lines.map(text => ({ kind: 'change', text })) } ]).risks;
+	const forward = port => [ 'uci add firewall redirect # =cfg08', "uci set firewall.@redirect[-1].name='Xbox'", "uci set firewall.@redirect[-1].dest_ip='192.0.2.10'" ]
+		.concat(port ? [ `uci set firewall.@redirect[-1].src_dport='${port}'` ] : []);
+	assert.deepEqual(risks('firewall', [ "uci set firewall.cfg1.name='Xbox'" ]), []);
+	assert.deepEqual(risks('firewall', forward('3074')), []);
+	for (const port of [ '443', '20-30', '' ]) assert.deepEqual(risks('firewall', forward(port)), [ 'firewall' ], 'forwards ' + (port || 'every port'));
+	assert.deepEqual(risks('firewall', forward('3074').concat(forward('22'))), [ 'firewall' ]);
+	const wg = [ 'uci set network.wg0=interface', "uci set network.wg0.proto='wireguard'", "uci set network.wg0.disabled='0'", 'uci add network wireguard_wg0 # =cfg09' ];
+	assert.deepEqual(risks('network', wg), []);
+	assert.deepEqual(risks('network', wg.slice(1)), [ 'network' ], 'an interface that exists already');
+	assert.deepEqual(risks('network', wg.concat("uci set network.lan.ipaddr='192.0.2.1'")), [ 'network' ]);
 });
 
 test('pending UCI changes: decorateUciChanges adds package chips, counts and passive lockout note once', () => {
