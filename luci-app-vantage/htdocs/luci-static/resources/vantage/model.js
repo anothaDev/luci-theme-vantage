@@ -2484,6 +2484,9 @@ return baseclass.extend({
 					wifi.genRank(c.gen) <= 4 && wifi.genRank(wifi.genName(radio.std, radio.band)) >= 6);
 				if (radio) { if (!c.peer) radio.clients++; if (c.legacyOnRadio) radio.legacy++; }
 				ss.clients++;
+				/* netifd calls a Wi-Fi interface that no network holds down;
+				   one with a client is on the air */
+				if (radio && radio.up) ss.up = true;
 				clients.push(c);
 			});
 			if (ss.mlo) ssids.forEach(function(s) { if (s.ifname === ss.ifname) s.clients = ss.clients; });

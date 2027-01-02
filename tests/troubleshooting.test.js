@@ -314,6 +314,22 @@ test('signal comparison gives each active client one vote, across SSIDs on the s
 	assert.equal(x.span, 10000);
 }));
 
+test('clients of a Wi-Fi network that no network holds are compared like any others', () => dashboard(({ v, read }) => {
+	/* netifd of 25.12 calls its interface down, though it serves clients */
+	const at = t => wifiPoll(t, { w0: [ sta(1, -80), sta(2, -60) ], w1: [ sta(3, -66) ] },
+		{ devs: { w0: { up: false }, w1: { up: false } } });
+	read(at(0));
+	read(at(5));
+	const ssid = name => v.m.ssids.find(s => s.ifname === name);
+	assert.equal(ssid('w0').up, true);
+	assert.equal(compare(v).reason || null, null);
+	assert.equal(compare(v).median, -63);
+	assert.equal(compare(v).peers, 2);
+	/* without a client nothing says that it is on the air */
+	read(wifiPoll(10, { w0: [ sta(1, -80) ], w1: [] }, { devs: { w0: { up: false }, w1: { up: false } } }));
+	assert.equal(ssid('w1').up, false);
+}));
+
 test('comparison withholds the group on one peer, ambiguous Wi-Fi links, missing lists or stale activity', () => dashboard(({ v, read }) => {
 	const group = [ sta(1, -82), sta(2, -60), sta(3, -66) ];
 	read(wifiPoll(0, { w0: group.slice(0, 2) }));
