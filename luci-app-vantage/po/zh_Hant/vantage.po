@@ -39,6 +39,18 @@ msgid "%d SSID · %d idle"
 msgid_plural "%d SSIDs · %d idle"
 msgstr[0] "%d 個 SSID · %d 個閒置"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block"
+msgid_plural "%d blocks"
+msgstr[0] "%d 條封鎖"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block rule"
+msgid_plural "%d block rules"
+msgstr[0] "%d 條封鎖規則"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d change of access point"
 msgid_plural "%d changes of access point"
@@ -74,6 +86,12 @@ msgstr[0] "%d 天前"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d devices"
 msgstr "%d 台裝置"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d forward"
+msgid_plural "%d forwards"
+msgstr[0] "%d 條轉送"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d gap"
@@ -139,6 +157,12 @@ msgstr[0] "%d 個或更多 IPv4 連接埠對應"
 msgid "%d peers"
 msgstr "%d 個對等點"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d port forward has no resolved destination zone and is omitted from the grid."
+msgid_plural "%d port forwards have no resolved destination zone and are omitted from the grid."
+msgstr[0] "%d 條連接埠轉送無法確定目標區域，未列入表格。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d radio down"
 msgid_plural "%d radios down"
@@ -163,6 +187,12 @@ msgid "%d reading"
 msgid_plural "%d readings"
 msgstr[0] "%d 筆讀數"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d rule"
+msgid_plural "%d rules"
+msgstr[0] "%d 條規則"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgctxt "vantage"
 msgid "%d s"
@@ -173,6 +203,12 @@ msgstr "%d 秒"
 msgctxt "vantage"
 msgid "%d s ago"
 msgstr "%d 秒前"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d standard rule"
+msgid_plural "%d standard rules"
+msgstr[0] "%d 條標準規則"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
@@ -493,6 +529,66 @@ msgstr "已傳送 %s · 重試 %s · 失敗 %s"
 msgid "%s shown"
 msgstr "%s 已顯示"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise dropped)"
+msgstr "%s 到 %s：%s（其餘丟棄）"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise rejected)"
+msgstr "%s 到 %s：%s（其餘拒絕）"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family dropped by default"
+msgstr "%s 到 %s：區域轉送接受 IPv%d，另一位址族預設丟棄"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family rejected by default"
+msgstr "%s 到 %s：區域轉送接受 IPv%d，另一位址族預設拒絕"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by default Forward policy"
+msgstr "%s 到 %s：預設轉送策略接受"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone Input policy"
+msgstr "%s 到 %s：區域輸入策略接受"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone forwarding"
+msgstr "%s 到 %s：區域轉送接受"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted within the same zone"
+msgstr "%s 到 %s：同一區域內接受"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: different address families"
+msgstr "%s 到 %s：位址族不同"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by default Forward policy"
+msgstr "%s 到 %s：預設轉送策略丟棄"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by zone Input policy"
+msgstr "%s 到 %s：區域輸入策略丟棄"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped within the same zone"
+msgstr "%s 到 %s：同一區域內丟棄"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by default Forward policy"
+msgstr "%s 到 %s：預設轉送策略拒絕"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by zone Input policy"
+msgstr "%s 到 %s：區域輸入策略拒絕"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected within the same zone"
+msgstr "%s 到 %s：同一區域內拒絕"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s up"
 msgstr "%s 已連線"
@@ -637,6 +733,11 @@ msgstr "無線裝置：已連線多久。有線裝置：上次被偵測到的時
 msgid "A walk test with %s is not finished."
 msgstr "與 %s 的走測尚未完成。"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Accept"
+msgstr "接受"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
@@ -761,6 +862,11 @@ msgstr "臥室"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Behind %s, its port %s"
 msgstr "位於 %s 後方，其連接埠 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Blocked"
+msgstr "已封鎖"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
@@ -1139,6 +1245,11 @@ msgstr "拖曳卡片的控點或使用其按鈕來移動。寬螢幕的版面配
 msgid "Drag to move"
 msgstr "拖曳以移動"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Drop"
+msgstr "丟棄"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Dropped"
@@ -1265,6 +1376,10 @@ msgstr "傳送至裝置的訊框"
 msgctxt "vantage"
 msgid "Free"
 msgstr "可用"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "From / To"
+msgstr "來源 / 目標"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From another package: %s"
@@ -1431,6 +1546,10 @@ msgstr "加濕器"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
 msgstr "IP 位址"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "IPv%d only"
+msgstr "僅 IPv%d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -1838,6 +1957,10 @@ msgstr "為此連接埠命名"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Named ports not reported right now:"
 msgstr "目前未回報的已命名連接埠："
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Needs attention"
+msgstr "需要注意"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2426,6 +2549,11 @@ msgstr "冰箱"
 msgid "Refused this device's key"
 msgstr "拒絕了此裝置的金鑰"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Reject"
+msgstr "拒絕"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reload page"
 msgstr "重新載入頁面"
@@ -2629,6 +2757,10 @@ msgstr "顯示 %s 的對等點"
 msgid "Show the wired devices of %s"
 msgstr "顯示 %s 的有線裝置"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Shown from the configured zones and rules; actual traffic depends on the setup notes above."
+msgstr "依據已設定的區域和規則顯示；實際流量取決於上方的說明。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -2673,6 +2805,10 @@ msgstr "排序用戶端"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Source"
 msgstr "來源"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Specific rules"
+msgstr "特定規則"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -2928,6 +3064,7 @@ msgid "This radio is not reported any more."
 msgstr "目前已不再回報此無線電。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "This router"
 msgstr "這台路由器"
@@ -3088,6 +3225,10 @@ msgstr "未命名的連接埠轉送"
 msgctxt "vantage"
 msgid "Unnamed rule"
 msgstr "未命名的規則"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Unzoned traffic (%s) is not a row here and uses the default policies."
+msgstr "不屬於任何區域的流量（%s）在此沒有對應列，適用預設策略。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -3406,6 +3547,18 @@ msgstr "您為此裝置設定的名稱"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zone %s"
 msgstr "區域 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix"
+msgstr "區域矩陣"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix legend"
+msgstr "區域矩陣圖例"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone-to-zone traffic policy matrix"
+msgstr "區域間流量策略矩陣"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zones"

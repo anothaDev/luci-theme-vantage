@@ -45,6 +45,20 @@ msgid_plural "%d SSIDs · %d idle"
 msgstr[0] "%d SSID · %d بیکار"
 msgstr[1] "%d SSID · %d بیکار"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block"
+msgid_plural "%d blocks"
+msgstr[0] "%d مسدودسازی"
+msgstr[1] "%d مسدودسازی"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block rule"
+msgid_plural "%d block rules"
+msgstr[0] "%d قاعده‌ی مسدودسازی"
+msgstr[1] "%d قاعده‌ی مسدودسازی"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d change of access point"
 msgid_plural "%d changes of access point"
@@ -84,6 +98,13 @@ msgstr[1] "%d روز پیش"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d devices"
 msgstr "%d دستگاه"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d forward"
+msgid_plural "%d forwards"
+msgstr[0] "%d هدایت پورت"
+msgstr[1] "%d هدایت پورت"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d gap"
@@ -153,6 +174,13 @@ msgstr[1] "%d یا بیشتر نگاشت پورت IPv4"
 msgid "%d peers"
 msgstr "%d همتا"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d port forward has no resolved destination zone and is omitted from the grid."
+msgid_plural "%d port forwards have no resolved destination zone and are omitted from the grid."
+msgstr[0] "ناحیه‌ی مقصد %d هدایت پورت مشخص نشد و در جدول نیامده است."
+msgstr[1] "ناحیه‌ی مقصد %d هدایت پورت مشخص نشد و در جدول نیامده‌اند."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d radio down"
 msgid_plural "%d radios down"
@@ -181,6 +209,13 @@ msgid_plural "%d readings"
 msgstr[0] "%d اندازه‌گیری"
 msgstr[1] "%d اندازه‌گیری"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d rule"
+msgid_plural "%d rules"
+msgstr[0] "%d قاعده"
+msgstr[1] "%d قاعده"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgctxt "vantage"
 msgid "%d s"
@@ -191,6 +226,13 @@ msgstr "%d ثانیه"
 msgctxt "vantage"
 msgid "%d s ago"
 msgstr "%d ثانیه پیش"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d standard rule"
+msgid_plural "%d standard rules"
+msgstr[0] "%d قاعده‌ی استاندارد"
+msgstr[1] "%d قاعده‌ی استاندارد"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
@@ -516,6 +558,66 @@ msgstr "%s ارسالی · %s تلاش مجدد · %s ناموفق"
 msgid "%s shown"
 msgstr "%s نمایش داده شد"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise dropped)"
+msgstr "%s به %s: %s (وگرنه دورانداخته می‌شود)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise rejected)"
+msgstr "%s به %s: %s (وگرنه رد می‌شود)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family dropped by default"
+msgstr "%s به %s: IPv%d با هدایت ناحیه پذیرفته می‌شود و خانواده‌ی دیگر به‌طور پیش‌فرض دورانداخته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family rejected by default"
+msgstr "%s به %s: IPv%d با هدایت ناحیه پذیرفته می‌شود و خانواده‌ی دیگر به‌طور پیش‌فرض رد می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by default Forward policy"
+msgstr "%s به %s: با سیاست پیش‌فرض هدایت پذیرفته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone Input policy"
+msgstr "%s به %s: با سیاست ورودی ناحیه پذیرفته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone forwarding"
+msgstr "%s به %s: با هدایت ناحیه پذیرفته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted within the same zone"
+msgstr "%s به %s: درون همان ناحیه پذیرفته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: different address families"
+msgstr "%s به %s: خانواده‌های نشانی متفاوت"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by default Forward policy"
+msgstr "%s به %s: با سیاست پیش‌فرض هدایت دورانداخته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by zone Input policy"
+msgstr "%s به %s: با سیاست ورودی ناحیه دورانداخته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped within the same zone"
+msgstr "%s به %s: درون همان ناحیه دورانداخته می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by default Forward policy"
+msgstr "%s به %s: با سیاست پیش‌فرض هدایت رد می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by zone Input policy"
+msgstr "%s به %s: با سیاست ورودی ناحیه رد می‌شود"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected within the same zone"
+msgstr "%s به %s: درون همان ناحیه رد می‌شود"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s up"
 msgstr "%s روشن"
@@ -660,6 +762,11 @@ msgstr "برای ایستگاه، مدت اتصال و برای دستگاه س�
 msgid "A walk test with %s is not finished."
 msgstr "آزمون پوشش با %s هنوز به پایان نرسیده است."
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Accept"
+msgstr "پذیرش"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
@@ -784,6 +891,11 @@ msgstr "اتاق خواب"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Behind %s, its port %s"
 msgstr "پشت %s، پورت %s آن"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Blocked"
+msgstr "مسدود"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
@@ -1163,6 +1275,11 @@ msgstr "کاشی را از دستگیره‌اش بکشید یا از دکمه�
 msgid "Drag to move"
 msgstr "برای جابه‌جایی بکشید"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Drop"
+msgstr "دورانداختن"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Dropped"
@@ -1289,6 +1406,10 @@ msgstr "قاب‌های به‌سوی دستگاه"
 msgctxt "vantage"
 msgid "Free"
 msgstr "آزاد"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "From / To"
+msgstr "از / به"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From another package: %s"
@@ -1455,6 +1576,10 @@ msgstr "دستگاه بخور"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
 msgstr "نشانی‌های IP"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "IPv%d only"
+msgstr "فقط IPv%d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -1864,6 +1989,10 @@ msgstr "نام‌گذاری این پورت"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Named ports not reported right now:"
 msgstr "پورت‌های نام‌گذاری‌شده‌ای که هم‌اکنون گزارش نمی‌شوند:"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Needs attention"
+msgstr "نیازمند توجه"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2453,6 +2582,11 @@ msgstr "یخچال"
 msgid "Refused this device's key"
 msgstr "کلید این دستگاه را رد کرد"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Reject"
+msgstr "رد"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reload page"
 msgstr "بارگیری مجدد صفحه"
@@ -2656,6 +2790,10 @@ msgstr "نمایش همتاهای %s"
 msgid "Show the wired devices of %s"
 msgstr "نمایش دستگاه‌های سیمی %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Shown from the configured zones and rules; actual traffic depends on the setup notes above."
+msgstr "بر پایه‌ی ناحیه‌ها و قاعده‌های پیکربندی‌شده؛ ترافیک واقعی به یادداشت‌های بالا بستگی دارد."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -2700,6 +2838,10 @@ msgstr "مرتب‌سازی کارخواهان"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Source"
 msgstr "منبع"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Specific rules"
+msgstr "قاعده‌های مشخص"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -2956,6 +3098,7 @@ msgid "This radio is not reported any more."
 msgstr "این رادیو دیگر گزارش نمی‌شود."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "This router"
 msgstr "این روتر"
@@ -3116,6 +3259,10 @@ msgstr "هدایت پورت بی‌نام"
 msgctxt "vantage"
 msgid "Unnamed rule"
 msgstr "قاعده‌ی بی‌نام"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Unzoned traffic (%s) is not a row here and uses the default policies."
+msgstr "ترافیک بیرون از ناحیه‌ها (%s) اینجا ردیفی ندارد و سیاست‌های پیش‌فرض بر آن اعمال می‌شوند."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -3435,6 +3582,18 @@ msgstr "نام شما برای این دستگاه"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zone %s"
 msgstr "ناحیه‌ی %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix"
+msgstr "ماتریس ناحیه‌ها"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix legend"
+msgstr "راهنمای ماتریس ناحیه‌ها"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone-to-zone traffic policy matrix"
+msgstr "ماتریس سیاست ترافیک میان ناحیه‌ها"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zones"

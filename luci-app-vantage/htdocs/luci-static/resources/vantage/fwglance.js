@@ -570,7 +570,7 @@ return baseclass.extend({
 		   network the dump puts in a zone (data.zone) joins that zone; a
 		   network the dump does not have, or without a device, matches
 		   nothing. Without it, networks compare by name. */
-		var zones = [], lostNets = [];
+		var zones = [], zoneCfgSubnets = [], lostNets = [];
 		var internetish = function(s, nets) {
 			return bool(s.masq) || bool(s.masq6) || WAN.test(String(s.name)) || nets.some(function(n) { return WAN.test(n) || ups.indexOf(n) >= 0; });
 		};
@@ -620,9 +620,12 @@ return baseclass.extend({
 				subnet: !!z.subnet,
 				to: [], internet: false
 			});
+			zoneCfgSubnets.push((z.subnet || []).reduce(function(a, x) {
+				return (!x.invert && x.addrs) ? a.concat(x.addrs) : a;
+			}, []));
 		});
-		var byName = Object.create(null);
-		zones.forEach(function(z) { if (!byName[z.name]) byName[z.name] = z; });
+		var byName = Object.create(null), byNameIdx = Object.create(null);
+		zones.forEach(function(z, i) { if (!byName[z.name]) { byName[z.name] = z; byNameIdx[z.name] = i; } });
 
 		/* traffic from network n: its name and, with the dump, its device */
 		var via = function(n) { return { net: n, dev: ifs && ifs[n] ? ifs[n].device : null }; };
@@ -902,8 +905,18 @@ return baseclass.extend({
 			});
 		};
 
-		/* zones every zone forwards to (forwardings from '*') */
+		/* zones every zone forwards to (forwardings from '*'), plus
+		   zone-to-zone forwarding matrix state keyed by zone index (so
+		   duplicate zone names never double-count or leak across families)
+		   with a family bitmask (1 = IPv4, 2 = IPv6, 3 = both). */
 		var anyTo = [];
+		var mxFwd = Object.create(null);
+		var mxKey = function(si, di) { return si + '\0' + di; };
+		var famMask = function(f) { return f === 4 ? 1 : f === 6 ? 2 : 3; };
+		var refIndices = function(ref) {
+			if (ref === '*') return zones.map(function(z, i) { return i; });
+			return byNameIdx[ref] != null ? [ byNameIdx[ref] ] : [];
+		};
 		of('forwarding').forEach(function(s) {
 			var item = { kind: 'forwarding', name: null, src: s.src != null ? String(s.src) : null, dest: s.dest != null ? String(s.dest) : null };
 			if (bool(s.enabled) === false) { off.push(item); return; }
@@ -912,8 +925,16 @@ return baseclass.extend({
 			if (f.bad) { item.bad = f.bad; ignored.push(item); return; }
 			if (!families(f.family, [ zoneFam(f.src), zoneFam(f.dest) ])) { item.bad = 'family'; ignored.push(item); return; }
 			if (f.src === '*' && anyTo.indexOf(f.dest) < 0) anyTo.push(f.dest);
-			(f.src === '*' ? zones : [ byName[f.src] ]).forEach(function(z) {
+			var srcIdxs = refIndices(f.src);
+			var destIdxs = refIndices(f.dest);
+			srcIdxs.forEach(function(si) {
+				var z = zones[si];
 				if (z.name !== f.dest && z.to.indexOf(f.dest) < 0) z.to.push(f.dest);
+				destIdxs.forEach(function(di) {
+					var d = zones[di];
+					var mask = famMask(f.family) & famMask(z.family) & famMask(d.family);
+					if (mask) mxFwd[mxKey(si, di)] = (mxFwd[mxKey(si, di)] || 0) | mask;
+				});
 			});
 			if (fromInternet(f.src) && !intoInternet(f.dest))
 				warnings.push({ level: 'err', code: 'forward-into', zone: f.src, dest: f.dest });
@@ -929,6 +950,48 @@ return baseclass.extend({
 		/* without the dump an uplink outside every zone cannot be seen */
 		if (!ifs && routed && defs.input === 'accept' && !outside.length) warnings.push({ level: 'warn', code: 'uplinks-unknown' });
 
+		/* subnets reachable in each zone (interface subnets + configured
+		   zone subnets) for resolving DNAT redirects with omitted dest */
+		var zoneSubnets = zones.map(function(z, i) {
+			var list = zoneCfgSubnets[i].slice();
+			if (ifs) Object.keys(ifs).forEach(function(n) {
+				if (ifs[n].up && covers(z, n)) list = list.concat(ifs[n].addrs);
+			});
+			return list;
+		});
+		var addrInSubnet = function(a, sub) {
+			if (!a || !sub || a.family !== sub.family || sub.nc || !(sub.bits > 0)) return false;
+			var targetBytes = a.range ? a.range[0] : a.bytes;
+			if (!targetBytes || targetBytes.length !== sub.bytes.length) return false;
+			return cmpBytes(masked(targetBytes, sub.bits), masked(sub.bytes, sub.bits)) === 0;
+		};
+		var resolveDestZones = function(addrs, fams) {
+			var hits = [];
+			if (!Array.isArray(addrs) || !addrs.length) return hits;
+			fams.forEach(function(fam) {
+				var a = addrs.filter(function(x) { return x && x.family === fam; })[0];
+				if (!a) return;
+				for (var i = 0; i < zones.length; i++) {
+					if (zones[i].family && zones[i].family !== fam) continue;
+					if (zoneSubnets[i].some(function(sub) { return addrInSubnet(a, sub); })) {
+						if (hits.indexOf(i) < 0) hits.push(i);
+						break;
+					}
+				}
+			});
+			return hits;
+		};
+
+		var mxRouter = Object.create(null), mxCells = Object.create(null), unresolvedRedirects = 0;
+		var bump = function(map, k, field, risky) {
+			var e = map[k] || (map[k] = { rules: 0, redirects: 0, deny: 0, standard: 0, risky: false });
+			e[field]++;
+			if (risky) e.risky = true;
+		};
+		var famMatches = function(fams, z) {
+			return !z.family || fams.indexOf(z.family) >= 0;
+		};
+
 		var open = [], fwd = [], standard = [];
 		of('rule').forEach(function(s) {
 			var item = describe('rule', s);
@@ -940,7 +1003,44 @@ return baseclass.extend({
 				ipset: [ setmatch ], target: [ target ]
 			});
 			if (r.bad || !item.families.length) { item.bad = r.bad || 'family'; ignored.push(item); return; }
-			if (r.target !== 'accept' || !fromInternet(r.src)) return;
+			var isDeny = r.target === 'drop' || r.target === 'reject';
+			var isAccept = r.target === 'accept';
+			/* fw4 skips any rule referencing an undefined/disabled ipset
+			   unless an external service populates it at runtime */
+			var missingSet = !!(r.ipset && !ipsets[r.ipset.val]);
+			if (r.src && (isAccept || isDeny) && !missingSet) {
+				var srcIdxs = refIndices(r.src);
+				var isWideProto = item.from.anywhere && !r.dest_ip &&
+					(item.proto[0] === 'all' || (item.proto.some(function(p) { return p === 'tcp' || p === 'udp'; }) && !(item.ports && item.ports.pos.length)));
+				var hasAdminPort = admin(item, item.ports).length > 0;
+				var isQuietRule = quiet(item);
+				if (!r.dest) {
+					srcIdxs.forEach(function(si) {
+						var z = zones[si];
+						if (!famMatches(item.families, z)) return;
+						var zNet = routed && z.internet;
+						var zQuiet = isAccept && zNet && isQuietRule;
+						var zAdminRisk = isAccept && zNet && !zQuiet && hasAdminPort;
+						bump(mxRouter, si, zQuiet ? 'standard' : isAccept ? 'rules' : 'deny', zAdminRisk);
+					});
+				}
+				else {
+					var destIdxs = refIndices(r.dest);
+					srcIdxs.forEach(function(si) {
+						var z = zones[si];
+						if (!famMatches(item.families, z)) return;
+						var zNet = routed && z.internet;
+						var zQuiet = isAccept && zNet && isQuietRule;
+						var zWide = isAccept && zNet && !zQuiet && isWideProto;
+						destIdxs.forEach(function(di) {
+							var d = zones[di];
+							if (!famMatches(item.families, d)) return;
+							bump(mxCells, mxKey(si, di), zQuiet ? 'standard' : isAccept ? 'rules' : 'deny', zWide && si !== di && !d.outer);
+						});
+					});
+				}
+			}
+			if (!isAccept || !fromInternet(r.src)) return;
 			if (quiet(item)) { standard.push(item); return; }
 			if (r.dest) {
 				fwd.push(item);
@@ -973,7 +1073,6 @@ return baseclass.extend({
 			if (!r.bad && r.src === '*') r.bad = 'src-any';
 			if (!r.bad && r.dest_ip && (r.dest_ip.invert || (r.dest_ip.addrs || []).some(function(a) { return a.nc; }))) r.bad = 'dest_ip';
 			if (r.bad || !item.families.length) { item.bad = r.bad || 'family'; ignored.push(item); return; }
-			if (!fromInternet(r.src)) return;
 			/* the port on the target: dest_port, or the same as outside (fw4
 			   copies src_dport); null when every port is sent on */
 			var l4 = item.proto.some(function(p) { return p === 'tcp' || p === 'udp'; });
@@ -987,6 +1086,28 @@ return baseclass.extend({
 			item.local = !r.dest_ip ? true : (!own || !r.dest_ip.addrs) ? null
 				: item.families.some(function(f) { var a = first(f); return !a || isOwn(a); });
 			var a = admin(item, inner);
+			var internetSrc = fromInternet(r.src);
+			var missingSet = !!(r.ipset && !ipsets[r.ipset.val]);
+			var srcIdx = byNameIdx[r.src];
+			if (srcIdx != null && !missingSet) {
+				if (item.local === true) {
+					bump(mxRouter, srcIdx, 'redirects', internetSrc && a.length > 0);
+				}
+				else if (r.dest && r.dest !== '*' && byNameIdx[r.dest] != null && famMatches(item.families, zones[byNameIdx[r.dest]])) {
+					bump(mxCells, mxKey(srcIdx, byNameIdx[r.dest]), 'redirects', item.local === null && internetSrc && a.length > 0);
+				}
+				else if (r.dest_ip && r.dest_ip.addrs) {
+					var resolved = resolveDestZones(r.dest_ip.addrs, item.families);
+					if (resolved.length) {
+						resolved.forEach(function(di) {
+							bump(mxCells, mxKey(srcIdx, di), 'redirects', item.local === null && internetSrc && a.length > 0);
+						});
+					}
+					else unresolvedRedirects++;
+				}
+				else unresolvedRedirects++;
+			}
+			if (!internetSrc) return;
 			if (item.local === null) {
 				fwd.push(item);
 				if (a.length)
@@ -1017,6 +1138,65 @@ return baseclass.extend({
 			includes.push(item);
 		});
 
+		/* Zone-to-zone matrix: for every enabled zone, what reaches the
+		   router itself (Input) and every configured zone (Forward /
+		   rules / port forwards). Follows fw4's zone, forwarding,
+		   defaults.forward and address-family semantics. */
+		var defFwd = defs.forward.toUpperCase();
+		var zeroStat = { rules: 0, redirects: 0, deny: 0, standard: 0, risky: false };
+		var matrix = {
+			unresolvedRedirects: unresolvedRedirects,
+			zones: zones.map(function(z) {
+				return { name: z.name, internet: z.internet, outer: z.outer, family: z.family, input: z.input, forward: z.forward };
+			}),
+			rows: zones.map(function(z, i) {
+				var rs = mxRouter[i] || zeroStat;
+				var rOpen = rs.rules + rs.redirects;
+				var rVerdict = z.input === 'ACCEPT' ? 'ACCEPT' : rOpen > 0 ? 'SCOPED' : z.input;
+				var rTab = z.input === 'ACCEPT' ? 'zones' : (rs.redirects > 0 && rs.rules === 0) ? 'forwards' : rOpen > 0 ? 'rules' : 'zones';
+				return {
+					src: z.name,
+					family: z.family,
+					internet: z.internet,
+					router: {
+						verdict: rVerdict, base: z.input, via: rVerdict === 'SCOPED' ? 'rules' : 'zone',
+						rules: rs.rules, redirects: rs.redirects, deny: rs.deny, standard: rs.standard,
+						partialFamily: null,
+						risky: (routed && z.internet && z.input === 'ACCEPT') || rs.risky,
+						tab: rTab
+					},
+					cells: zones.map(function(d, j) {
+						var same = i === j;
+						var sharedMask = famMask(z.family) & famMask(d.family);
+						var cs = mxCells[mxKey(i, j)] || zeroStat;
+						if (!same && !sharedMask) {
+							return {
+								dest: d.name, destFamily: d.family, same: false, verdict: 'NONE', base: null, via: 'family',
+								rules: 0, redirects: 0, deny: 0, standard: 0, partialFamily: null, risky: false, tab: 'zones'
+							};
+						}
+						var fwdMask = (mxFwd[mxKey(i, j)] || 0) & sharedMask;
+						var fullFwd = (fwdMask & sharedMask) === sharedMask;
+						var allowed = same ? (z.forward === 'ACCEPT' || fullFwd) : (fullFwd || defFwd === 'ACCEPT');
+						var partialFamily = (!allowed && fwdMask) ? (fwdMask === 1 ? 4 : fwdMask === 2 ? 6 : null) : null;
+						var base = same ? z.forward : allowed ? 'ACCEPT' : defFwd;
+						var via = fullFwd ? 'forwarding' : same ? 'zone' : defFwd === 'ACCEPT' ? 'default' : 'default';
+						var cOpen = cs.rules + cs.redirects;
+						var verdict = allowed ? 'ACCEPT' : (partialFamily || cOpen > 0) ? 'SCOPED' : base;
+						if (verdict === 'SCOPED') via = partialFamily ? 'forwarding' : 'rules';
+						var crossRisk = !same && routed && z.internet && !d.outer && (allowed || !!partialFamily);
+						var tab = (allowed || partialFamily) ? 'zones' : (cs.redirects > 0 && cs.rules === 0) ? 'forwards' : cOpen > 0 ? 'rules' : 'zones';
+						return {
+							dest: d.name, destFamily: d.family, same: same, verdict: verdict, base: base, via: via,
+							rules: cs.rules, redirects: cs.redirects, deny: cs.deny, standard: cs.standard,
+							partialFamily: partialFamily,
+							risky: crossRisk || cs.risky, tab: tab
+						};
+					})
+				};
+			})
+		};
+
 		/* errors first */
 		warnings = warnings.filter(function(w) { return w.level === 'err'; }).concat(warnings.filter(function(w) { return w.level !== 'err'; }));
 		var level = (complex.length || !routed) ? 'unknown'
@@ -1024,8 +1204,8 @@ return baseclass.extend({
 			: warnings.length ? 'warn' : (open.length || fwd.length) ? 'info' : 'ok';
 		return {
 			routed: routed, internet: internet.map(function(z) { return z.name; }), outside: outside, anyTo: anyTo,
-			defaults: { input: defs.input.toUpperCase(), output: defs.output.toUpperCase(), forward: defs.forward.toUpperCase() },
-			zones: zones, open: open, forwards: fwd, standard: standard, off: off, ignored: ignored,
+			defaults: { input: defs.input.toUpperCase(), output: defs.output.toUpperCase(), forward: defFwd },
+			zones: zones, matrix: matrix, open: open, forwards: fwd, standard: standard, off: off, ignored: ignored,
 			warnings: (routed && !complex.length) ? warnings : [], complex: complex,
 			/* what a rule with a set it cannot find opens is unknown too */
 			unconfirmed: (routed && complex.length) ? warnings.filter(function(w) { return hidden.indexOf(w) < 0; }) : [],

@@ -928,7 +928,11 @@ test('ordinary setups keep their verdict', () => {
 function loadView(replies, rpc) {
 	const src = fs.readFileSync(path.join(RES, 'view/vantage/firewall.js'), 'utf8');
 	global.E = (tag, attrs, children) => ({ tag, attrs: attrs || {}, children: children == null ? [] : [].concat(children) });
-	global.document = { createElementNS: () => ({ setAttribute() {}, appendChild() {} }) };
+	global.document = { createElementNS: (ns, tag) => ({
+		tag, attrs: {}, children: [],
+		setAttribute(k, v) { this.attrs[k] = v; },
+		appendChild(c) { this.children.push(c); return c; }
+	}) };
 	global.fetch = () => Promise.reject(new Error('no fetch'));
 	global.L = luciL();
 	const stubs = {
@@ -1751,4 +1755,237 @@ test('#321: unresolved firewall rules do not replace the upstream warning', asyn
 	assert.match(t, /Check the upstream firewall for both IPv4 and IPv6/);
 	assert.match(t, /LuCI and SSH/);
 	assert.doesNotMatch(t, /Nothing is open|lan accepts every connection/);
+});
+
+/* ----------------------------------------------------- zone matrix */
+
+test('matrix: stock router summarizes input, intra-zone, and cross-zone verdicts cleanly', () => {
+	const r = fw.analyse(cfg(STOCK), [ LAN_DEV, WAN_DEV ]);
+	assert.deepEqual(r.matrix.zones.map(z => z.name), [ 'lan', 'wan' ]);
+	const bySrc = Object.fromEntries(r.matrix.rows.map(row => [ row.src, row ]));
+	const cell = (src, dest) => bySrc[src].cells.find(c => c.dest === dest);
+
+	/* lan -> router (ACCEPT), lan -> lan (ACCEPT same), lan -> wan (ACCEPT forwarding) */
+	assert.equal(bySrc.lan.router.verdict, 'ACCEPT');
+	assert.equal(bySrc.lan.router.risky, false);
+	assert.equal(cell('lan', 'lan').verdict, 'ACCEPT');
+	assert.equal(cell('lan', 'lan').same, true);
+	assert.equal(cell('lan', 'wan').verdict, 'ACCEPT');
+	assert.equal(cell('lan', 'wan').via, 'forwarding');
+	assert.equal(cell('lan', 'wan').risky, false);
+
+	/* wan -> router (REJECT, stock housekeeping counted as standard only), wan -> lan (REJECT), wan -> wan (REJECT) */
+	assert.equal(bySrc.wan.router.verdict, 'REJECT');
+	assert.equal(bySrc.wan.router.rules, 0);
+	assert.ok(bySrc.wan.router.standard > 0, 'stock housekeeping tracked separately');
+	assert.equal(bySrc.wan.router.risky, false);
+	assert.equal(cell('wan', 'lan').verdict, 'REJECT');
+	assert.equal(cell('wan', 'lan').risky, false);
+	assert.equal(cell('wan', 'wan').verdict, 'REJECT');
+	assert.equal(cell('wan', 'wan').same, true);
+});
+
+test('matrix: multi-VLAN rules, port forwards, deny rules, risks, and family mismatches', () => {
+	const vlan = cfg([
+		[ 'defaults', { input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'lan', network: 'lan', input: 'ACCEPT', output: 'ACCEPT', forward: 'ACCEPT' } ],
+		[ 'zone', { name: 'iot', network: 'iot', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'guest', network: 'guest', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'wan', network: 'wan', family: 'ipv4', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT', masq: '1' } ],
+		[ 'zone', { name: 'wan6', network: 'wan6', family: 'ipv6', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'forwarding', { src: 'lan', dest: 'wan' } ],
+		[ 'forwarding', { src: 'lan', dest: 'iot' } ],
+		[ 'forwarding', { src: 'iot', dest: 'wan' } ],
+		[ 'forwarding', { src: 'guest', dest: 'wan' } ],
+		[ 'rule', { name: 'Guest DHCP', src: 'guest', proto: 'udp', dest_port: '67', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'Guest DNS', src: 'guest', proto: 'tcpudp', dest_port: '53', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'IoT MQTT', src: 'iot', dest: 'lan', proto: 'tcp', dest_port: '1883', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'Block IoT DNS', src: 'iot', dest: 'wan', proto: 'tcpudp', dest_port: '53', target: 'DROP' } ],
+		[ 'rule', { name: 'Disabled rule', src: 'guest', dest: 'lan', proto: 'tcp', dest_port: '80', target: 'ACCEPT', enabled: '0' } ],
+		[ 'redirect', { name: 'Web', src: 'wan', dest: 'lan', proto: 'tcp', src_dport: '443', dest_ip: '192.0.2.10', dest_port: '443' } ]
+	]);
+	const r = fw.analyse(vlan, [ LAN_DEV, WAN_DEV ]);
+	const bySrc = Object.fromEntries(r.matrix.rows.map(row => [ row.src, row ]));
+	const cell = (src, dest) => bySrc[src].cells.find(c => c.dest === dest);
+
+	assert.equal(bySrc.guest.router.verdict, 'SCOPED');
+	assert.equal(bySrc.guest.router.rules, 2);
+	assert.equal(bySrc.guest.router.tab, 'rules');
+
+	assert.equal(cell('iot', 'lan').verdict, 'SCOPED');
+	assert.equal(cell('iot', 'lan').rules, 1);
+	assert.equal(cell('iot', 'lan').risky, false);
+
+	assert.equal(cell('iot', 'wan').verdict, 'ACCEPT');
+	assert.equal(cell('iot', 'wan').deny, 1);
+
+	assert.equal(cell('guest', 'lan').verdict, 'REJECT', 'disabled rule excluded');
+	assert.equal(cell('guest', 'lan').rules, 0);
+
+	assert.equal(cell('wan', 'lan').verdict, 'SCOPED');
+	assert.equal(cell('wan', 'lan').redirects, 1);
+	assert.equal(cell('wan', 'lan').tab, 'forwards');
+	assert.equal(cell('wan', 'lan').risky, false);
+
+	/* IPv4-only wan to IPv6-only wan6: incompatible families */
+	assert.equal(cell('wan', 'wan6').verdict, 'NONE');
+	assert.equal(cell('wan', 'wan6').via, 'family');
+});
+
+test('matrix: risky WAN input, forwarding, default-accept, and wide rule-into flag is-risk', () => {
+	const find = (r, src, dest) => {
+		const row = r.matrix.rows.find(x => x.src === src);
+		return dest === 'router' ? row.router : row.cells.find(c => c.dest === dest);
+	};
+	const fwdRisk = fw.analyse(cfg(BASE.concat([ [ 'forwarding', { src: 'wan', dest: 'lan' } ] ])), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(fwdRisk, 'wan', 'lan').verdict, 'ACCEPT');
+	assert.equal(find(fwdRisk, 'wan', 'lan').risky, true);
+
+	const defRisk = fw.analyse(cfg(withDefaults(BASE, { forward: 'ACCEPT' })), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(defRisk, 'wan', 'lan').verdict, 'ACCEPT');
+	assert.equal(find(defRisk, 'wan', 'lan').via, 'default');
+	assert.equal(find(defRisk, 'wan', 'lan').risky, true);
+
+	const ruleRisk = fw.analyse(cfg(BASE.concat([
+		[ 'rule', { name: 'All into LAN', src: 'wan', dest: 'lan', proto: 'all', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'WAN SSH', src: 'wan', proto: 'tcp', dest_port: '22', target: 'ACCEPT' } ]
+	])), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(ruleRisk, 'wan', 'lan').verdict, 'SCOPED');
+	assert.equal(find(ruleRisk, 'wan', 'lan').risky, true);
+	assert.equal(find(ruleRisk, 'wan', 'router').verdict, 'SCOPED');
+	assert.equal(find(ruleRisk, 'wan', 'router').risky, true);
+});
+
+test('overview: Zone matrix renders for 2+ zones, links to exact tabs, and hides on 1-zone APs', async () => {
+	const collect = (node, pred, out = []) => {
+		if (!node || typeof node !== 'object') return out;
+		if (pred(node)) out.push(node);
+		(node.children || []).forEach(c => collect(c, pred, out));
+		return out;
+	};
+	const multi = cfg(BASE.concat([
+		[ 'zone', { name: 'iot', network: 'iot', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'rule', { name: 'IoT MQTT', src: 'iot', dest: 'lan', proto: 'tcp', dest_port: '1883', target: 'ACCEPT' } ],
+		[ 'redirect', { name: 'Web', src: 'wan', dest: 'lan', proto: 'tcp', src_dport: '443', dest_ip: '192.0.2.10', dest_port: '443' } ]
+	]));
+	const node = await pageNode(multi, [ LAN_DEV, WAN_DEV ]);
+	const tables = collect(node, n => n.tag === 'table' && n.attrs['class'] === 'vt-fg-mx');
+	assert.equal(tables.length, 1);
+	const cells = collect(tables[0], n => /\bvt-fg-mx-cell\b/.test(n.attrs && n.attrs['class'] || ''));
+	/* 3 zones x (router + 3 dest zones) = 12 cells */
+	assert.equal(cells.length, 12);
+	assert.ok(cells.some(c => /is-scoped/.test(c.attrs['class']) && c.attrs.href === '/admin/network/firewall/rules' && /1 rule/.test(text(c))));
+	assert.ok(cells.some(c => /is-scoped/.test(c.attrs['class']) && c.attrs.href === '/admin/network/firewall/forwards' && /1 forward/.test(text(c))));
+	assert.ok(cells.some(c => /is-accept/.test(c.attrs['class']) && c.attrs.href === '/admin/network/firewall/zones'));
+
+	/* it takes a row of its own, so it comes after the other cards */
+	const off = await pageNode(cfg(BASE.concat([ [ 'rule', { name: 'Old', src: 'wan', proto: 'tcp', dest_port: '22', target: 'ACCEPT', enabled: '0' } ] ])), [ LAN_DEV, WAN_DEV ]);
+	const cards = collect(off, n => /\bvt-fg-tile\b/.test(n.attrs && n.attrs['class'] || ''));
+	assert.equal(cards.length, 4);
+	assert.match(cards[3].attrs['class'], /vt-fg-matrix-tile/);
+
+	/* Single-zone AP: no redundant 1x2 matrix */
+	const apNode = await pageNode(cfg([ [ 'zone', { name: 'lan', network: 'lan', input: 'ACCEPT' } ] ]), [ LAN_DEV ]);
+	assert.equal(collect(apNode, n => n.tag === 'table' && n.attrs['class'] === 'vt-fg-mx').length, 0);
+});
+
+test('matrix regressions: wildcard src rules, omitted-dest redirects, family forwardings, intra-zone forwardings, duplicate zones, undefined ipsets and complex caveat', async () => {
+	const find = (r, src, dest) => {
+		const row = r.matrix.rows.find(x => x.src === src);
+		return dest === 'router' ? row.router : row.cells.find(c => c.dest === dest);
+	};
+	/* 1. Wildcard src: '*' only flags internet rows as risky and only classifies internet housekeeping as standard */
+	const wild = fw.analyse(cfg(BASE.concat([
+		[ 'zone', { name: 'guest', network: 'guest', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'rule', { name: 'SSH any', src: '*', proto: 'tcp', dest_port: '22', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'All into LAN', src: '*', dest: 'lan', proto: 'all', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'ICMP any', src: '*', proto: 'icmp', target: 'ACCEPT' } ]
+	])), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(wild, 'wan', 'router').risky, true);
+	assert.equal(find(wild, 'lan', 'router').risky, false, 'non-internet lan not poisoned by src:*');
+	assert.equal(find(wild, 'guest', 'router').risky, false, 'non-internet guest not poisoned by src:*');
+	assert.equal(find(wild, 'guest', 'router').rules, 2, 'guest ICMP counts as rule, not hidden in internet standard');
+	assert.equal(find(wild, 'wan', 'router').standard, 1);
+	assert.equal(find(wild, 'wan', 'lan').risky, true);
+	assert.equal(find(wild, 'guest', 'lan').risky, false);
+	assert.equal(find(wild, 'lan', 'lan').risky, false);
+
+	/* 2. DNAT redirect with omitted dest resolves destination zone from dest_ip subnet */
+	const redir = fw.analyse(cfg(BASE.concat([
+		[ 'redirect', { name: 'Web', src: 'wan', proto: 'tcp', src_dport: '443', dest_ip: '192.0.2.10', dest_port: '443' } ]
+	])), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(redir, 'wan', 'lan').verdict, 'SCOPED');
+	assert.equal(find(redir, 'wan', 'lan').redirects, 1);
+	assert.equal(redir.matrix.unresolvedRedirects, 0);
+	/* Without dump, omitted-dest redirect is tracked in unresolvedRedirects instead of silently dropped */
+	const noDump = fw.analyse(cfg(BASE.concat([
+		[ 'redirect', { name: 'Web', src: 'wan', proto: 'tcp', src_dport: '443', dest_ip: '192.0.2.10', dest_port: '443' } ]
+	])), null);
+	assert.equal(noDump.matrix.unresolvedRedirects, 1);
+
+	/* 3. Family-restricted forwarding stays partial (SCOPED) on dual-stack zones and still flags wan->lan risk */
+	const famFwd = fw.analyse(cfg([
+		[ 'defaults', { input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'lan', network: 'lan', input: 'ACCEPT', output: 'ACCEPT', forward: 'ACCEPT' } ],
+		[ 'zone', { name: 'wan', network: 'wan', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT', masq: '1' } ],
+		[ 'forwarding', { src: 'lan', dest: 'wan', family: 'ipv4' } ],
+		[ 'forwarding', { src: 'wan', dest: 'lan', family: 'ipv4' } ],
+		[ 'rule', { name: 'v6 HTTPS', src: 'lan', dest: 'wan', family: 'ipv6', proto: 'tcp', dest_port: '443', target: 'ACCEPT' } ]
+	]), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(famFwd, 'lan', 'wan').verdict, 'SCOPED');
+	assert.equal(find(famFwd, 'lan', 'wan').partialFamily, 4);
+	assert.equal(find(famFwd, 'lan', 'wan').rules, 1);
+	assert.equal(find(famFwd, 'wan', 'lan').risky, true);
+
+	/* 4. Intra-zone forwarding accepts guest->guest even when guest.forward is REJECT */
+	const intra = fw.analyse(cfg(BASE.concat([
+		[ 'zone', { name: 'guest', network: 'guest', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'forwarding', { src: 'guest', dest: '*' } ]
+	])), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(intra, 'guest', 'guest').verdict, 'ACCEPT');
+	assert.equal(find(intra, 'guest', 'guest').via, 'forwarding');
+
+	/* 5. Duplicate zone names stay isolated by zone index (no double-count or family leak) */
+	const dup = fw.analyse(cfg([
+		[ 'defaults', { input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'lan', family: 'ipv4', network: 'lan', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'lan', family: 'ipv6', network: 'lan', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'wan', network: 'wan', input: 'REJECT', output: 'ACCEPT', forward: 'REJECT', masq: '1' } ],
+		[ 'rule', { name: 'Any DNS', src: '*', proto: 'udp', dest_port: '53', target: 'ACCEPT' } ],
+		[ 'rule', { name: 'LAN4 out', src: 'lan', dest: 'wan', family: 'ipv4', proto: 'tcp', dest_port: '443', target: 'ACCEPT' } ]
+	]), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(dup.matrix.rows[0].router.rules, 1, 'first lan zone counted once');
+	assert.equal(dup.matrix.rows[1].router.rules, 1, 'second lan zone counted once');
+	assert.equal(dup.matrix.rows[0].cells[2].rules, 1);
+	assert.equal(dup.matrix.rows[1].cells[2].rules, 0, 'IPv4 rule does not leak into IPv6 duplicate zone');
+
+	/* 6. Undefined ipset rule is excluded from matrix counts */
+	const setRule = fw.analyse(cfg(BASE.concat([
+		[ 'rule', { name: 'Missing set', src: 'lan', dest: 'wan', ipset: 'nosuch', proto: 'tcp', dest_port: '443', target: 'ACCEPT' } ]
+	])), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(find(setRule, 'lan', 'wan').rules, 0);
+
+	/* 7. Render: non-color risk indicator + Needs attention label + full-sentence grammar + complex suppresses confirmed red */
+	const collect = (node, pred, out = []) => {
+		if (!node || typeof node !== 'object') return out;
+		if (pred(node)) out.push(node);
+		(node.children || []).forEach(c => collect(c, pred, out));
+		return out;
+	};
+	const riskNode = await pageNode(cfg(BASE.concat([ [ 'forwarding', { src: 'wan', dest: 'lan' } ] ])), [ LAN_DEV, WAN_DEV ]);
+	const riskCells = collect(riskNode, n => /\bvt-fg-mx-cell\b.*\bis-risk\b/.test(n.attrs && n.attrs['class'] || ''));
+	assert.equal(riskCells.length, 1);
+	assert.match(riskCells[0].attrs['aria-label'], /Needs attention/);
+	assert.ok(collect(riskCells[0], n => n.tag === 'svg').length >= 1, 'risky cell includes non-color icon');
+	const rejectCell = collect(riskNode, n => /\bvt-fg-mx-cell\b.*\bis-deny\b/.test(n.attrs && n.attrs['class'] || ''))[0];
+	assert.match(rejectCell.attrs['aria-label'], /rejected by/, 'grammatical past participle in cell description');
+
+	/* Complex config (covered subnet on wan): no hard red is-risk cells, caveat note shown */
+	const complexNode = await pageNode(cfg([
+		[ 'defaults', { input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ],
+		[ 'zone', { name: 'lan', network: 'lan', input: 'ACCEPT', output: 'ACCEPT', forward: 'ACCEPT' } ],
+		[ 'zone', { name: 'wan', network: 'wan', subnet: '203.0.113.0/24', input: 'ACCEPT', output: 'ACCEPT', forward: 'REJECT', masq: '1' } ]
+	]), [ LAN_DEV, WAN_DEV ]);
+	assert.equal(collect(complexNode, n => /\bvt-fg-mx-cell\b.*\bis-risk\b/.test(n.attrs && n.attrs['class'] || '')).length, 0);
+	assert.match(text(complexNode), /Shown from the configured zones and rules/);
 });
