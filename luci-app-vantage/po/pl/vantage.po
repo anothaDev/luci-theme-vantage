@@ -618,6 +618,10 @@ msgid "%s to %s: accepted within the same zone"
 msgstr "Z %s do %s: akceptowane w obrębie tej samej strefy"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: cannot tell, as zones share a device"
+msgstr "%s do %s: nie można ustalić, bo strefy dzielą jedno urządzenie"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s to %s: different address families"
 msgstr "Z %s do %s: różne rodziny adresów"
 
@@ -994,6 +998,10 @@ msgstr "Przejdź po domu z tym urządzeniem, pozostawiając tę stronę otwartą
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
 msgstr "Przyczyna"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Cells with “?” depend on the order of zones that share a device: %s."
+msgstr "Pola ze znakiem „?” zależą od kolejności stref, które dzielą jedno urządzenie: %s."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"

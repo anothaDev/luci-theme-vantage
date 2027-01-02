@@ -591,6 +591,10 @@ msgid "%s to %s: accepted within the same zone"
 msgstr "%s به %s: درون همان ناحیه پذیرفته می‌شود"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: cannot tell, as zones share a device"
+msgstr "%s به %s: قابل تشخیص نیست، چون چند ناحیه یک دستگاه مشترک دارند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s to %s: different address families"
 msgstr "%s به %s: خانواده‌های نشانی متفاوت"
 
@@ -966,6 +970,10 @@ msgstr "این صفحه را روی همین دستگاه باز نگه داری
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
 msgstr "علت"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Cells with “?” depend on the order of zones that share a device: %s."
+msgstr "خانه‌های دارای «?» به ترتیب ناحیه‌هایی بستگی دارند که یک دستگاه مشترک دارند: %s."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"

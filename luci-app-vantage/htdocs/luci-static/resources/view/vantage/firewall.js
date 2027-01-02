@@ -435,6 +435,8 @@ return view.extend({
 		var describeCell = function(src, destLabel, c, isRouter, risky) {
 			if (c.verdict === 'NONE')
 				return _('%s to %s: different address families').format(src, destLabel);
+			if (c.unsure)
+				return _('%s to %s: cannot tell, as zones share a device').format(src, destLabel);
 			var base;
 			if (c.verdict === 'ACCEPT') {
 				base = isRouter ? _('%s to %s: accepted by zone Input policy').format(src, destLabel)
@@ -469,7 +471,7 @@ return view.extend({
 					: _('%s to %s: rejected by default Forward policy').format(src, destLabel);
 			}
 			if (c.deny) base += ' · ' + tr.N_(c.deny, '%d block rule', '%d block rules', 'vantage').format(c.deny);
-			if (c.standard && isRouter && c.verdict !== 'ACCEPT')
+			if (c.standard && c.verdict !== 'ACCEPT')
 				base += ' · ' + tr.N_(c.standard, '%d standard rule', '%d standard rules', 'vantage').format(c.standard);
 			if (risky) base += ' · ' + _('Needs attention');
 			return base;
@@ -477,10 +479,10 @@ return view.extend({
 		var renderCell = function(src, destLabel, c, isRouter, isUpstream) {
 			/* never show confirmed red exposure when fw.complex puts the
 			   overview in uncertain mode, or on upstream-only LAN zones */
-			var risky = c.risky && !uncertain && !isUpstream;
+			var risky = c.risky && !c.unsure && !uncertain && !isUpstream;
 			var cls = 'vt-fg-mx-cell';
 			if (c.same) cls += ' is-same';
-			if (c.verdict === 'NONE') cls += ' is-none';
+			if (c.verdict === 'NONE' || c.unsure) cls += ' is-none';
 			else if (risky) cls += ' is-risk';
 			else if (c.verdict === 'ACCEPT') cls += ' is-accept';
 			else if (c.verdict === 'SCOPED') cls += ' is-scoped';
@@ -491,10 +493,11 @@ return view.extend({
 					E('span', { 'class': cls, 'role': 'img', 'title': tip, 'aria-label': tip }, [ '—' ])
 				]);
 			}
-			var label = c.verdict === 'SCOPED' ? scopedLabel(c) : verdictWord(c.verdict);
-			var sub = c.deny ? tr.N_(c.deny, '%d block', '%d blocks', 'vantage').format(c.deny) : '';
+			var label = c.unsure ? '?' : c.verdict === 'SCOPED' ? scopedLabel(c) : verdictWord(c.verdict);
+			var sub = c.unsure ? '' : c.deny ? tr.N_(c.deny, '%d block', '%d blocks', 'vantage').format(c.deny)
+				: (c.standard && c.verdict !== 'ACCEPT') ? tr.N_(c.standard, '%d standard rule', '%d standard rules', 'vantage').format(c.standard) : '';
 			return E('td', { 'class': 'vt-fg-mx-td' }, [
-				E('a', { 'class': cls, 'href': page(c.tab), 'title': tip, 'aria-label': tip }, [
+				E('a', { 'class': cls, 'href': page(c.unsure ? 'zones' : c.tab), 'title': tip, 'aria-label': tip }, [
 					E('span', { 'class': 'vt-fg-mx-val' }, (risky ? [ icon('warn') ] : []).concat([ label ])),
 					sub ? E('span', { 'class': 'vt-fg-mx-sub' }, [ sub ]) : ''
 				])
@@ -536,6 +539,9 @@ return view.extend({
 		if (uncertain)
 			notes.push(E('p', { 'class': 'vt-fg-note' }, [ icon('info'),
 				E('span', {}, [ _('Shown from the configured zones and rules; actual traffic depends on the setup notes above.') ]) ]));
+		if (mx.rows.some(function(r) { return r.router.unsure || r.cells.some(function(c) { return c.unsure; }); }))
+			notes.push(E('p', { 'class': 'vt-fg-note' }, [ icon('info'),
+				E('span', {}, [ _('Cells with “?” depend on the order of zones that share a device: %s.').format(mx.sharing.join(', ')) ]) ]));
 		if (fw.outside.length)
 			notes.push(E('p', { 'class': 'vt-fg-note' }, [ icon('info'),
 				E('span', {}, [ _('Unzoned traffic (%s) is not a row here and uses the default policies.').format(fw.outside.map(function(o) {

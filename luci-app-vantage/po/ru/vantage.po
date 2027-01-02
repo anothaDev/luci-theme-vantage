@@ -618,6 +618,10 @@ msgid "%s to %s: accepted within the same zone"
 msgstr "Из %s в %s: разрешено внутри одной зоны"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: cannot tell, as zones share a device"
+msgstr "Из %s в %s: определить нельзя, так как зоны используют одно устройство"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s to %s: different address families"
 msgstr "Из %s в %s: разные семейства адресов"
 
@@ -994,6 +998,10 @@ msgstr "Пройдите по дому с этим устройством, ос�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
 msgstr "Причина"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Cells with “?” depend on the order of zones that share a device: %s."
+msgstr "Ячейки с «?» зависят от порядка зон, использующих одно устройство: %s."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"

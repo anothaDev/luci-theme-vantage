@@ -564,6 +564,10 @@ msgid "%s to %s: accepted within the same zone"
 msgstr "%s 到 %s：同一区域内接受"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: cannot tell, as zones share a device"
+msgstr "%s 到 %s：无法判断，因为有区域共用同一设备"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "%s to %s: different address families"
 msgstr "%s 到 %s：地址族不同"
 
@@ -938,6 +942,10 @@ msgstr "在此设备上保持本页打开，带着它走遍家中各处。进入
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
 msgstr "原因"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Cells with “?” depend on the order of zones that share a device: %s."
+msgstr "带“?”的单元格取决于共用同一设备的区域的顺序：%s。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"

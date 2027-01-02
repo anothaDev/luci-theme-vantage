@@ -1989,3 +1989,59 @@ test('matrix regressions: wildcard src rules, omitted-dest redirects, family for
 	assert.equal(collect(complexNode, n => /\bvt-fg-mx-cell\b.*\bis-risk\b/.test(n.attrs && n.attrs['class'] || '')).length, 0);
 	assert.match(text(complexNode), /Shown from the configured zones and rules/);
 });
+
+/* Each expectation below is what fw4's ruleset does with the same config. */
+const mxCell = (r, src, dest) => {
+	const row = r.matrix.rows.find(x => x.src === src);
+	return dest === 'router' ? row.router : row.cells.find(c => c.dest === dest);
+};
+const mxZone = (name, policy, opts) => [ 'zone', Object.assign({ name, input: policy, output: 'ACCEPT', forward: policy }, opts) ];
+const DENY = [ 'defaults', { input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' } ];
+const MXWAN = mxZone('wan', 'REJECT', { network: 'wan', masq: '1' });
+const IOT_DEV = Object.assign(iface('iot', '203.0.113.1'), { device: 'br-iot', l3_device: 'br-iot' });
+
+test('matrix: zones that share a device get "?" where the first match decides, not "Reject"', async () => {
+	const list = [ DENY, mxZone('lan', 'ACCEPT', { network: 'lan' }), MXWAN,
+		mxZone('cams', 'REJECT', { device: 'br-lan', subnet: '192.0.2.128/25' }), [ 'forwarding', { src: 'lan', dest: 'wan' } ] ];
+	const r = fw.analyse(cfg(list), [ LAN_DEV, WAN_DEV ]);
+	for (const d of [ 'router', 'lan', 'wan', 'cams' ]) assert.equal(mxCell(r, 'cams', d).unsure, true, 'cams to ' + d);
+	assert.equal(mxCell(r, 'lan', 'cams').unsure, true);
+	/* lan is asked first, and nothing lets wan into either */
+	for (const d of [ 'router', 'lan', 'wan' ]) assert.ok(!mxCell(r, 'lan', d).unsure, 'lan to ' + d);
+	assert.ok(!mxCell(r, 'wan', 'cams').unsure);
+	assert.deepEqual(r.matrix.sharing, [ 'lan', 'cams' ]);
+	assert.match(text(await pageNode(cfg(list), [ LAN_DEV, WAN_DEV ])), /share a device: lan, cams/);
+
+	/* told apart by their subnets, each is sure */
+	const apart = fw.analyse(cfg([ DENY, mxZone('cams', 'REJECT', { device: 'br-lan', subnet: '192.0.2.128/25' }),
+		mxZone('pc', 'ACCEPT', { device: 'br-lan', subnet: '192.0.2.0/25' }), MXWAN ]), [ LAN_DEV, WAN_DEV ]);
+	assert.ok(!apart.matrix.rows.some(row => row.router.unsure || row.cells.some(c => c.unsure)));
+	/* and IPv4 subnets alone make an IPv4 zone */
+	assert.equal(apart.matrix.rows[0].family, 4);
+});
+
+test('matrix: a port forward counts where dest_ip is, and for the zones it is reflected to', () => {
+	const zones = [ DENY, mxZone('lan', 'REJECT', { network: 'lan' }), MXWAN, mxZone('iot', 'REJECT', { network: 'iot' }) ];
+	const devs = [ LAN_DEV, IOT_DEV, WAN_DEV ];
+	const web = opts => [ 'redirect', Object.assign({ name: 'Web', src: 'wan', dest: 'lan', proto: 'tcp', src_dport: '8443', dest_ip: '192.0.2.10', dest_port: '443' }, opts) ];
+	const count = (r, src, dest) => mxCell(r, src, dest).redirects;
+
+	const plain = fw.analyse(cfg(zones.concat([ web() ])), devs);
+	assert.deepEqual([ count(plain, 'wan', 'lan'), count(plain, 'lan', 'lan'), count(plain, 'iot', 'lan') ], [ 1, 1, 0 ]);
+	assert.equal(mxCell(plain, 'lan', 'lan').verdict, 'SCOPED');
+	const named = fw.analyse(cfg(zones.concat([ web({ reflection_zone: [ 'lan', 'iot' ] }) ])), devs);
+	assert.deepEqual([ count(named, 'lan', 'lan'), count(named, 'iot', 'lan') ], [ 1, 1 ]);
+	const off = fw.analyse(cfg(zones.concat([ web({ reflection: '0' }) ])), devs);
+	assert.deepEqual([ count(off, 'wan', 'lan'), count(off, 'lan', 'lan') ], [ 1, 0 ]);
+	/* dest names lan, the address is in iot */
+	const moved = fw.analyse(cfg(zones.concat([ web({ dest_ip: '203.0.113.20' }) ])), devs);
+	assert.deepEqual([ count(moved, 'wan', 'lan'), count(moved, 'wan', 'iot'), count(moved, 'lan', 'iot') ], [ 0, 1, 1 ]);
+});
+
+test('matrix: standard rules show beside "Reject", and a rule for one device counts for its zone alone', async () => {
+	const node = await pageNode(cfg(STOCK), [ LAN_DEV, WAN_DEV ]);
+	assert.match(text(node), /Reject\s*3 standard rules/, 'IPsec and ping6 into the lan');
+	const r = fw.analyse(cfg([ DENY, mxZone('lan', 'REJECT', { network: 'lan' }), MXWAN, mxZone('iot', 'REJECT', { network: 'iot' }),
+		[ 'rule', { name: 'DNS', src: '*', device: 'br-iot', direction: 'in', proto: 'udp', dest_port: '53', target: 'ACCEPT' } ] ]), [ LAN_DEV, IOT_DEV, WAN_DEV ]);
+	assert.deepEqual([ 'lan', 'wan', 'iot' ].map(z => mxCell(r, z, 'router').rules), [ 0, 0, 1 ]);
+});

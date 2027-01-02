@@ -1433,8 +1433,11 @@ percent smaller than the text around it so it looks the same size.
   matrix shows what each zone may reach, the router included: accepted,
   blocked, only by specific rules or port forwards (with their number),
   or one address family only, each cell a link to the tab that decides
-  it, and marked where one of the warnings above applies. Port forwards
-  whose target zone cannot be told are counted below it. It covers only what the
+  it, and marked where one of the warnings above applies. A port forward
+  counts for the zone its address is in, and for the zones it is
+  reflected to; one whose target zone cannot be told is counted below.
+  Where zones share a device and the first match decides, the cell says
+  "?" unless none of them lets more through. It covers only what the
   config says, and says so: with nothing open the headline is "Nothing is
   open in your firewall rules"; ports UPnP opens at run time get a note
   when luci-app-upnp is installed (its menu entry exists), custom rule
