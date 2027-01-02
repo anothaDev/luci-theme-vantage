@@ -1109,7 +1109,7 @@ async function runSuite(driver, baseUrl) {
 				document.querySelector('.vt-drawer-close').click();
 				return result;
 			});
-			assert.match(signal.text, /0 of 3 active peers/);
+			assert.match(signal.text, /0 of 3 other active clients/);
 			assert.ok(signal.overflow <= 1);
 			assert.equal(signal.rows, 1, 'keep the weak signal threshold together with its unit');
 			assert.equal(signal.bidi, 'isolate', 'the sign, number and unit stay together inside right-to-left text');

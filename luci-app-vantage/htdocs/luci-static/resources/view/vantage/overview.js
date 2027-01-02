@@ -737,7 +737,8 @@ function displayedRates(sample, shown) {
 
 /* The collector ages its last report in whole seconds. A slow poll
    can receive that same report again, with a little delivery jitter.
-   Keep one observation time per AP, in browser and chart time. */
+   Keep one observation time per AP, in browser and chart time, and how
+   long the page waits before it asks for another (Low-power router). */
 function apSamples(aps, raw, now, at, previous) {
 	var out = Object.create(null);
 	aps.forEach(function(a) {
@@ -746,7 +747,7 @@ function apSamples(aps, raw, now, at, previous) {
 		/* The local poll may have finished before the collector. */
 		if (!isFinite(t) || t < 0 || t > Date.now()) return;
 		var earliest = typeof raw.collectorAsked === 'number' ? raw.collectorAsked - a.age * 1000 : t;
-		out[a.id] = old && earliest <= old.time + 1000 ? old : { time: t, chart: at - (now - t) };
+		out[a.id] = old && earliest <= old.time + 1000 ? old : { time: t, chart: at - (now - t), keep: lowPower() ? LOW_SLOW_MS : 0 };
 	});
 	return out;
 }
@@ -3089,7 +3090,7 @@ return view.extend(Object.assign({
 			this.m.wired ? [] : [ clients === 1 ? _('1 local Wi-Fi client') : _('%d local Wi-Fi clients').format(clients) ]);
 		var reports = this.st.signals;
 		if (this.collectorPerm && reports && reports.reporting < reports.total)
-			parts.push(_('%d of %d APs reporting').format(reports.reporting, reports.total));
+			parts.push(_('%d of %d access points reporting').format(reports.reporting, reports.total));
 		var host = d.hostname && d.hostname !== d.model ? parts.indexOf(d.hostname) : -1;
 		if (host < 0) txt(this.el.subline, parts.join('  ·  '));
 		else patch(this.el.subline, parts.reduce(function(out, p, i) { return out.concat(i ? [ '  ·  ' ] : [], [ i === host ? kit.sens(p) : p ]); }, []));

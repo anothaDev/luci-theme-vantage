@@ -128,12 +128,8 @@ msgstr "%d von %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "%d of %d APs reporting"
+msgid "%d of %d access points reporting"
 msgstr "%d von %d Zugangspunkten melden Daten"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "%d of %d active peers below %s"
-msgstr "%d von %d anderen aktiven Clients unter %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
@@ -142,6 +138,10 @@ msgstr "%d von %d Spalten"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d of %d connected"
 msgstr "%d von %d verbunden"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d other active clients below %s"
+msgstr "%d von %d anderen aktiven Clients unter %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d older devices (Wi-Fi 4 or earlier) slow airtime"
@@ -759,7 +759,7 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "Mindestens %d Wechsel zwischen gekoppelten Zugangspunkten in den letzten 5 Minuten."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "At least two active peers with signal readings are needed."
+msgid "At least two other active clients with signal readings are needed."
 msgstr "Für den Vergleich sind mindestens zwei weitere aktive Clients mit Signalwerten nötig."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1839,10 +1839,6 @@ msgstr "Mbit/s"
 msgid "Measured links were idle"
 msgstr "Die gemessenen Verbindungen waren inaktiv"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Measured peers · %d"
-msgstr "Andere Clients mit Messwert · %d"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "Messung läuft bis zur nächsten Abfrage"
@@ -1854,6 +1850,11 @@ msgstr "Messung läuft…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "Medienserver"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Median of other clients"
+msgstr "Median der anderen Clients"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Median signal over %s"
@@ -2305,7 +2306,7 @@ msgstr[1] "Nur üblicher Netzwerkbetrieb (Ping, DHCP-Verlängerungen und Ähnlic
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Only this client has weak signal in the measured group. Try a walk test."
-msgstr "Nur dieser Client hat in der Messgruppe ein schwaches Signal. Versuche einen Rundgang."
+msgstr "Nur dieser Client hat in der Messgruppe ein schwaches Signal. Versuchen Sie einen Rundgang."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
@@ -2339,6 +2340,10 @@ msgstr "Die Option %s in den allgemeinen Einstellungen hat einen Wert, den firew
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Other access points"
 msgstr "Weitere Zugangspunkte"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Other clients measured · %d"
+msgstr "Andere Clients mit Messwert · %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Oven"
@@ -2382,11 +2387,6 @@ msgstr "Für %s pausiert, während kein Dashboard geöffnet war"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "Im Hintergrund pausiert"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgctxt "vantage"
-msgid "Peer median"
-msgstr "Median der anderen Clients"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2656,7 +2656,7 @@ msgid "SSH (port 22)"
 msgstr "SSH (Port 22)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Same AP and wireless interface"
+msgid "Same access point and wireless interface"
 msgstr "Gleicher Zugangspunkt und gleiche WLAN-Schnittstelle"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2708,7 +2708,7 @@ msgstr "Zu prüfende Einstellungen"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Several clients have weak signal. Check coverage here."
-msgstr "Mehrere Clients haben ein schwaches Signal. Prüfe hier die WLAN-Abdeckung."
+msgstr "Mehrere Clients haben ein schwaches Signal. Prüfen Sie hier die WLAN-Abdeckung."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Shared by %d devices"
@@ -3330,7 +3330,7 @@ msgstr "Laufzeit"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Use this device to generate traffic, then check again."
-msgstr "Erzeuge Datenverkehr auf diesem Gerät und prüfe dann erneut."
+msgstr "Erzeugen Sie Datenverkehr auf diesem Gerät und prüfen Sie dann erneut."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -4093,9 +4093,6 @@ msgstr "Zonen %s und %s, wenn sie sich ein Gerät teilen"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d min"
-
-#~ msgid "Throughput per link; arrow keys read the values over time"
-#~ msgstr "Durchsatz je Verbindung; mit den Pfeiltasten lassen sich die Werte im Zeitverlauf ablesen"
 
 #~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
 #~ msgstr "Vantage-Dashboard: Nur Lesezugriff auf den Status des Geräts, des Uplinks, der Funkmodule und Stationen (WLAN-Konfiguration ohne Schlüssel über luci.vantage wireless), Temperatursensoren (luci.vantage thermal), die Ursache der letzten in /sys/fs/pstore gespeicherten Kernel-Abstürze (luci.vantage crash: Art, Grund der Kernel-Panik, Funktion und Modul, niemals das Protokoll), die von Bridges erkannten kabelgebundenen Geräte und in Netzen ohne Bridge die Geräte der Nachbartabelle des Kernels (luci.vantage wired: MAC, Port oder Gerät, letzte Aktivität und Switch-Ports des Port-VLANs), den Verbindungsstatus dieser Switch-Ports (luci getSwconfigPortState), die vom Kernel gewählte Standardroute ins Internet (luci.vantage routes: Adressfamilie, Gerät und Metrik, keine Gateways), den Ausführungsstatus freigegebener Proxy-Suiten (luci.vantage proxies: nur ID und Ausführungsstatus, niemals Befehlsargumente, Umgebung oder andere Dienste), den Rauschpegel jedes Funkmoduls (luci.vantage survey: Kanaldaten über nl80211), bei Qualcomm-Funkmodulen mit qcawificfg80211 die Byte- und Paketzähler der Stationen (luci.vantage stations: eine nl80211-Abfrage pro Station) sowie die Bytezähler der Switch-Ports (luci.vantage.ports counters: startet bei installiertem ethtool für jeden lokalen DSA-Port ethtool -S oder liest bei älteren Switches mit swconfig die Zähler des WAN-Ports)"

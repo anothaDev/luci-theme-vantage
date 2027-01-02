@@ -722,14 +722,17 @@ percent smaller than the text around it so it looks the same size.
 - **Compare signal** (#418). In a Wi-Fi client's details, compare its
   median signal with the median of other active clients on the same
   radio, across up to one minute of readings from the current page.
-  Each peer contributes one median. The count below −75 dBm uses the
+  Each of them contributes one median. The count below −75 dBm uses the
   same threshold as Signal. A local station needs activity within
   ten seconds or, if its idle time is unknown, measured traffic.
-  A paired AP identifies the wireless interface, so peers must be on
-  that same interface and AP and have measured traffic. Repeated AP
-  reports count once. The comparison explains when a report is stale
-  or incomplete, a link is ambiguous or fewer than two peers qualify.
-  Incomplete AP coverage also appears beside local health.
+  A paired access point identifies the wireless interface, so the others
+  must be on that same interface and access point and have measured
+  traffic. Repeated reports of an access point count once. A report is
+  current for 25 s after it was made, with Low-power router for the 30 s
+  until the page asks again as well. The comparison explains when a
+  report is stale or incomplete, a link is ambiguous or fewer than two
+  others qualify. Incomplete coverage of the access points also appears
+  beside local health.
 - **Wi-Fi walk test** (#306, `walk.js`). LuCI loads the module on first
   use, including a direct link or a client drawer with a saved walk in
   this tab. Loading the module starts no measurement. The test is a view

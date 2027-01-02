@@ -140,12 +140,8 @@ msgstr "%d из %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "%d of %d APs reporting"
+msgid "%d of %d access points reporting"
 msgstr "Данные получены от %d из %d точек доступа"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "%d of %d active peers below %s"
-msgstr "У %d из %d других активных клиентов сигнал ниже %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
@@ -154,6 +150,10 @@ msgstr "%d из %d столбцов"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d of %d connected"
 msgstr "Подключено: %d из %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d other active clients below %s"
+msgstr "У %d из %d других активных клиентов сигнал ниже %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d older devices (Wi-Fi 4 or earlier) slow airtime"
@@ -781,7 +781,7 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "Не менее %d переходов между сопряжёнными точками доступа за последние 5 минут."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "At least two active peers with signal readings are needed."
+msgid "At least two other active clients with signal readings are needed."
 msgstr "Для сравнения нужны данные об уровне сигнала как минимум двух других активных клиентов."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1864,10 +1864,6 @@ msgstr "Мбит/с"
 msgid "Measured links were idle"
 msgstr "На измеренных соединениях не было трафика"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Measured peers · %d"
-msgstr "Другие клиенты с данными · %d"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "Измерение при следующем опросе"
@@ -1879,6 +1875,11 @@ msgstr "Измерение…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "Медиасервер"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Median of other clients"
+msgstr "Медиана других клиентов"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Median signal over %s"
@@ -2367,6 +2368,10 @@ msgid "Other access points"
 msgstr "Другие точки доступа"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Other clients measured · %d"
+msgstr "Другие клиенты с данными · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Oven"
 msgstr "Духовой шкаф"
 
@@ -2408,11 +2413,6 @@ msgstr "Приостановлено на %s, пока панель не был�
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "Приостановлено, пока скрыто"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgctxt "vantage"
-msgid "Peer median"
-msgstr "Медиана других клиентов"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2682,7 +2682,7 @@ msgid "SSH (port 22)"
 msgstr "SSH (порт 22)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Same AP and wireless interface"
+msgid "Same access point and wireless interface"
 msgstr "Та же точка доступа и тот же интерфейс Wi-Fi"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -4121,9 +4121,6 @@ msgstr "зоны %s и %s, если у них общее устройство"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d мин"
-
-#~ msgid "Throughput per link; arrow keys read the values over time"
-#~ msgstr "Пропускная способность по каналам; клавиши со стрелками читают значения во времени"
 
 #~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
 #~ msgstr "Панель Vantage: только чтение состояния устройства, внешнего подключения, радиомодулей и станций (настройки Wi-Fi без ключей через luci.vantage wireless), датчиков температуры (luci.vantage thermal), причин последних сбоев ядра в /sys/fs/pstore (luci.vantage crash: тип, причина паники, функция и модуль, без самого журнала), проводных узлов, обнаруженных мостами, а в сетях без моста — узлов из таблицы соседей ядра (luci.vantage wired: MAC, порт или устройство, время последней активности и порты коммутатора в VLAN данного порта), состояния соединений этих портов (luci getSwconfigPortState), выбранного ядром маршрута по умолчанию в Интернет (luci.vantage routes: семейство адресов, устройство и метрика, без шлюзов), состояния разрешённых прокси-пакетов (luci.vantage proxies: только идентификатор и признак работы, без аргументов команд, переменных среды и других служб), уровня шума каждого радиомодуля (luci.vantage survey: данные о каналах через nl80211), счётчиков байтов и пакетов станций на радиомодулях Qualcomm с qcawificfg80211 (luci.vantage stations: один запрос nl80211 на станцию) и счётчиков байтов портов микросхемы коммутатора (luci.vantage.ports counters: запуск ethtool -S для каждого локального порта DSA при наличии ethtool или чтение счётчиков порта WAN старого коммутатора через swconfig)"

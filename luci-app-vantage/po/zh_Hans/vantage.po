@@ -118,12 +118,8 @@ msgstr "%d/%d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "%d of %d APs reporting"
+msgid "%d of %d access points reporting"
 msgstr "已上报的接入点 · %d/%d"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "%d of %d active peers below %s"
-msgstr "其他活跃客户端中有 %d/%d 的信号低于 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
@@ -132,6 +128,10 @@ msgstr "%d/%d 列"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d of %d connected"
 msgstr "%d/%d 已连接"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d other active clients below %s"
+msgstr "其他活跃客户端中有 %d/%d 的信号低于 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d older devices (Wi-Fi 4 or earlier) slow airtime"
@@ -739,7 +739,7 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "过去 5 分钟内在已配对的接入点之间至少切换 %d 次。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "At least two active peers with signal readings are needed."
+msgid "At least two other active clients with signal readings are needed."
 msgstr "需要至少两台其他活跃客户端的信号读数才能比较。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1816,10 +1816,6 @@ msgstr "Mbit/s"
 msgid "Measured links were idle"
 msgstr "测得的链路均为空闲"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Measured peers · %d"
-msgstr "有读数的其他客户端 · %d"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "下次轮询中测量"
@@ -1831,6 +1827,11 @@ msgstr "测量中…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "媒体服务器"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Median of other clients"
+msgstr "其他客户端的中位数"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Median signal over %s"
@@ -2317,6 +2318,10 @@ msgid "Other access points"
 msgstr "其他接入点"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Other clients measured · %d"
+msgstr "有读数的其他客户端 · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Oven"
 msgstr "烤箱"
 
@@ -2358,11 +2363,6 @@ msgstr "没有打开仪表盘时已暂停 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "页面隐藏时暂停"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgctxt "vantage"
-msgid "Peer median"
-msgstr "其他客户端的中位数"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2632,7 +2632,7 @@ msgid "SSH (port 22)"
 msgstr "SSH（端口 22）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Same AP and wireless interface"
+msgid "Same access point and wireless interface"
 msgstr "相同接入点和无线接口"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -4067,9 +4067,6 @@ msgstr "区域 %s 和 %s（若两者共用设备）"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "−%d min"
 msgstr "−%d 分钟"
-
-#~ msgid "Throughput per link; arrow keys read the values over time"
-#~ msgstr "每条链路的吞吐量；方向键可查看历史值"
 
 #~ msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet (luci.vantage routes: family, device and metric, no gateways), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
 #~ msgstr "Vantage 仪表盘：只读访问设备、上行链路、无线电和终端的状态（通过 luci.vantage wireless 读取不含密钥的无线配置）、温度传感器（luci.vantage thermal）、保存在 /sys/fs/pstore 中的最近几次内核崩溃的原因（luci.vantage crash：类型、崩溃原因、函数和模块，不读取日志）、网桥学习到的有线主机以及无网桥网络中内核邻居表内的主机（luci.vantage wired：MAC、端口或设备、最后活动时间以及端口所在 VLAN 包含的交换机端口）、这些交换机端口的链路状态（luci getSwconfigPortState）、内核访问互联网使用的默认路由（luci.vantage routes：地址族、设备和跃点数，不含网关）、白名单代理套件的运行状态（luci.vantage proxies：仅含 ID 和运行布尔值，不含命令行参数、环境变量或其他服务）、各无线电的底噪（luci.vantage survey：通过 nl80211 读取信道调查数据）、高通 qcawificfg80211 无线电上各终端的字节和数据包计数器（luci.vantage stations：每个终端一次 nl80211 请求），以及交换芯片的端口字节计数器（luci.vantage.ports counters：安装了 ethtool 时对本机每个 DSA 端口运行 ethtool -S，或用 swconfig 读取旧式交换机的 WAN 端口计数器）"
