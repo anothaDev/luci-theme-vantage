@@ -1960,7 +1960,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-probe .vt-kvs .vt-kv { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5rem; }
 .vt-app .vt-compare-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; align-items: baseline; margin-top: .625rem; font-size: var(--vt-fs-sm); }
 .vt-app .vt-compare-row .vt-bar { grid-column: 1 / -1; }
-.vt-app .vt-dbm { white-space: nowrap; }
+.vt-app .vt-dbm { white-space: nowrap; unicode-bidi: isolate; direction: ltr; }
 .vt-app .vt-compare-count { margin: .875rem 0 0; font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-rename-slot:empty { display: none; }
 .vt-app .vt-banner { display: flex; align-items: center; gap: .5rem; padding: .5rem .625rem; border-radius: var(--vt-r-sm); font-size: var(--vt-fs-sm); }

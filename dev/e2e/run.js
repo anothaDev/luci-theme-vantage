@@ -1102,13 +1102,15 @@ async function runSuite(driver, baseUrl) {
 				const panel = document.querySelector('.vt-comparison');
 				const threshold = panel.querySelector('.vt-compare-count .vt-tn');
 				const result = { text: panel.textContent, overflow: panel.scrollWidth - panel.clientWidth,
-					rows: threshold.getClientRects().length, height: document.querySelector('[data-tool="compare"]').getBoundingClientRect().height };
+					rows: threshold.getClientRects().length, bidi: getComputedStyle(threshold).unicodeBidi,
+					height: document.querySelector('[data-tool="compare"]').getBoundingClientRect().height };
 				document.querySelector('.vt-drawer-close').click();
 				return result;
 			});
 			assert.match(signal.text, /0 of 3 active peers/);
 			assert.ok(signal.overflow <= 1);
 			assert.equal(signal.rows, 1, 'keep the weak signal threshold together with its unit');
+			assert.equal(signal.bidi, 'isolate', 'the sign, number and unit stay together inside right-to-left text');
 			assert.ok(signal.height >= 44);
 			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
 			assert.deepEqual(page.pageErrors, []);
