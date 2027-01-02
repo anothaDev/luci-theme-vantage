@@ -716,9 +716,10 @@ test('top bar and phone bottom bar are solid on iPhones and iPads, where Safari 
 	const top = themeRules.find(r => r.sel.includes('.vt-topbar') && r.body.includes('sticky'));
 	const bottom = themeRules.find(r => r.sel.includes('.vt-rail') && /max-width: 720px/.test(r.media) && r.body.includes('bottom: 0'));
 	/* every other browser keeps the frosted bars */
-	assert.match(top.body, /background:\s*color-mix\(in srgb, var\(--bg\) \d+%, transparent\);/);
-	assert.match(bottom.body, /background:\s*color-mix\(in srgb, var\(--bg-rail\) \d+%, transparent\);/);
-	for (const r of [ top, bottom ]) assert.match(r.body, /[^-]backdrop-filter:[^;]*blur\([^;]*;\s*-webkit-backdrop-filter:[^;]*blur\(/, r.sel.join(', '));
+	assert.match(top.body, /background:\s*color-mix\(in srgb, var\(--bg\) var\(--glass\), transparent\);/);
+	assert.match(bottom.body, /background:\s*color-mix\(in srgb, var\(--bg-rail\) var\(--glass\), transparent\);/);
+	for (const r of [ top, bottom ]) assert.match(r.body, /[^-]backdrop-filter:\s*var\(--glass-blur\);\s*-webkit-backdrop-filter:\s*var\(--glass-blur\);/, r.sel.join(', '));
+	assert.match(themeCss, /--glass: [1-9]\d%; --glass-blur: blur\(/, 'translucent over a blur');
 	/* only WebKit on iOS and iPadOS knows -webkit-touch-callout */
 	const ios = [ ...themeCss.matchAll(/@supports \(-webkit-touch-callout: none\) \{\s*([^{}]+?)\s*\{([^{}]*)\}\s*\}/g) ];
 	assert.equal([ ...themeCss.matchAll(/@supports \(-webkit-touch-callout/g) ].length, 2, 'the two bars, nothing else');
@@ -898,4 +899,66 @@ test('Proton2025 Temperature (#387): chart SVG, controls and cards are scoped to
 	}
 	assert.ok(own.some(r => r.sel.some(s => /proton-temp-chart-bg/.test(s) && /proton-temp-hover-layer/.test(s)) && /fill:\s*transparent/.test(r.body)));
 	assert.ok(own.some(r => r.sel.some(s => /proton-temp-grid-line/.test(s)) && /stroke:\s*var\(--v-chart-grid\)/.test(r.body)));
+});
+
+test('edges and glass only add: state colours, accent tabs and opaque lists stay (#42, #112), and a Low-power router or a device that asks for less transparency gets none of it', () => {
+	const appCss = stripComments(read('luci-app-vantage/htdocs/luci-static/resources/vantage/app.css'));
+	const appRules = rules(appCss);
+	/* the edge is part of the shadow, so no border or fill makes room for it, and
+	   every surface has it: cards, and all that floats (menus, panels, dialogs) */
+	for (const name of [ '--v-shadow', '--v-shadow-raise', '--shadow-pop' ]) {
+		const values = [ ...themeCss.matchAll(new RegExp('\\s' + name + ':([^;]*);', 'g')) ].map(m => m[1].trim());
+		assert.equal(values.length, 2, name + ': light and dark');
+		for (const v of values) assert.match(v, /^inset 0 1px 0 var\(--edge\), /, name);
+	}
+	/* a check that needs attention: tinted fill, tinted border, and the edge on top of both */
+	for (const [ level, token ] of [ [ 'warn', '--vt-warn' ], [ 'err', '--vt-err' ] ]) {
+		const rule = appRules.find(r => r.sel.join() === '.vt-app .vt-chip-' + level);
+		assert.match(rule.body, new RegExp('background:\\s*color-mix\\([^;]*var\\(' + token + '\\)'), level + ': fill');
+		assert.match(rule.body, new RegExp('border-color:\\s*color-mix\\([^;]*var\\(' + token + '\\)'), level + ': border');
+	}
+	assert.match(appCss, /\.vt-app :is\(\.vt-chip-warn, \.vt-chip-err\) \{ box-shadow: inset 0 1px 0 [^;]*var\(--vt-cc\)[^;]*, var\(--vt-shadow\); \}/);
+	/* the selected tab in the accent (#42) */
+	assert.equal([ ...themeCss.matchAll(/--seg-on-ring:\s*inset 0 0 0 1px var\(--accent-line\);/g) ].length, 1);
+	assert.match(themeCss, /\.cbi-tabmenu > li\.cbi-tab > a,[^{]*\{ background-color: var\(--seg-on\); color: var\(--accent-text\);/);
+	/* a list that opens over a dialog is opaque (#112) */
+	assert.match(themeRules.find(r => r.sel.join() === '.cbi-dropdown[open] > ul.dropdown' && /background/.test(r.body)).body, /background:\s*var\(--s2\);/);
+	/* glass is one set of tokens with one switch: solid by default, never on a
+	   Low-power router, and off where the device asks for less transparency */
+	assert.match(themeCss, /--glass: 100%;\s*--glass-blur: none;\s*--pane: var\(--s1\);\s*--pane-foot: var\(--s2\);/);
+	const on = themeCss.slice(themeCss.search(/@supports \(backdrop-filter: blur\(1px\)\)/)), less = on.slice(on.indexOf('@media (prefers-reduced-transparency: reduce)'));
+	assert.match(on, /^[^{]*\{\s*html:not\(\[data-vt-power="low"\]\) \{\s*--glass: 90%; --glass-blur: blur\(\.25rem\) saturate\(1\.3\); --scrim: rgba\(20, 23, 26, \.34\);\s*--pane: color-mix\(in srgb, var\(--s2\) var\(--glass\), transparent\); --pane-foot: color-mix\(in srgb, var\(--s2\) 50%, transparent\);\s*\}\s*html\[data-darkmode="true"\]:not\(\[data-vt-power="low"\]\) \{ --scrim: rgba\(0, 0, 0, \.4\); --pane: color-mix\(in srgb, var\(--s1\) var\(--glass\), transparent\); \}\s*\}/);
+	/* asked for less, it is back to the solid values, the darker scrim with them */
+	const [ light, dark ] = [ ...themeCss.matchAll(/^\t--scrim: ([^;]+);/gm) ].map(m => m[1]);
+	assert.ok(light && dark);
+	assert.ok(less.replace(/\s+/g, ' ').startsWith('@media (prefers-reduced-transparency: reduce) { html:not([data-vt-power="low"]) { --glass: 100%; --glass-blur: none; --scrim: ' + light + '; --pane: var(--s1); --pane-foot: var(--s2); } html[data-darkmode="true"]:not([data-vt-power="low"]) { --scrim: ' + dark + '; } }'));
+	assert.match(themeRules.find(r => /var\(--glow\)/.test(r.body)).sel.join(), /^html:not\(\[data-vt-power="low"\]/);
+	/* no surface has a recipe of its own */
+	for (const r of [ ...themeRules, ...appRules ])
+		for (const m of r.body.matchAll(/[^-]backdrop-filter:\s*([^;]+);/g))
+			assert.match(m[1], /^(none|var\(--(vt-)?glass-blur\))$/, r.sel.join());
+	/* what dims the page is glass: the dialog, the search, a phone's sheets, the dashboard's drawer */
+	assert.match(themeRules.find(r => r.sel.join() === '#modal_overlay > .modal').body, /background:\s*var\(--pane\);/);
+	assert.match(themeRules.find(r => r.sel.join() === '.vt-pal').body, /background:\s*var\(--pane\);/);
+	assert.match(themeRules.find(r => r.sel.join() === '.vt-flyout' && /max-width: 720px/.test(r.media)).body, /--fly:\s*var\(--pane\);/);
+	assert.match(appRules.find(r => r.sel.join() === '.vt-app .vt-drawer').body, /background:\s*var\(--vt-pane\);/);
+	for (const r of [ themeRules.find(r => r.sel.join() === '.vt-scrim'), appRules.find(r => r.sel.join() === '.vt-app .vt-drawer-back') ])
+		assert.match(r.body, /[^-]backdrop-filter:\s*var\(--(vt-)?glass-blur\);/, r.sel.join());
+	/* a dialog's blur is not on the overlay itself: it would hold fixed elements and scroll away with a long dialog */
+	assert.ok(themeRules.some(r => /#modal_overlay, \.vt-pal-overlay\)::before$/.test(r.sel.join(', ')) && /var\(--glass-blur\)/.test(r.body)));
+});
+
+test('one scale of corners: no surface has a size of its own, and a segment follows its track', () => {
+	const appCss = stripComments(read('luci-app-vantage/htdocs/luci-static/resources/vantage/app.css'));
+	/* a token, a pill, a dot, a hairline's end; the app's tokens may carry a fallback for other themes */
+	const part = /^(0|1px|50%|999px|inherit|var\(--(r|v-r|vt-r)(-[a-z]+)?(, [\d.]+rem)?\)|calc\(var\(--(vt-)?r-seg\) \+ \.1875rem\)|calc\(var\(--r-lg\) - 1px\))$/;
+	for (const [ name, list ] of [ [ 'theme', themeRules ], [ 'app', rules(appCss) ] ])
+		for (const r of list)
+			for (const m of r.body.matchAll(/border-radius:\s*([^;]+)/g)) {
+				if (/\.vt-fdot$/.test(r.sel.join())) continue;   /* the round caps of a dash */
+				for (const v of m[1].replace(/\s*!important/, '').trim().match(/(?:[^\s()]|\((?:[^()]|\([^()]*\))*\))+/g))
+					assert.match(v, part, name + ': ' + r.sel.join(', '));
+			}
+	/* the drawn segment (2px) and its 3px border are the track's 5px */
+	assert.match(themeCss, /--r-xs: \.125rem;[^}]*--r-lg: \.3125rem;[^}]*--r-seg: var\(--r-xs\);/);
 });

@@ -127,7 +127,7 @@ const appBody = sel => appRules.filter(r => r.sel === sel).map(r => r.body).join
 test('the shared contract names the roles, and the app reads each of them', () => {
 	const roles = [ '--v-accent-text', '--v-accent-line', '--v-accent-fill', '--v-accent-fill-ink', '--v-ok-text', '--v-warn-text',
 		'--v-err-text', '--v-info-text', '--v-focus', '--v-scrim', '--v-seg-bg', '--v-seg-on', '--v-seg-on-ring', '--v-hover',
-		'--v-meter', '--v-card-px', '--v-card-py', '--v-shadow-raise', '--v-r-xs', '--v-r-xl',
+		'--v-meter', '--v-card-px', '--v-card-py', '--v-shadow-raise', '--v-r-xs', '--v-r-xl', '--v-r-seg', '--v-edge', '--v-pane', '--v-glass-blur',
 		'--v-sp-0-5', '--v-sp-1', '--v-sp-1-5', '--v-sp-2', '--v-sp-3', '--v-sp-4', '--v-sp-5', '--v-sp-6', '--v-sp-8',
 		'--v-fw-regular', '--v-fw-medium', '--v-fw-semibold', '--v-fw-bold' ];
 	const read = new Set(uses.map(u => u.name));

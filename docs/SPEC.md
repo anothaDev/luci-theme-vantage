@@ -531,6 +531,33 @@ An inline `font-family: monospace` of a view (Diagnostics' output box,
 many an app's log) is set to the same font.
 The dashboard under another theme keeps the system's fixed-width font.
 
+Edges, corners and glass follow one rule each, for the theme and the
+dashboard alike:
+
+- Corners come from one scale (`--r-*`): 2 px bars, 3 px tags and a
+  menu's rows, 4 px controls, menus and boxes inside a card, 5 px cards,
+  panels and dialogs, 6 px large icon tiles. A drawn segment (`--r-seg`)
+  and the 3 px around it are its track's corner.
+- Every card and everything that floats has a line of light along its top
+  (`--edge`), drawn by the shared shadows (`--v-shadow`,
+  `--v-shadow-raise`, `--shadow-pop`); the dashboard's drawer has it on
+  the left, its free edge. It only adds: borders and fills carry state and
+  stay. Where the border has a colour (a health check in amber or red,
+  this device and the access points in the accent) the edge has it too.
+- What dims the page is glass: dialogs, the search, the dashboard's drawer
+  and a phone's sheets blur the page (`--glass-blur`) and let a little of
+  it through (`--pane`), with a lighter `--scrim` than without glass. The
+  top bar, the page actions and a phone's bottom bar are as solid and as
+  blurred (`--glass`). What opens from a control (menus, lists, hints) is
+  solid, in a dialog too (#112).
+- The page has a faint light in its top corners (`--glow`), not on the
+  login page or on OLED's black.
+
+On a Low-power router the glow, the blur and the transparency are off;
+where the device asks for less transparency, or the browser has no
+`backdrop-filter`, blur and transparency are. That is one switch, the
+glass tokens. Under another theme the dashboard has no edge and no glass.
+
 One type scale for the theme and the dashboard: 10.5 / 12 / 13 / 14 /
 16 / 20 / 24 px at the browser's default text size of 16 px (`--fs-*`,
 shared as `--v-fs-*`), in rem, as every length of the theme's and the
