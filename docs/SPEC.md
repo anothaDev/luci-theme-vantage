@@ -2845,8 +2845,9 @@ measured on few devices so far.
   calls only then, with the slow part of each poll, in a request of its
   own that no poll waits for: its answer is the next poll's (one call at
   a time). Once the dashboard has a model, both polling paths skip traffic
-  reads while no shared host can use them. A returning host needs two
-  fresh samples. With Client rates every 2 s (section 4, Client rates) the
+  reads while nothing on the page can use them: no host on a shared port,
+  and no client's details open, which show its connections. A returning
+  host needs two fresh samples. With Client rates every 2 s (section 4, Client rates) the
   client lane asks too, at each of its steps, where the plugin's last
   answer says it reads faster than the poll asks, and an answer is
   taken in and painted when it comes (one left from before, by the lane

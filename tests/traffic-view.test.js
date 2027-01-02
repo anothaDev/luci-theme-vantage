@@ -443,3 +443,17 @@ test('traffic view: no consumer skips both polling paths and clears a previous r
 	await c.self.fetch();
 	assert.equal(c.asked, 1, 'a shared host appeared');
 }));
+
+test('traffic view: an open client\'s details ask too, for its connections, and closing them ends it', async () => polls(true, async c => {
+	c.self.m = { wiredHosts: [], uplinks: [] };
+	c.self.st = { trafficPrev: {}, trafficRates: {}, traffic: null };
+	c.self.ui = { drawer: { kind: 'client', id: '00:00:5E:00:53:10' } };
+	await c.self.fetch();
+	assert.equal(c.asked, 1, 'no host on a shared port, but its details are open');
+	c.self.ui.drawer = { kind: 'radio', id: 'radio0' };
+	for (let i = 0; i < 6; i++) { c.t += 5000; await c.self.fetch(); }
+	assert.equal(c.asked, 1, 'a radio\'s details have no use for it');
+	c.self.ui.drawer = null;
+	for (let i = 0; i < 6; i++) { c.t += 5000; await c.self.fetch(); }
+	assert.equal(c.asked, 1);
+}));

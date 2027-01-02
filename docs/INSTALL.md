@@ -1527,8 +1527,8 @@ Then reload the page. To remove Vantage entirely, see
   experimental) reads the router's connection table and neighbour tables,
   in a process rpcd runs for it, and writes nothing but its counters'
   state in `/var/run/vantage-traffic`, readable by root alone. Its answer
-  holds a MAC address and byte counts per device, never the addresses
-  they talk to; the state also keeps each connection's addresses and
+  holds a MAC address, byte counts and the number of connections per
+  device, never the addresses they talk to; the state also keeps each connection's addresses and
   ports, as the kernel's own table does. It is a permission of
   its own (`luci-app-vantage-traffic`), since it shows how much each
   device sends and receives. See

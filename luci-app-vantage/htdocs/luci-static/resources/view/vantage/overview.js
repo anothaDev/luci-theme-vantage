@@ -1398,7 +1398,7 @@ return view.extend(Object.assign({
 	takeTraffic: function(slow) {
 		var self = this, got = this.trafficGot, now = Date.now();
 		this.trafficGot = undefined;
-		if (this.m && !(this.m.wiredHosts || []).some(this.trafficApplies, this)) {
+		if (this.m && !this.trafficWanted()) {
 			/* Don't average an idle interval into the first rate on return. */
 			if (this.st) this.st.traffic = this.st.trafficRates = this.st.trafficPrev = this.st.trafficAt = null;
 			return undefined;
@@ -1406,6 +1406,13 @@ return view.extend(Object.assign({
 		if (slow && this.canTraffic && !this.trafficCall && !(now < this.trafficNext))
 			this.trafficCall = callTraffic().then(null, function(e) { return self.trafficFailed(e); }).then(function(v) { self.trafficGot = v; self.trafficCall = null; self.trafficCame(); });
 		return got;
+	},
+
+	/* whether anything on the page can use an answer: a host's rate
+	   through this router, or a client's details (its connections) */
+	trafficWanted: function() {
+		var d = this.ui && this.ui.drawer;
+		return !!(d && d.kind === 'client') || (this.m.wiredHosts || []).some(this.trafficApplies, this);
 	},
 
 	/* an answer, where Client rates is every 2 s (and Low-power router
