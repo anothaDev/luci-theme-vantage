@@ -20,6 +20,7 @@ var PAGES = {
 var RESTART_S = 86400;
 
 var WEAK_DBM = -75;
+var PORT_COUNTS = [ 'rx_errors', 'tx_errors', 'rx_dropped', 'tx_dropped', 'collisions' ];
 
 function num(v) { v = +v; return isFinite(v) ? v : 0; }
 function finite(v) { return typeof v === 'number' && isFinite(v); }
@@ -38,6 +39,56 @@ return baseclass.extend({
 	PAGES: PAGES,
 	WEAK_DBM: WEAK_DBM,
 	explainUnreliable: explainBad,
+
+	/* Only the open port has a baseline. The lifetime totals on the
+	   tile fill absent counters with zero, so read the original fields.
+	   A change of source or available fields starts one new interval
+	   for the whole group. Never join two sides of a counter reset. */
+	portWatch: function(prev, p, raw, gap) {
+		var gapState = { reset: true, after: raw && raw.at, delta: null, changes: null };
+		if (!p || !raw || raw.lost || !finite(raw.at)) return gapState;
+		var dev = !p.sw && own(raw.devs, p.dev) && raw.devs[p.dev] || {};
+		var stats = dev.statistics || {}, counts = {}, delta = {};
+		var at = raw.at, uptime = raw.info && raw.info.uptime, local = raw.info && raw.info.localtime;
+		var source = JSON.stringify([ p.id, p.kind, dev.ifindex, dev.macaddr, dev.conduit ]);
+		var same = prev && prev.source === source && at > prev.at && at - prev.at <= gap &&
+			!(finite(uptime) && finite(prev.uptime) && uptime < prev.uptime);
+		if (same && !p.sw && finite(local) && local === prev.local) return prev;
+		PORT_COUNTS.forEach(function(k) {
+			var n = stats[k];
+			counts[k] = own(stats, k) && finite(n) && n >= 0 && n <= 9007199254740991 && n % 1 === 0 ? n : null;
+			if (same && ((counts[k] === null) !== (prev.counts[k] === null) || counts[k] < prev.counts[k])) same = false;
+		});
+		if (same && !p.sw) PORT_COUNTS.forEach(function(k) {
+			delta[k] = counts[k] === null ? null : counts[k] - prev.base[k];
+		});
+
+		/* swconfig replies are cached across several full polls. A port
+		   absent from a partial reply has no observation on that tick. */
+		var read = at, link = p.link;
+		if (p.sw) {
+			read = raw.switchRead && raw.switchRead[p.sw.name];
+			/* Ignore reports cached before starting, restarting or resuming. */
+			if (prev && finite(prev.after) && prev.after <= at && read < prev.after) return prev;
+			if (prev && !same && finite(prev.read) && read === prev.read) return gapState;
+			var ports = raw.switchState && raw.switchState[p.sw.name];
+			var row = Array.isArray(ports) && ports.slice(0, 64).filter(function(s) { return s && s.port === p.sw.num; })[0];
+			if (!finite(read) || !row || typeof row.link !== 'boolean') link = null;
+		}
+		var speed = link === false ? 0 : link && p.speed && finite(p.speed.mbps) ? p.speed.mbps : null;
+		var changes = same ? prev.changes : null, change = same ? prev.change : null;
+		if (p.sw && (link == null || (same && read < prev.read))) return gapState;
+		if (same && read > prev.read && link != null && prev.link != null) {
+			changes = changes || 0;
+			if (link !== prev.link || (speed !== null && prev.speed !== null && speed !== prev.speed)) {
+				changes++;
+				change = { from: prev.speed, to: speed };
+			}
+		}
+		return { at: at, local: local, uptime: uptime, source: source, since: same ? prev.since : read,
+			base: same ? prev.base : counts, counts: counts, delta: same && !p.sw ? delta : null,
+			read: read, link: link, speed: speed, changes: changes, change: change, reset: !!(prev && (prev.source || prev.reset) && !same) };
+	},
 
 	/* ------------------------------------------------------------ health */
 

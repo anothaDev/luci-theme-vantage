@@ -210,10 +210,15 @@ var METHODS = {
 		var focusable = function() { return body.querySelectorAll ? Array.prototype.slice.call(body.querySelectorAll('button, a[href], input, select')) : []; };
 		var had = focusable(), at = had.indexOf(document.activeElement);
 		var mac = at >= 0 && had[at].getAttribute ? had[at].getAttribute('data-mac') : null;
+		var tool = at >= 0 && had[at].getAttribute ? had[at].getAttribute('data-tool') : null;
 		dom.content(el.drawerTitle, content.title);
 		dom.content(body, content.body);
 		var now = focusable(), row = mac ? now.filter(function(n) { return n.getAttribute('data-mac') === mac; })[0] : null;
 		if (mac) { if (row) row.focus(); }
+		else if (tool) {
+			var next = now.filter(function(n) { return n.getAttribute('data-tool') === tool; })[0];
+			if (next) next.focus({ preventScroll: true });
+		}
 		else if (at >= 0 && now.length === had.length) now[at].focus();
 	},
 
@@ -734,6 +739,55 @@ var METHODS = {
 		};
 	},
 
+	/* Only ingest and an explicit start take a reading. Repainting a
+	   drawer (e.g. on a name lookup) cannot advance an observation. */
+	sampleDrawer: function() {
+		var d = this.ui && this.ui.drawer;
+		if (!d) return;
+		if (d.watch) {
+			var p = this.m.ports.filter(function(port) { return port.id === d.id; })[0];
+			d.watch = insight.portWatch(d.watch, p, this.lastRaw, kit.gapMs());
+		}
+	},
+
+	watchPort: function(p, d) {
+		var self = this, w = d.watch;
+		function toggle(start) {
+			if (self.ui.drawer !== d) return;
+			d.watch = start ? { after: Date.now() } : null;
+			var age = self.lastRaw && Date.now() - self.lastRaw.at;
+			/* An swconfig result can predate this dashboard poll by many seconds. */
+			if (start && !p.sw && !self.st.interrupted && age >= 0 && age <= kit.gapMs()) self.sampleDrawer();
+			self.paintDrawer();
+			if (start) kit.revealReading(self.el.drawerBody.querySelector('.vt-port-watch'));
+		}
+		var control = E('button', { 'type': 'button', 'class': 'vt-btn', 'data-tool': 'watch',
+			'aria-expanded': w ? 'true' : 'false', 'click': function() { toggle(!w); } },
+			[ icon('pulse'), E('span', {}, [ w ? _('Stop watching', 'vantage') : _('Watch port', 'vantage') ]) ]);
+		var actions = E('div', { 'class': 'vt-tools' }, [ control, w ? E('button', {
+			'type': 'button', 'class': 'vt-btn vt-btn-ghost', 'data-tool': 'restart',
+			'click': function() { toggle(true); }
+		}, [ _('Restart watch', 'vantage') ]) : '' ]);
+		if (!w) return actions;
+		function plus(n) { return n == null ? fmt.DASH : '+' + fmt.count(n); }
+		function speeds(n) { return n === 0 ? _('No link') : n == null ? _('link up') : model.speedLabel({ mbps: n }); }
+		var c = w.delta || {}, change = w.change;
+		var ready = w.delta || w.changes != null;
+		var note = p.sw ? _('This switch reports link changes only.') : _('Brief link changes between polls may be missed. A dash means unavailable.');
+		if (!ready) note = w.reset && w.at != null ? _('New baseline after a reset or gap') : _('Waiting for the next reading');
+		return E('div', { 'class': 'vt-monitor' }, [ actions, this.section(
+			ready ? _('Changes over %s').format(fmt.duration((w.read - w.since) / 1000)) : _('Port watch', 'vantage'), [
+				E('dl', { 'class': 'vt-kvs vt-tn', 'aria-busy': ready ? 'false' : 'true' }, [
+					p.sw ? '' : kv(_('Errors', 'vantage'), _('%s in · %s out').format(plus(c.rx_errors), plus(c.tx_errors))),
+					p.sw ? '' : kv(_('Dropped', 'vantage'), _('%s in · %s out').format(plus(c.rx_dropped), plus(c.tx_dropped))),
+					p.sw ? '' : kv(_('Collisions', 'vantage'), plus(c.collisions)),
+					kv(_('Link changes', 'vantage'), w.changes == null ? fmt.DASH : fmt.count(w.changes)),
+					change ? kv(_('Last change', 'vantage'), speeds(change.from) + ' → ' + speeds(change.to)) : ''
+				]),
+				E('p', { 'class': 'vt-hint' }, [ note ])
+			], 'vt-probe vt-port-watch') ]);
+	},
+
 	/* A port (#196): what its cell of the Ports tile says, in full, the
 	   wired hosts learned on it, and its name: what it leads to, set or
 	   removed here by a login that may name things (startPortRename). id:
@@ -809,6 +863,7 @@ var METHODS = {
 					p && p.sw ? '' : kv(_('Traffic'), r ? (line ? '↓ ' + fmt.bits(r.rx) + ' · ↑ ' + fmt.bits(r.tx) : '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : fmt.DASH),
 					line ? kv(_('Uplink', 'vantage'), p ? p.lines.join(', ') : up.iface) : ''
 				]) ]),
+				p && open && open.kind === 'port' && open.id === id ? this.watchPort(p, open) : '',
 				counted.length ? this.section(_('Counters since boot'), counted.map(function(t) { return E('p', { 'class': 'vt-dline vt-tn' }, [ t ]); })) : '',
 				dev ? this.section(_('Devices on this port'), hosts.length ? [ E('div', { 'class': 'vt-dlist' }, hosts.slice(0, hosts.length - more).map(function(h) {
 					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': h.mac, 'click': function() { self.openDrawer('client', h.mac); } }, [ avatar(h, true), E('span', { 'class': 'vt-dlist-name vt-sens' }, [ h.name ]) ]);

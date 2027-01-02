@@ -763,6 +763,10 @@ msgid "Behind %s, its port %s"
 msgstr "位於 %s 後方，其連接埠 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Brief link changes between polls may be missed. A dash means unavailable."
+msgstr "兩次輪詢之間的短暫連線變化可能無法偵測。橫線表示無可用資料。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
 msgstr "僅依據本頁已知資料在本機產生。不包含位址、SSID、名稱、錯誤詳情與提供者文字；因權限隱藏的資料會標示為無法取得。"
 
@@ -846,6 +850,10 @@ msgid "Ch %d · %d MHz"
 msgstr "頻道 %d · %d MHz"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Changes over %s"
+msgstr "%s 內的變化"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Channel"
 msgstr "頻道"
@@ -888,6 +896,11 @@ msgstr "此無線電上的用戶端"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Close"
 msgstr "關閉"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Collisions"
+msgstr "碰撞"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1163,6 +1176,11 @@ msgstr "增強型開放（OWE）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Error"
+msgstr "錯誤"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Errors"
 msgstr "錯誤"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1589,6 +1607,11 @@ msgid "Last address"
 msgstr "最後位址"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Last change"
+msgstr "上次變化"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Last crash"
 msgstr "上次當機"
 
@@ -1629,6 +1652,11 @@ msgstr "舊版"
 msgctxt "vantage"
 msgid "Link"
 msgstr "連結"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Link changes"
+msgstr "連線變化"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 msgid "Link rate"
@@ -1874,6 +1902,10 @@ msgstr "網路：%s"
 msgctxt "vantage"
 msgid "New"
 msgstr "新增"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "New baseline after a reset or gap"
+msgstr "重設或取樣中斷後已重新建立基準"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "New walk"
@@ -2294,6 +2326,11 @@ msgstr "連接埠名稱"
 msgid "Port total: %s"
 msgstr "連接埠合計：%s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Port watch"
+msgstr "連接埠監測"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ports"
@@ -2456,6 +2493,11 @@ msgstr "重設"
 msgctxt "vantage"
 msgid "Restart"
 msgstr "重新啟動"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Restart watch"
+msgstr "重新開始監測"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Restarted after a crash: %s"
@@ -2707,6 +2749,11 @@ msgstr "站點一旦與任一 SSID 關聯，就會顯示在這裡。"
 msgid "Status"
 msgstr "狀態"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Stop watching"
+msgstr "停止監測"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Storage"
@@ -2943,6 +2990,10 @@ msgstr "此設定超出本概覽的檢查範圍"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "This station is not associated right now."
 msgstr "此站點目前未關聯。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "This switch reports link changes only."
+msgstr "此交換器僅回報連線變化。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "This tab was in the background"
@@ -3303,6 +3354,10 @@ msgid "Waiting for its first report"
 msgstr "正在等待首次回報"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Waiting for the next reading"
+msgstr "等候下一次讀數"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Walk test"
 msgstr "走測"
 
@@ -3318,6 +3373,11 @@ msgstr "警告"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Washing machine"
 msgstr "洗衣機"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Watch port"
+msgstr "監測連接埠"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Watchdog"
