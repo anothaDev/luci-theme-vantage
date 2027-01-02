@@ -8,6 +8,20 @@ msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
+msgid "%d chain"
+msgid_plural "%d chains"
+msgstr[0] ""
+msgstr[1] ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "%d matching rule"
+msgid_plural "%d matching rules"
+msgstr[0] ""
+msgstr[1] ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
 msgid "%d more chain at this hook"
 msgid_plural "%d more chains at this hook"
 msgstr[0] ""
@@ -98,6 +112,11 @@ msgstr ""
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Active"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Active traffic in chain: %.1000mPackets, %.1024mBytes"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
@@ -239,6 +258,11 @@ msgstr ""
 msgid "Checking…"
 msgstr ""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Clear filter"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Client rates"
 msgstr ""
@@ -371,6 +395,11 @@ msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
+msgid "Drops & rejects"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
 msgid "Drops unmatched"
 msgstr ""
 
@@ -423,6 +452,16 @@ msgstr ""
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgctxt "vantage-theme"
 msgid "Filter"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Filter firewall rules"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Filter rules by comment, chain, port, address…"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
@@ -685,6 +724,11 @@ msgctxt "vantage-theme"
 msgid "Match Tags"
 msgstr ""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "Matched only"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Memory"
 msgstr ""
@@ -739,8 +783,18 @@ msgctxt "vantage-theme"
 msgid "Next rule"
 msgstr ""
 
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "No firewall rules match this filter"
+msgstr ""
+
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "No matching pages"
+msgstr ""
+
+#: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
+msgctxt "vantage-theme"
+msgid "No matching rules"
 msgstr ""
 
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
