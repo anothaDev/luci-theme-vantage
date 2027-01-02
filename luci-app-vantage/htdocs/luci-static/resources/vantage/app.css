@@ -1958,6 +1958,10 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-probe { min-width: 0; padding: .875rem; border: 1px solid var(--vt-line); border-radius: var(--vt-r); background: var(--vt-surface-2); overflow-wrap: anywhere; }
 .vt-app .vt-probe .vt-hint { margin: .375rem 0 0; line-height: 1.45; }
 .vt-app .vt-probe .vt-kvs .vt-kv { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5rem; }
+.vt-app .vt-compare-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; align-items: baseline; margin-top: .625rem; font-size: var(--vt-fs-sm); }
+.vt-app .vt-compare-row .vt-bar { grid-column: 1 / -1; }
+.vt-app .vt-dbm { white-space: nowrap; unicode-bidi: isolate; direction: ltr; }
+.vt-app .vt-compare-count { margin: .875rem 0 0; font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-rename-slot:empty { display: none; }
 .vt-app .vt-banner { display: flex; align-items: center; gap: .5rem; padding: .5rem .625rem; border-radius: var(--vt-r-sm); font-size: var(--vt-fs-sm); }
 .vt-app .vt-banner-muted { background: var(--vt-surface-3); color: var(--vt-text-2); }
@@ -1994,6 +1998,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-factors li .vt-tn { width: 1.625rem; flex: none; color: var(--vt-text-2); font-weight: var(--vt-fw-semibold); }
 
 .vt-app .vt-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; }
+.vt-app .vt-client-readings .vt-dcard-sub { text-wrap: balance; }
+.vt-app .vt-client-readings { grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); overflow-wrap: anywhere; }
 .vt-app .vt-dcard { display: flex; flex-direction: column; gap: 1px; padding: .75rem; border-radius: var(--vt-r); background: var(--vt-surface-2); border: 1px solid var(--vt-line); min-width: 0; }
 .vt-app .vt-dcard-label { font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); text-transform: uppercase; letter-spacing: .08em; color: var(--vt-text-3); }
 /* a value too wide for its half of the grid (a rate at a large Text size on a narrow phone) breaks, not spills */

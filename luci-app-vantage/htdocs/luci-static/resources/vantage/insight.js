@@ -24,6 +24,12 @@ var PORT_COUNTS = [ 'rx_errors', 'tx_errors', 'rx_dropped', 'tx_dropped', 'colli
 
 function num(v) { v = +v; return isFinite(v) ? v : 0; }
 function finite(v) { return typeof v === 'number' && isFinite(v); }
+function median(values) {
+	if (!values.length) return null;
+	values.sort(function(a, b) { return a - b; });
+	var i = values.length >> 1;
+	return values.length % 2 ? values[i] : (values[i - 1] + values[i]) / 2;
+}
 function own(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
 function speedLong(mbps) { return mbps >= 1000 ? _('%s Gbit/s').format(mbps / 1000) : _('%s Mbit/s').format(mbps); }
 function rank(level) { return { err: 3, warn: 2, info: 1, ok: 0 }[level] || 0; }
@@ -274,6 +280,33 @@ return baseclass.extend({
 	},
 
 	/* -------------------------------------------------------- experience */
+
+	/* One vote per other active client. Compare medians over the part
+	   of the last minute each shared with this association. A paired AP
+	   identifies a BSS, never assume its whole band is one radio. */
+	compareSignal: function(mac, signals, history) {
+		var runs = signals && signals.runs, me = runs && runs[mac];
+		if (!me || me.skip || me.reason) return { reason: me && me.reason || 'ambiguous', median: null };
+		var since = Math.max(me.since, me.at - 60000), peers = [], excluded = 0;
+		function reading(k, start) {
+			var h = history[k] || [], values = [];
+			for (var i = h.length - 1; i >= 0 && h[i][0] >= start; i--)
+				if (h[i][0] <= me.at && h[i][1] > 0 && h[i][1] <= 120) values.push(-h[i][1]);
+			return median(values);
+		}
+		var mine = reading(mac, since);
+		if (mine == null) return { reason: 'missing', median: null };
+		Object.keys(runs).forEach(function(k) {
+			var r = runs[k];
+			if (k === mac || r.skip || r.group !== me.group || r.band !== me.band) return;
+			var v = r.reason || r.at !== me.at ? null : reading(k, Math.max(r.since, since));
+			if (v == null) excluded++;
+			else peers.push(v);
+		});
+		return { mine: mine, remote: me.remote, span: me.at - since, peers: peers.length, excluded: excluded,
+			reason: peers.length < 2 ? 'few' : null, median: peers.length < 2 ? null : median(peers),
+			weak: peers.filter(function(v) { return v < WEAK_DBM; }).length };
+	},
 
 	/* Per-client experience 0..100 from signal, link rate, delivery
 	   failures and the generation gap to the radio. The explanation is

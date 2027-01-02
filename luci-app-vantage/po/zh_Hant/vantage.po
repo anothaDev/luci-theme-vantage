@@ -114,6 +114,11 @@ msgstr[0] "%d 個月前"
 msgid "%d of %d"
 msgstr "%d/%d"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "%d of %d access points reporting"
+msgstr "已回報的存取點 · %d/%d"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
 msgstr "%d/%d 欄"
@@ -121,6 +126,10 @@ msgstr "%d/%d 欄"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d of %d connected"
 msgstr "%d/%d 已連線"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d other active clients below %s"
+msgstr "其他活躍用戶端中有 %d/%d 的訊號低於 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d older devices (Wi-Fi 4 or earlier) slow airtime"
@@ -728,6 +737,10 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "過去 5 分鐘內在已配對的存取點之間至少切換 %d 次。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least two other active clients with signal readings are needed."
+msgstr "需要至少兩個其他活躍用戶端的訊號讀數才能比較。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "自動"
 
@@ -912,6 +925,11 @@ msgid "Compact, one line each"
 msgstr "精簡，每項一行"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Compare signal"
+msgstr "比較訊號"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Configured gateway"
 msgstr "設定的閘道"
 
@@ -962,6 +980,10 @@ msgstr "複製摘要"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Core %d: %s"
 msgstr "核心 %d：%s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Could not identify a single wireless link for this client."
+msgstr "無法確定此用戶端使用的是哪一條無線連線。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Could not load the walk test."
@@ -1483,6 +1505,10 @@ msgid "Identity"
 msgstr "身分識別"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Idle or unavailable · %d"
+msgstr "閒置或無可用資料 · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "In"
 msgstr "入"
@@ -1633,6 +1659,11 @@ msgstr "上次回報 %s"
 msgid "Last seen"
 msgstr "最後出現"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Latest reading"
+msgstr "最新讀數"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Layout reset"
 msgstr "版面配置已重設"
@@ -1770,6 +1801,15 @@ msgstr "測量中…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "媒體伺服器"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Median of other clients"
+msgstr "其他用戶端的中位數"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Median signal over %s"
+msgstr "%s 內的訊號中位數"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -2206,6 +2246,10 @@ msgid "Only standard housekeeping (ping, DHCP renewals and the like): %d rule"
 msgid_plural "Only standard housekeeping (ping, DHCP renewals and the like): %d rules"
 msgstr[0] "僅有標準的例行規則（ping、DHCP 續租等）：%d 條規則"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Only this client has weak signal in the measured group. Try a walk test."
+msgstr "測得的用戶端中只有此用戶端訊號弱。請嘗試走測。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "Open"
@@ -2238,6 +2282,10 @@ msgstr "一般設定中的選項 %s 的值被 firewall4 拒絕，因此不會載
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Other access points"
 msgstr "其他存取點"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Other clients measured · %d"
+msgstr "有讀數的其他用戶端 · %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Oven"
@@ -2550,6 +2598,14 @@ msgid "SSH (port 22)"
 msgstr "SSH（連接埠 22）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Same access point and wireless interface"
+msgstr "相同的存取點和無線介面"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Same radio"
+msgstr "同一無線電裝置"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Satellite dish"
 msgstr "衛星天線"
 
@@ -2591,6 +2647,10 @@ msgstr "分開顯示"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Settings to check"
 msgstr "待檢查的設定"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Several clients have weak signal. Check coverage here."
+msgstr "多個用戶端訊號弱。請檢查這裡的無線涵蓋範圍。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Shared by %d devices"
@@ -2677,6 +2737,7 @@ msgstr "顯示 %s 的有線裝置"
 msgid "Signal"
 msgstr "訊號"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Signal not reported"
 msgstr "未回報訊號"
@@ -2910,6 +2971,10 @@ msgid "The walk was interrupted"
 msgstr "走測已中斷"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "The wireless report is incomplete or stale."
+msgstr "無線報告不完整或已過期。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Thermostat"
 msgstr "溫控器"
 
@@ -2920,6 +2985,11 @@ msgstr "此存取點"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "This address family is in no zone: the default policies apply."
 msgstr "此位址族系不屬於任何區域：適用預設策略。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "This client"
+msgstr "此用戶端"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -3194,6 +3264,10 @@ msgstr "上游"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Uptime"
 msgstr "上線時間"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Use this device to generate traffic, then check again."
+msgstr "請在此裝置上傳輸資料，再重新檢查。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
