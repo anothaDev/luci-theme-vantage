@@ -824,6 +824,7 @@ msgstr "Zugangspunkte"
 msgid "Active"
 msgstr "Aktiv"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Active connections"
 msgstr "Aktive Verbindungen"
@@ -1564,6 +1565,7 @@ msgstr "Vom Gerät: %s"
 msgid "From network"
 msgstr "Vom Netzwerk"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From part of the connection table: reading all of it took too long"
 msgstr "Nur aus einem Teil der Verbindungstabelle: sie ganz zu lesen dauerte zu lange"
@@ -3953,6 +3955,10 @@ msgstr "beliebige Zone (Standardrichtlinie)"
 msgctxt "vantage-icon"
 msgid "ap"
 msgstr "Zugangspunkt"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "at least %s"
+msgstr "mindestens %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"

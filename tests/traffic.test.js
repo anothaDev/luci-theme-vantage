@@ -342,15 +342,15 @@ test('traffic plugin: counters per MAC, the right way round, as this router coun
 		/* ten minutes without traffic */
 		call(t2, 10000 + 600001),
 		call(t2, 10000 + 605001) ]);
-	/* rx: from the host, tx: to it, as a port's counters */
+	/* rx: from the host, tx: to it, as a port's counters; conns: active conntrack entries in this read */
 	assert.deepEqual(r1.reply.hosts, [
-		{ mac: M1, rx: 1000 + 200 + 100, tx: 5000 + 800 + 50 },
-		{ mac: M2, rx: 3000, tx: 300 },
-		{ mac: M3, rx: 50, tx: 100 }
+		{ mac: M1, rx: 1000 + 200 + 100, tx: 5000 + 800 + 50, conns: 3 },
+		{ mac: M2, rx: 3000, tx: 300, conns: 1 },
+		{ mac: M3, rx: 50, tx: 100, conns: 1 }
 	]);
 	assert.deepEqual([ r1.reply.acct, r1.reply.entries, r1.reply.partial, r1.reply.zeroed ], [ true, 6, false, 0 ]);
-	assert.deepEqual(of(r2, M1), { mac: M1, rx: 1300 + 500, tx: 5850 + 4000 }, 'offloaded since: known again');
-	assert.deepEqual(of(r2, M2), { mac: M2, rx: 3000 + 1000 + 10, tx: 300 + 100 + 20 }, 'a reset counter counts from zero; a new entry whole');
+	assert.deepEqual(of(r2, M1), { mac: M1, rx: 1300 + 500, tx: 5850 + 4000, conns: 2 }, 'offloaded since: known again; IPv6 entry ended -> 2 active');
+	assert.deepEqual(of(r2, M2), { mac: M2, rx: 3000 + 1000 + 10, tx: 300 + 100 + 20, conns: 2 }, 'a reset counter counts from zero; a new entry whole');
 	assert.deepEqual(of(r2, M3), of(r1, M3));
 	assert.deepEqual([ r2.reply.zeroed, r2.reply.offloaded ], [ 1, 1 ]);
 	assert.deepEqual(r3.reply, r2.reply, 'read again within 5 s: the last answer');
@@ -362,7 +362,7 @@ test('traffic plugin: counters per MAC, the right way round, as this router coun
 	/* nothing in any answer but MACs and counts */
 	for (const r of [ r1, r2, r5 ]) {
 		assert.deepEqual(Object.keys(r.reply).sort(), [ 'acct', 'at', 'dropped', 'entries', 'every', 'hosts', 'hw', 'low', 'offloaded', 'partial', 'slow', 'took', 'v', 'zeroed' ]);
-		for (const h of r.reply.hosts) assert.deepEqual(Object.keys(h), [ 'mac', 'rx', 'tx' ]);
+		for (const h of r.reply.hosts) assert.deepEqual(Object.keys(h), [ 'mac', 'rx', 'tx', 'conns' ]);
 		assert.doesNotMatch(JSON.stringify(r.reply), /203\.0\.113|192\.0\.2|198\.51\.100|2001:|db8/i, 'no address of either end');
 	}
 });
@@ -372,7 +372,7 @@ test('traffic plugin: an address the neighbour table gives no host yet is follow
 	const none = { 2: [], 10: [] };
 	const [ a, b ] = calls([ call(t(4000, 9000), 0, { neigh: none }), call(t(4100, 9500), 5000) ]);
 	assert.deepEqual(a.reply.hosts, [], 'followed, not counted');
-	assert.deepEqual(b.reply.hosts, [ { mac: M1, rx: 100, tx: 500 } ], 'from then on, not since it began');
+	assert.deepEqual(b.reply.hosts, [ { mac: M1, rx: 100, tx: 500, conns: 1 } ], 'from then on, not since it began');
 	/* neighbour entries that name no host: failed, incomplete, without ARP, a group or empty MAC; a failed dump */
 	const bad = { 2: [ n4('192.0.2.10', M1, 0x20), n4('192.0.2.10', M1, 0x01), n4('192.0.2.10', M1, 0x40), n4('192.0.2.10', '01:00:5e:00:53:01'),
 		n4('192.0.2.10', '00:00:00:00:00:00'), n4('192.0.2.10', 'not a mac'), { dst: 7, lladdr: M1, state: 2 } ], 10: null };
@@ -381,15 +381,15 @@ test('traffic plugin: an address the neighbour table gives no host yet is follow
 	/* a static entry (PERMANENT) and a stale one name their host */
 	const [ d ] = calls([ call([ line(at(OUT, { ob: 1, rb: 2 })), line(at(SIX, { ob: 3, rb: 4 })) ], 0,
 		{ neigh: { 2: [ n4('192.0.2.10', M1.toUpperCase(), 0x80) ], 10: [ n6('2001:db8::10', M2, 0x04) ] } }) ]);
-	assert.deepEqual(d.reply.hosts, [ { mac: M1, rx: 1, tx: 2 }, { mac: M2, rx: 3, tx: 4 } ]);
+	assert.deepEqual(d.reply.hosts, [ { mac: M1, rx: 1, tx: 2, conns: 1 }, { mac: M2, rx: 3, tx: 4, conns: 1 } ]);
 });
 
 test('traffic plugin: lines the lean parse leaves are counted as before', { skip: NO_UCODE }, () => {
 	/* a zone of the original direction moves the fields: the slower parse, the same counts */
 	const z = (ob, rb) => line(at(OUT, { ob, rb, zone: ' zone-orig=1' }));
 	const [ a, b ] = calls([ call([ z(100, 500), line(at(NEW, { ob: 1, rb: 2 })) ], 0), call([ z(150, 900), line(at(NEW, { ob: 1, rb: 2 })) ], 5000) ]);
-	assert.deepEqual(a.reply.hosts, [ { mac: M1, rx: 100, tx: 500 }, { mac: M2, rx: 1, tx: 2 } ]);
-	assert.deepEqual(b.reply.hosts, [ { mac: M1, rx: 150, tx: 900 }, { mac: M2, rx: 1, tx: 2 } ]);
+	assert.deepEqual(a.reply.hosts, [ { mac: M1, rx: 100, tx: 500, conns: 1 }, { mac: M2, rx: 1, tx: 2, conns: 1 } ]);
+	assert.deepEqual(b.reply.hosts, [ { mac: M1, rx: 150, tx: 900, conns: 1 }, { mac: M2, rx: 1, tx: 2, conns: 1 } ]);
 });
 
 test('traffic plugin: the same addresses and ports in two conntrack zones are two entries; a table that did not change adds nothing', { skip: NO_UCODE }, () => {
@@ -406,12 +406,12 @@ test('traffic plugin: the same addresses and ports in two conntrack zones are tw
 		call(t.slice().reverse(), 10000),
 		/* one of each pair grows */
 		call([ a(150, 360), b(200, 400), c(10, 30, 1), c(21, 42, 2), d(1001, 3002, 1), d(2000, 4000, 2) ], 15000) ]);
-	const want = [ { mac: M1, rx: 300, tx: 700 }, { mac: M2, rx: 30 + 7000, tx: 70 + 3000 } ];
+	const want = [ { mac: M1, rx: 300, tx: 700, conns: 2 }, { mac: M2, rx: 30 + 7000, tx: 70 + 3000, conns: 4 } ];
 	assert.deepEqual(r1.reply.hosts, want, 'each entry whole, once');
 	assert.deepEqual(r2.reply.hosts, want, 'read again: nothing added');
 	assert.deepEqual(r3.reply.hosts, want, 'nor in another order');
 	assert.deepEqual([ r1.reply.zeroed, r2.reply.zeroed, r3.reply.zeroed, r4.reply.zeroed ], [ 0, 0, 0, 0 ], 'and no counter read as reset');
-	assert.deepEqual(r4.reply.hosts, [ { mac: M1, rx: 350, tx: 760 }, { mac: M2, rx: 7030 + 1 + 2, tx: 3070 + 2 + 1 } ], 'what each carried since');
+	assert.deepEqual(r4.reply.hosts, [ { mac: M1, rx: 350, tx: 760, conns: 2 }, { mac: M2, rx: 7030 + 1 + 2, tx: 3070 + 2 + 1, conns: 4 } ], 'what each carried since');
 });
 
 test('traffic plugin: an address two interfaces give different MACs is counted for nobody, and followed', { skip: NO_UCODE }, () => {
@@ -429,10 +429,10 @@ test('traffic plugin: an address two interfaces give different MACs is counted f
 	/* one MAC on two interfaces is one host */
 	const same = { 2: [ n4('192.0.2.10', M1), on(n4('192.0.2.10', M1), 'br-guest') ], 10: [ n6('2001:db8::10', M1), on(n6('2001:db8::10', M1), 'br-guest') ] };
 	const [ one ] = calls([ call(t(1000, 5000), 0, { neigh: same }) ]);
-	assert.deepEqual(one.reply.hosts, [ { mac: M1, rx: 2000, tx: 10000 } ]);
+	assert.deepEqual(one.reply.hosts, [ { mac: M1, rx: 2000, tx: 10000, conns: 2 } ]);
 	/* once one interface alone holds the address: what passed since, not all of it */
 	const [ , later ] = calls([ call(t(1000, 5000), 0, { neigh: two }), call(t(1100, 5500), 5000) ]);
-	assert.deepEqual(later.reply.hosts, [ { mac: M1, rx: 200, tx: 1000 } ]);
+	assert.deepEqual(later.reply.hosts, [ { mac: M1, rx: 200, tx: 1000, conns: 2 } ]);
 });
 
 test('traffic plugin: accounting off, no table, offloaded entries', { skip: NO_UCODE }, () => {
@@ -440,7 +440,7 @@ test('traffic plugin: accounting off, no table, offloaded entries', { skip: NO_U
 	const [ on, off, again ] = calls([ call(t, 0), call(t, 5000, { acct: '0\n' }), call(t, 10000) ]);
 	assert.equal(on.reply.hosts.length, 1);
 	assert.deepEqual([ off.reply.acct, off.reply.hosts, off.reply.entries, off.dumps ], [ false, [], 0, 0 ], 'switched off: the table is not read, nothing kept');
-	assert.deepEqual(again.reply.hosts, [ { mac: M1, rx: 1000, tx: 5000 } ], 'on again: counted afresh');
+	assert.deepEqual(again.reply.hosts, [ { mac: M1, rx: 1000, tx: 5000, conns: 1 } ], 'on again: counted afresh');
 	/* no switch to read: the entries decide */
 	const [ bare ] = calls([ call([ line(at(OUT, { acct: false })) ], 0, { acct: null }) ]);
 	assert.deepEqual([ bare.reply.acct, bare.reply.hosts, bare.reply.entries ], [ false, [], 1 ]);
@@ -565,16 +565,17 @@ test('traffic plugin: an entry one whole read did not see counts its growth when
 	const big = at(OUT, { ob: 1000000000, rb: 4000000000 }), other = at(NEW, { ob: 10, rb: 20 });
 	const back = line(at(big, { ob: 1000000100, rb: 4000000500 }));
 	const [ a, b, c ] = calls([ call([ line(big), line(other) ], 0), call([ line(other) ], 5000), call([ back, line(other) ], 10000) ]);
-	assert.deepEqual([ of(a, M1), b.reply.partial ], [ { mac: M1, rx: 1000000000, tx: 4000000000 }, false ]);
-	assert.deepEqual(of(c, M1), { mac: M1, rx: 1000000100, tx: 4000000500 }, 'counted once');
+	assert.deepEqual([ of(a, M1), b.reply.partial ], [ { mac: M1, rx: 1000000000, tx: 4000000000, conns: 1 }, false ]);
+	assert.equal(of(b, M1).conns, 0, 'host with no active entries in this read reports 0 conns');
+	assert.deepEqual(of(c, M1), { mac: M1, rx: 1000000100, tx: 4000000500, conns: 1 }, 'counted once');
 	/* the read before saw it: kept however long ago (no read while nobody
 	   looks; here longer than KEEP_MS, shorter than a host's IDLE_MS) */
 	const { KEEP_MS } = limits();
 	const late = calls([ call([ line(big), line(other) ], 0), call([ line(other) ], 2 * KEEP_MS), call([ back, line(other) ], 2 * KEEP_MS + 5000) ]);
-	assert.deepEqual(of(late[2], M1), { mac: M1, rx: 1000000100, tx: 4000000500 });
+	assert.deepEqual(of(late[2], M1), { mac: M1, rx: 1000000100, tx: 4000000500, conns: 1 });
 	/* then for KEEP_MS from the read that last saw it */
 	const twice = calls([ call([ line(big), line(other) ], 0), call([ line(other) ], 5000), call([ line(other) ], KEEP_MS - 1), call([ back, line(other) ], KEEP_MS + 4999) ]);
-	assert.deepEqual(of(twice[3], M1), { mac: M1, rx: 1000000100, tx: 4000000500 });
+	assert.deepEqual(of(twice[3], M1), { mac: M1, rx: 1000000100, tx: 4000000500, conns: 1 });
 	const dir = setup(), flows = () => Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'state', 'state.json'), 'utf8')).flows).length;
 	const gone = calls([ call([ line(big), line(other) ], 0), call([ line(other) ], 5000), call([ line(other) ], KEEP_MS) ], dir);
 	assert.equal(flows(), 1, 'not seen by the read before, not seen for KEEP_MS: ended');
@@ -583,7 +584,7 @@ test('traffic plugin: an entry one whole read did not see counts its growth when
 	/* a new connection with the addresses and ports of one kept: smaller
 	   counters count from 0, and are no reset by another program */
 	const reuse = calls([ call([ line(big), line(other) ], 0), call([ line(other) ], 5000), call([ line(at(big, { ob: 300, rb: 700 })), line(other) ], 10000) ]);
-	assert.deepEqual([ of(reuse[2], M1), reuse[2].reply.zeroed ], [ { mac: M1, rx: 1000000300, tx: 4000000700 }, 0 ]);
+	assert.deepEqual([ of(reuse[2], M1), reuse[2].reply.zeroed ], [ { mac: M1, rx: 1000000300, tx: 4000000700, conns: 1 }, 0 ]);
 });
 
 /* An entry the read before saw is kept whatever its size: a single miss
@@ -600,11 +601,11 @@ test('traffic plugin: an entry one whole read missed counts once, whatever its s
 		return of(calls(list).pop(), M1);
 	};
 	for (const [ ob, rb ] of [ [ 1, 2 ], [ q, 3 * q - 1 ], [ q, 3 * q ] ])
-		assert.deepEqual(missed(ob, rb, 1), { mac: M1, rx: ob + 100, tx: rb + 500 }, 'missed once: counted once, ' + (ob + rb) + ' bytes');
-	assert.deepEqual(missed(q, 3 * q, 2), { mac: M1, rx: q + 100, tx: 3 * q + 500 }, 'twice running, KEEP_BYTES both ways: kept, counted once');
-	assert.deepEqual(missed(q, 3 * q - 1, 2), { mac: M1, rx: 2 * q + 100, tx: 2 * (3 * q - 1) + 500 },
+		assert.deepEqual(missed(ob, rb, 1), { mac: M1, rx: ob + 100, tx: rb + 500, conns: 1 }, 'missed once: counted once, ' + (ob + rb) + ' bytes');
+	assert.deepEqual(missed(q, 3 * q, 2), { mac: M1, rx: q + 100, tx: 3 * q + 500, conns: 1 }, 'twice running, KEEP_BYTES both ways: kept, counted once');
+	assert.deepEqual(missed(q, 3 * q - 1, 2), { mac: M1, rx: 2 * q + 100, tx: 2 * (3 * q - 1) + 500, conns: 1 },
 		'twice running, a byte less: forgotten, and what it had carried counted again, once: KEEP_BYTES - 1 at most');
-	assert.deepEqual(missed(1, 2, 2), { mac: M1, rx: 2 + 100, tx: 4 + 500 }, 'a lookup: a few bytes twice');
+	assert.deepEqual(missed(1, 2, 2), { mac: M1, rx: 2 + 100, tx: 4 + 500, conns: 1 }, 'a lookup: a few bytes twice');
 });
 
 /* An entry the reads missed is forgotten by time, not by how many reads
@@ -625,7 +626,7 @@ test('traffic plugin: an entry missed by one read counts once at every window; b
 		assert.deepEqual(all.map(x => x.reply.at), list.map(c => c.now), 'a read at each call');
 		return of(all.pop(), M1);
 	};
-	const once = { mac: M1, rx: ob + 100, tx: rb + 500 }, twice = { mac: M1, rx: 2 * ob + 100, tx: 2 * rb + 500 };
+	const once = { mac: M1, rx: ob + 100, tx: rb + 500, conns: 1 }, twice = { mac: M1, rx: 2 * ob + 100, tx: 2 * rb + 500, conns: 1 };
 	const FIVE = [ {} ], TWO = [ { rates: '2' } ], LOW = [ { power: 'low' } ];
 	for (const [ name, ms, picks ] of [ [ '5 s', 5000, FIVE ], [ '2 s', 2000, TWO ], [ '30 s', 30000, LOW ] ])
 		assert.deepEqual(missed(ms, 1, picks), once, name + ': missed by one read, counted once');
@@ -798,7 +799,7 @@ test('traffic plugin: its state in a directory of its own, 0700, its files 0600,
 		fs.writeFileSync(path.join(state, 'state.json'), text);
 		fs.rmSync(path.join(state, 'answer.json'));
 		const [ r ] = calls([ call([ line(at(OUT, { ob: 5, rb: 6 })) ], 5000) ], dir);
-		assert.deepEqual(r.reply.hosts.find(h => h.mac === M1), { mac: M1, rx, tx: rx + 1 }, text.slice(0, 80) + ' (' + text.length + ' bytes)');
+		assert.deepEqual(r.reply.hosts.find(h => h.mac === M1), { mac: M1, rx, tx: rx + 1, conns: 1 }, text.slice(0, 80) + ' (' + text.length + ' bytes)');
 	}
 	/* a broken answer: a new read */
 	fs.writeFileSync(path.join(state, 'answer.json'), '{ "at": "soon" }');
@@ -888,7 +889,7 @@ test('traffic plugin: no answer without the state it comes from, and nothing lef
 	fs.rmdirSync(path.join(state, 'state.json'));
 	fs.renameSync(path.join(state, 'kept.json'), path.join(state, 'state.json'));
 	const [ next ] = calls([ call([ line(at(OUT, { ob: 9, rb: 9 })) ], 15000) ], dir);
-	assert.deepEqual([ next.reply.at, of(next, M1) ], [ 15000, { mac: M1, rx: 9, tx: 9 } ]);
+	assert.deepEqual([ next.reply.at, of(next, M1) ], [ 15000, { mac: M1, rx: 9, tx: 9, conns: 1 } ]);
 });
 
 test('traffic plugin: a file that did not reach the disk whole does not take the place of the one before it', { skip: NO_UCODE }, () => {
@@ -903,7 +904,7 @@ test('traffic plugin: a file that did not reach the disk whole does not take the
 	/* two entries of one host; the second ends before the last read */
 	const t = (ob, rb) => line(at(OUT, { ob, rb })), gone = line(at(LAN, { ob: 300, rb: 400 }));
 	const [ first ] = calls([ call([ t(1000, 5000), gone ], 0) ], dir);
-	assert.deepEqual(of(first, M1), { mac: M1, rx: 1300, tx: 5400 });
+	assert.deepEqual(of(first, M1), { mac: M1, rx: 1300, tx: 5400, conns: 2 });
 	const kept = read('state.json');
 	/* the state: no answer, and the state before it stays */
 	const [ none ] = calls([ call([ t(1500, 6000), gone ], 5000, { short: 'state.json' }) ], dir);
@@ -912,12 +913,12 @@ test('traffic plugin: a file that did not reach the disk whole does not take the
 	assert.deepEqual(fs.readdirSync(state).sort(), [ 'answer.json', 'lock', 'state.json' ], 'no .new left');
 	/* the answer: given, and the file keeps the last one that was whole */
 	const [ given ] = calls([ call([ t(1500, 6000), gone ], 10000, { short: 'answer.json' }) ], dir);
-	assert.deepEqual(of(given, M1), { mac: M1, rx: 1800, tx: 6400 });
+	assert.deepEqual(of(given, M1), { mac: M1, rx: 1800, tx: 6400, conns: 2 });
 	assert.equal(JSON.parse(read('answer.json')).at, 0, 'the last answer written whole');
 	assert.deepEqual(fs.readdirSync(state).sort(), [ 'answer.json', 'lock', 'state.json' ]);
 	/* counted on from the state: the entry that ended is not lost with a restart */
 	const [ next ] = calls([ call([ t(2000, 7000) ], 15000) ], dir);
-	assert.deepEqual(of(next, M1), { mac: M1, rx: 2300, tx: 7400 });
+	assert.deepEqual(of(next, M1), { mac: M1, rx: 2300, tx: 7400, conns: 1 });
 });
 
 test('traffic plugin: a short write backs off all viewers for one bounded window', { skip: NO_UCODE }, () => {

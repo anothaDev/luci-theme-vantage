@@ -852,6 +852,7 @@ msgstr "Точки доступа"
 msgid "Active"
 msgstr "Активно"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Active connections"
 msgstr "Активные соединения"
@@ -1593,6 +1594,7 @@ msgstr "От устройства: %s"
 msgid "From network"
 msgstr "Из сети"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From part of the connection table: reading all of it took too long"
 msgstr "Только по части таблицы соединений: чтение всей таблицы заняло слишком много времени"
@@ -3990,6 +3992,10 @@ msgstr "любая зона (политика по умолчанию)"
 msgctxt "vantage-icon"
 msgid "ap"
 msgstr "Точка доступа"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "at least %s"
+msgstr "не менее %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "auto"
