@@ -1313,10 +1313,12 @@ return baseclass.extend({
 	},
 
 	/* A cached collector answer's age field stands still. Include the
-	   time since the browser received it, even in Low-power mode. */
+	   time since the browser received it. In Low-power mode the page asks
+	   every 30 s only: a report stands until the next one is due, or each
+	   would read as stale for part of every round. */
 	apCurrent: function(a, sample, now, wired) {
 		return !!(a && a.state === 'ok' && !(wired ? a.wiredIncomplete : a.incomplete) &&
-			sample && finite(sample.time) && now >= sample.time && now - sample.time <= AP_FRESH_S * 1000);
+			sample && finite(sample.time) && now >= sample.time && now - sample.time <= AP_FRESH_S * 1000 + num(sample.keep));
 	},
 
 	/* Only the bounds of each current association's usable readings.

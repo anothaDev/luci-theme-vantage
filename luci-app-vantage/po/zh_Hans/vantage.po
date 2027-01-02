@@ -118,12 +118,8 @@ msgstr "%d/%d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "%d of %d APs reporting"
+msgid "%d of %d access points reporting"
 msgstr "已上报的接入点 · %d/%d"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "%d of %d active peers below %s"
-msgstr "其他活跃客户端中有 %d/%d 的信号低于 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
@@ -132,6 +128,10 @@ msgstr "%d/%d 列"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d of %d connected"
 msgstr "%d/%d 已连接"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d other active clients below %s"
+msgstr "其他活跃客户端中有 %d/%d 的信号低于 %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d older devices (Wi-Fi 4 or earlier) slow airtime"
@@ -739,7 +739,7 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "过去 5 分钟内在已配对的接入点之间至少切换 %d 次。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "At least two active peers with signal readings are needed."
+msgid "At least two other active clients with signal readings are needed."
 msgstr "需要至少两台其他活跃客户端的信号读数才能比较。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1792,10 +1792,6 @@ msgstr "使 %s 加宽"
 msgid "Mbit/s"
 msgstr "Mbit/s"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Measured peers · %d"
-msgstr "有读数的其他客户端 · %d"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "下次轮询中测量"
@@ -1807,6 +1803,11 @@ msgstr "测量中…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "媒体服务器"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Median of other clients"
+msgstr "其他客户端的中位数"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Median signal over %s"
@@ -2285,6 +2286,10 @@ msgid "Other access points"
 msgstr "其他接入点"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Other clients measured · %d"
+msgstr "有读数的其他客户端 · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Oven"
 msgstr "烤箱"
 
@@ -2326,11 +2331,6 @@ msgstr "没有打开仪表盘时已暂停 %s"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "页面隐藏时暂停"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgctxt "vantage"
-msgid "Peer median"
-msgstr "其他客户端的中位数"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2600,7 +2600,7 @@ msgid "SSH (port 22)"
 msgstr "SSH（端口 22）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Same AP and wireless interface"
+msgid "Same access point and wireless interface"
 msgstr "相同接入点和无线接口"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js

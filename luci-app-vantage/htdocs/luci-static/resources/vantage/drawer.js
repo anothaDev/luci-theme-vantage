@@ -342,25 +342,25 @@ var METHODS = {
 			]);
 		}
 		if (x.reason) {
-			lines.push(hint(x.reason === 'few' ? _('At least two active peers with signal readings are needed.') :
+			lines.push(hint(x.reason === 'few' ? _('At least two other active clients with signal readings are needed.') :
 				x.reason === 'ambiguous' ? _('Could not identify a single wireless link for this client.') :
 				x.reason === 'partial' ? _('The wireless report is incomplete or stale.') :
 				x.reason === 'inactive' ? _('Use this device to generate traffic, then check again.') :
 				x.reason === 'missing' ? _('Signal not reported') : _('Waiting for the next reading')));
-			if (x.reason === 'few') lines.push(hint(_('Measured peers · %d').format(x.peers)));
+			if (x.reason === 'few') lines.push(hint(_('Other clients measured · %d').format(x.peers)));
 		}
 		else {
-			lines.push(row(_('This client', 'vantage'), x.mine), row(_('Peer median', 'vantage'), x.median));
-			lines.push(E('p', { 'class': 'vt-compare-count' }, [].concat(sensFmt(_('%d of %d active peers below %s'),
+			lines.push(row(_('This client', 'vantage'), x.mine), row(_('Median of other clients', 'vantage'), x.median));
+			lines.push(E('p', { 'class': 'vt-compare-count' }, [].concat(sensFmt(_('%d of %d other active clients below %s'),
 				[ x.weak, x.peers, signalValue(threshold) ]))));
 			if (x.mine < threshold) lines.push(hint(x.weak ? _('Several clients have weak signal. Check coverage here.') :
 				_('Only this client has weak signal in the measured group. Try a walk test.')));
 			lines.push(hint(x.span ? _('Median signal over %s').format(fmt.duration(x.span / 1000)) : _('Latest reading', 'vantage')));
 		}
 		if (x.excluded) lines.push(hint(_('Idle or unavailable · %d').format(x.excluded)));
-		if (!waiting && group.total) lines.push(hint(_('%d of %d APs reporting').format(reporting, group.total)));
+		if (!waiting && group.total) lines.push(hint(_('%d of %d access points reporting').format(reporting, group.total)));
 		return E('div', { 'class': 'vt-monitor' }, [ toggle,
-			this.section(c.ap ? _('Same AP and wireless interface') : _('Same radio'), lines, 'vt-probe vt-comparison') ]);
+			this.section(c.ap ? _('Same access point and wireless interface') : _('Same radio'), lines, 'vt-probe vt-comparison') ]);
 	},
 
 	drawerClient: function(mac) {

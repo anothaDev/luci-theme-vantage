@@ -140,12 +140,8 @@ msgstr "%d из %d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
-msgid "%d of %d APs reporting"
+msgid "%d of %d access points reporting"
 msgstr "Данные получены от %d из %d точек доступа"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "%d of %d active peers below %s"
-msgstr "У %d из %d других активных клиентов сигнал ниже %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
@@ -154,6 +150,10 @@ msgstr "%d из %d столбцов"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d of %d connected"
 msgstr "Подключено: %d из %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d other active clients below %s"
+msgstr "У %d из %d других активных клиентов сигнал ниже %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d older devices (Wi-Fi 4 or earlier) slow airtime"
@@ -781,7 +781,7 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "Не менее %d переходов между сопряжёнными точками доступа за последние 5 минут."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "At least two active peers with signal readings are needed."
+msgid "At least two other active clients with signal readings are needed."
 msgstr "Для сравнения нужны данные об уровне сигнала как минимум двух других активных клиентов."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1840,10 +1840,6 @@ msgstr "Сделать %s шире"
 msgid "Mbit/s"
 msgstr "Мбит/с"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Measured peers · %d"
-msgstr "Другие клиенты с данными · %d"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "Измерение при следующем опросе"
@@ -1855,6 +1851,11 @@ msgstr "Измерение…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "Медиасервер"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Median of other clients"
+msgstr "Медиана других клиентов"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Median signal over %s"
@@ -2335,6 +2336,10 @@ msgid "Other access points"
 msgstr "Другие точки доступа"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Other clients measured · %d"
+msgstr "Другие клиенты с данными · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Oven"
 msgstr "Духовой шкаф"
 
@@ -2376,11 +2381,6 @@ msgstr "Приостановлено на %s, пока панель не был�
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "Приостановлено, пока скрыто"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgctxt "vantage"
-msgid "Peer median"
-msgstr "Медиана других клиентов"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2650,7 +2650,7 @@ msgid "SSH (port 22)"
 msgstr "SSH (порт 22)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
-msgid "Same AP and wireless interface"
+msgid "Same access point and wireless interface"
 msgstr "Та же точка доступа и тот же интерфейс Wi-Fi"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js

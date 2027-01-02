@@ -410,7 +410,7 @@ test('the client drawer compares medians, keeps names out and explains why it ca
 	assert.match(panel().textContent, /1 of 2.*−75 dBm/);
 	assert.equal(document.activeElement, button(body, 'Compare signal'));
 	read(wifiPoll(10, { w0: stations.slice(0, 2) }));
-	assert.match(panel().textContent, /two active peers/);
+	assert.match(panel().textContent, /two other active clients/);
 	assert.equal(panel().find('vt-bar-fill').length, 0);
 	v.interruptReadings();
 	assert.match(panel().textContent, /Waiting/);
@@ -425,23 +425,37 @@ test('the paired comparison names its narrower scope and counts complete AP repo
 	const body = show('client', mac(1));
 	click(body, 'Compare signal');
 	const panel = () => body.querySelector('.vt-comparison');
-	assert.match(panel().textContent, /Same AP and wireless interface/);
-	assert.match(panel().textContent, /1 of 2 APs reporting/);
+	assert.match(panel().textContent, /Same access point and wireless interface/);
+	assert.match(panel().textContent, /1 of 2 access points reporting/);
 	read(paired(5, group, { error: 'unreachable' }, [ other ]));
 	assert.match(panel().textContent, /incomplete or stale/);
 	assert.equal(panel().find('vt-bar-fill').length, 0);
 }));
 
-test('a late opening of the drawer rechecks the actual AP report age during the slow cadence', () => dashboard(({ read, show }) => {
+test('a late opening of the drawer rechecks the actual AP report age during the slow cadence', () => dashboard(({ v, read, show }) => {
 	document.documentElement.getAttribute = k => k === 'data-vt-power' ? 'low' : null;
 	read(paired(25, [ sta(1, -64), sta(2, -60), sta(3, -50) ], { age: 20 }));
-	Date.now = () => T + 34000;
+	/* seen at T + 5 s: the page asks again 30 s after it asked, so until
+	   then this is the newest report there can be */
+	Date.now = () => T + 59000;
 	const body = show('client', mac(1));
 	click(body, 'Compare signal');
-	const panel = body.querySelector('.vt-comparison');
-	assert.match(panel.textContent, /incomplete or stale/);
-	assert.equal(panel.find('vt-bar-fill').length, 0);
-	assert.doesNotMatch(panel.textContent, /1 of 1 APs reporting/);
+	const panel = () => body.querySelector('.vt-comparison');
+	assert.doesNotMatch(panel().textContent, /incomplete or stale/);
+	assert.match(panel().textContent, /1 of 1 access points reporting/);
+	Date.now = () => T + 61000;
+	v.paintDrawer();
+	assert.match(panel().textContent, /incomplete or stale/);
+	assert.equal(panel().find('vt-bar-fill').length, 0);
+	assert.doesNotMatch(panel().textContent, /1 of 1 access points reporting/);
+}));
+
+test('Low-power router: an access point keeps reporting between two slow polls, and no longer', () => dashboard(({ v, read }) => {
+	document.documentElement.getAttribute = k => k === 'data-vt-power' ? 'low' : null;
+	const first = paired(30, [ sta(1, -64) ], { age: 11 });
+	read(first);
+	const after = s => { read({ ...wifiPoll(30 + s, {}), collector: first.collector, collectorAt: first.collectorAt, collectorAsked: first.collectorAsked }); return v.st.signals.reporting; };
+	assert.deepEqual([ 10, 20, 30, 40, 50 ].map(after), [ 1, 1, 1, 1, 0 ]);
 }));
 
 test('an AP reporting an earlier observation after a roam cannot pull the local signal into its median', () => dashboard(({ v, read }) => {
