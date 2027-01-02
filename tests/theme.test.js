@@ -2502,3 +2502,166 @@ test('command palette: mentions devices in prompt and aria-label only when the p
 	assert.equal(shell.pal.list.textContent, 'No matching pages');
 	shell.closePalette();
 });
+
+test('pending UCI changes: uciChangesSummary classifies counts and lockout-risk packages accurately', () => {
+	const start = src.indexOf('const UCI_RISK_NETWORK');
+	const end = src.indexOf('function uciRiskLabel(');
+	assert.ok(start > 0 && end > start, 'found uciChangesSummary');
+	const uciChangesSummary = new Function(src.slice(start, end) + '\nreturn uciChangesSummary;')();
+
+	/* benign packages: counts only, no lockout warning */
+	const benign = uciChangesSummary([
+		{ pkg: 'system', lines: [ { kind: 'change', text: "uci set system.@system[0].zonename='UTC'" } ] },
+		{ pkg: 'dhcp', lines: [
+			{ kind: 'add', text: 'uci add dhcp host # =cfg012345' },
+			{ kind: 'change', text: "uci set dhcp.@host[-1].name='printer'" },
+			{ kind: 'remove', text: 'uci del dhcp.cfg999999' }
+		] }
+	]);
+	assert.deepEqual(benign.risks, []);
+	assert.equal(benign.total, 4);
+	assert.deepEqual([ benign.add, benign.change, benign.remove ], [ 1, 2, 1 ]);
+	assert.deepEqual(benign.packages.map(p => [ p.pkg, p.total ]), [ [ 'system', 1 ], [ 'dhcp', 3 ] ]);
+
+	/* risky packages: network LAN/IP, firewall, uhttpd, dropbear, wireless radio/key */
+	const risky = uciChangesSummary([
+		{ pkg: 'network', lines: [
+			{ kind: 'change', text: "uci set network.lan.ipaddr='192.0.2.1'" },
+			{ kind: 'change', text: "uci set network.lan.netmask='255.255.255.0'" }
+		] },
+		{ pkg: 'firewall', lines: [ { kind: 'change', text: "uci set firewall.@zone[0].input='DROP'" } ] },
+		{ pkg: 'dropbear', lines: [ { kind: 'change', text: "uci set dropbear.@dropbear[0].Port='2222'" } ] },
+		{ pkg: 'uhttpd', lines: [ { kind: 'change', text: "uci set uhttpd.main.redirect_https='1'" } ] },
+		{ pkg: 'wireless', lines: [ { kind: 'change', text: "uci set wireless.default_radio0.disabled='1'" } ] }
+	]);
+	assert.deepEqual(risky.risks, [ 'network', 'firewall', 'dropbear', 'uhttpd', 'wireless' ]);
+	assert.equal(risky.total, 6);
+
+	/* non-risky network/wireless tweaks (including option deletions & benign section adds) stay quiet */
+	const quiet = uciChangesSummary([
+		{ pkg: 'network', lines: [
+			{ kind: 'change', text: "uci set network.wan.metric='20'" },
+			{ kind: 'remove', text: 'uci del network.wan.metric' },
+			{ kind: 'add', text: 'uci add network rule # =cfg01' }
+		] },
+		{ pkg: 'wireless', lines: [
+			{ kind: 'change', text: "uci set wireless.radio0.country='US'" },
+			{ kind: 'remove', text: 'uci del wireless.radio0.country' }
+		] }
+	]);
+	assert.deepEqual(quiet.risks, []);
+
+	/* whole-section delete/rename, structural add, IPv6/VLAN/Wi-Fi mode/macfilter trigger risk */
+	for (const [ pkg, line ] of [
+		[ 'network', 'uci del network.wan' ],
+		[ 'network', 'uci rename network.wan=uplink' ],
+		[ 'network', 'uci add network interface # =cfg02' ],
+		[ 'network', "uci set network.wan6.ip6addr='2001:db8::1/64'" ],
+		[ 'network', "uci set network.br_lan.vlan_filtering='1'" ],
+		[ 'wireless', 'uci del wireless.default_radio0' ],
+		[ 'wireless', 'uci add wireless wifi-iface # =cfg03' ],
+		[ 'wireless', "uci set wireless.default_radio0.mode='sta'" ],
+		[ 'wireless', "uci set wireless.default_radio0.macfilter='allow'" ]
+	]) {
+		const res = uciChangesSummary([ { pkg, lines: [ { kind: 'change', text: line } ] } ]);
+		assert.deepEqual(res.risks, [ pkg ], `expected ${pkg} risk for: ${line}`);
+	}
+});
+
+test('pending UCI changes: decorateUciChanges adds package chips, counts and passive lockout note once', () => {
+	require('./luci-stub');
+	const mk = (tag, cls, text, kids) => {
+		const attrs = cls ? { 'class': cls } : {};
+		const node = {
+			nodeType: 1, tagName: tag.toUpperCase(), attrs, children: [], parentNode: null, scrolled: 0, scrollTop: 0, scrollCalls: [], listeners: {}, rectTop: 0,
+			setAttribute(k, v) { this.attrs[k] = String(v); },
+			getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+			hasAttribute(k) { return k in this.attrs; },
+			appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+			insertBefore(c, ref) {
+				c.parentNode = this;
+				const i = this.children.indexOf(ref);
+				if (i >= 0) this.children.splice(i, 0, c); else this.children.push(c);
+				return c;
+			},
+			remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } },
+			addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
+			click() { (this.listeners.click || []).forEach(f => f({ type: 'click', target: this })); },
+			scrollIntoView() { this.scrolled++; },
+			getBoundingClientRect() { return { top: this.rectTop }; },
+			scrollTo(opts) { this.scrollCalls.push(opts); this.scrollTop = opts.top; },
+			querySelector(sel) {
+				if (sel === 'del') return this.children.find(c => c.tagName === 'DEL') || null;
+				if (sel === 'ins') return this.children.find(c => c.tagName === 'INS') || null;
+				if (sel === '.vt-uci-count') return this.children.find(c => (c.attrs['class'] || '').includes('vt-uci-count')) || null;
+				return null;
+			},
+			querySelectorAll(sel) {
+				if (sel === ':scope > .vt-uci-warn, :scope > .vt-uci-summary')
+					return this.children.filter(c => /(^| )vt-uci-(warn|summary)( |$)/.test(c.attrs['class'] || ''));
+				return [];
+			},
+			get textContent() { return text != null ? text : this.children.map(c => (c.nodeType === 3 ? c.data : c.textContent)).join(''); }
+		};
+		for (const k of kids || []) node.appendChild(k);
+		return node;
+	};
+	const hNet = mk('h5', '', '# /etc/config/network');
+	hNet.rectTop = 100;
+	const hSys = mk('h5', '', '# /etc/config/foo.bar');
+	hSys.rectTop = 260;
+	const list = mk('div', 'uci-change-list', null, []);
+	list.rectTop = 100;
+	const section = mk('div', 'cbi-section', null, [ list ]);
+	const E = (tag, attrs, kids) => {
+		const n = mk(tag, attrs && attrs['class'], null);
+		for (const [ k, v ] of Object.entries(attrs || {})) if (k !== 'class') n.setAttribute(k, v);
+		for (const c of [].concat(kids == null ? [] : kids))
+			n.appendChild(typeof c === 'object' ? c : { nodeType: 3, data: String(c), textContent: String(c) });
+		return n;
+	};
+	const doc = {
+		querySelectorAll: sel => sel.includes('.uci-change-list') && !list.hasAttribute('data-vt-uci-done') ? [ list ] : [],
+		createElementNS: (ns, tag) => mk(tag)
+	};
+	const proto = new Function('baseclass', 'ui', 'rpc', 'host', 'E', 'L', '_', 'N_', 'document', 'window', 'localStorage', src)(
+		{ extend: x => x }, {}, { declare: () => () => Promise.resolve({}) }, {}, E, {}, t => t, (n, s, p) => n === 1 ? s : p, doc, {}, { getItem: () => null, setItem() {}, removeItem() {} });
+	const shell = Object.assign(Object.create(proto), { stillNavigation: () => true });
+
+	/* empty list does not stamp data-vt-uci-done so async population still decorates */
+	shell.decorateUciChanges();
+	assert.equal(list.hasAttribute('data-vt-uci-done'), false);
+
+	/* single-package list gets count + warning, omits redundant 1-chip strip */
+	list.appendChild(hNet);
+	list.appendChild(mk('var', '', "uci set network.lan.ipaddr='192.0.2.1'", [ mk('ins', '', "uci set network.lan.ipaddr='192.0.2.1'") ]));
+	list.appendChild(mk('ins', '', 'uci add network device # =cfg01'));
+	shell.decorateUciChanges();
+	assert.equal(section.children.find(c => (c.attrs['class'] || '').includes('vt-uci-summary')), undefined, 'single package omits chip strip');
+
+	/* reset and populate 2 packages (including dotted package name) */
+	delete list.attrs['data-vt-uci-done'];
+	list.appendChild(hSys);
+	list.appendChild(mk('var', '', "uci set foo.bar.@main[0].opt='1'", [ mk('ins', '', '') ]));
+	shell.decorateUciChanges();
+	/* idempotent second call does nothing */
+	shell.decorateUciChanges();
+
+	const warn = section.children.find(c => (c.attrs['class'] || '').includes('vt-uci-warn'));
+	const summary = section.children.find(c => (c.attrs['class'] || '').includes('vt-uci-summary'));
+	assert.ok(warn, 'lockout warning banner inserted');
+	assert.match(warn.textContent, /These changes affect: Network or LAN settings/);
+	assert.match(warn.textContent, /Save & Apply/);
+	assert.ok(summary, 'package summary strip inserted');
+	assert.equal(summary.getAttribute('role'), 'group');
+	assert.equal(summary.children.length, 2);
+	assert.equal(summary.children[0].textContent, 'network2');
+	assert.equal(summary.children[0].getAttribute('aria-label'), 'network — 2 changes');
+	assert.equal(summary.children[1].textContent, 'foo.bar1');
+	assert.equal(summary.children[1].getAttribute('aria-label'), 'foo.bar — 1 change');
+	assert.equal(hNet.children.find(c => (c.attrs['class'] || '').includes('vt-uci-count')).textContent, '2');
+	assert.equal(hSys.children.find(c => (c.attrs['class'] || '').includes('vt-uci-count')).textContent, '1');
+	summary.children[1].click();
+	assert.equal(hSys.scrolled, 0, 'container scroll used instead of scrollIntoView');
+	assert.deepEqual(list.scrollCalls, [ { top: 152, behavior: 'instant' } ]);
+});

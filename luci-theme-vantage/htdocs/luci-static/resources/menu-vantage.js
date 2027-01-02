@@ -572,6 +572,49 @@ function paletteSections(query, pages, provided, pagesHead) {
 	return order.flatMap((p, n) => p.rows.map((r, i) => ({ r, head: (i || (p.pages && !n)) ? null : p.head, path: r.e.path })));
 }
 
+/* Pending UCI changes summary and lockout-risk classification (LuCI's
+   .uci-dialog modal). Pure over extracted [ { pkg, lines: [ { kind, text } ] } ]
+   so unit tests cover every package and risk rule without a DOM. */
+const UCI_RISK_NETWORK = /^uci (?:add network (?:interface|device|bridge-vlan|switch(?:_vlan|_port)?)\b|del network\.[^\s.]+$|rename network\.[^\s.=]+=)|\bnetwork\.(?:lan\b|[^\s.]+\.(?:ipaddr|ip6addr|netmask|gateway|proto|disabled|device|ports|ifname|vid|vlan|type|name|vlan_filtering|enable_vlan)\b)/;
+const UCI_RISK_WIRELESS = /^uci (?:add wireless (?:wifi-device|wifi-iface)\b|del wireless\.[^\s.]+$|rename wireless\.[^\s.=]+=)|\bwireless\.[^\s.]+\.(?:disabled|ssid|encryption|key|channel|network|mode|macfilter)\b/;
+function uciChangesSummary(groups) {
+	const packages = [], risks = [];
+	const addRisk = r => { if (risks.indexOf(r) < 0) risks.push(r); };
+	let total = 0, add = 0, change = 0, remove = 0;
+	for (const g of Array.isArray(groups) ? groups : []) {
+		if (!g || !g.pkg || !Array.isArray(g.lines) || !g.lines.length) continue;
+		const pkg = String(g.pkg);
+		let pAdd = 0, pChange = 0, pRemove = 0;
+		for (const l of g.lines) {
+			if (!l) continue;
+			if (l.kind === 'add') pAdd++;
+			else if (l.kind === 'remove') pRemove++;
+			else pChange++;
+			const text = String(l.text || '').trim();
+			if (pkg === 'network' && UCI_RISK_NETWORK.test(text)) addRisk('network');
+			else if (pkg === 'firewall') addRisk('firewall');
+			else if (pkg === 'uhttpd') addRisk('uhttpd');
+			else if (pkg === 'dropbear') addRisk('dropbear');
+			else if (pkg === 'wireless' && UCI_RISK_WIRELESS.test(text)) addRisk('wireless');
+		}
+		const pTotal = pAdd + pChange + pRemove;
+		total += pTotal; add += pAdd; change += pChange; remove += pRemove;
+		packages.push({ pkg, total: pTotal, add: pAdd, change: pChange, remove: pRemove });
+	}
+	return { total, add, change, remove, packages, risks };
+}
+
+function uciRiskLabel(risk) {
+	switch (risk) {
+	case 'network': return _('Network or LAN settings');
+	case 'firewall': return _('Firewall rules or zone policies');
+	case 'uhttpd': return _('Web server (uHTTPd) settings');
+	case 'dropbear': return _('SSH (Dropbear) access');
+	case 'wireless': return _('Wi-Fi settings');
+	}
+	return null;
+}
+
 /* The palette without a query: rows under their category's header, which
    a category of one row goes without. Under a header a row's path leaves
    the category out (a tab shows its page only); a row without one keeps
@@ -4148,6 +4191,85 @@ return baseclass.extend({
 			.forEach(desc => this.addIntroHelp(desc));
 		this.markRepeats();
 		this.decorateRowActions();
+		this.decorateUciChanges();
+	},
+
+	/* Pending UCI changes modal (.modal.uci-dialog): package summary jump
+	   chips and a passive lockout-risk note when staged changes touch LAN,
+	   firewall, web server, SSH or Wi-Fi. LuCI's own diff lines and Apply /
+	   Revert buttons stay untouched. */
+	decorateUciChanges() {
+		document.querySelectorAll('#modal_overlay > .modal.uci-dialog .uci-change-list:not([data-vt-uci-done])').forEach(list => {
+			const groups = [], heads = new Map();
+			let current = null;
+			for (const child of Array.from(list.children || [])) {
+				if (child.tagName === 'H5') {
+					const raw = (child.textContent || '').trim();
+					const m = /^#\s*\/etc\/config\/([^\s/]+)/.exec(raw);
+					const pkg = m ? m[1] : raw.replace(/^#\s*/, '');
+					current = { pkg, lines: [], el: child };
+					groups.push(current);
+					if (pkg && !heads.has(pkg)) heads.set(pkg, child);
+					continue;
+				}
+				if (!current) continue;
+				const tag = child.tagName;
+				if (tag !== 'INS' && tag !== 'DEL' && tag !== 'VAR') continue;
+				const kind = tag === 'INS' ? 'add'
+					: tag === 'DEL' ? 'remove'
+					: (child.querySelector && child.querySelector('del') && !child.querySelector('ins')) ? 'remove' : 'change';
+				current.lines.push({ kind, text: (child.textContent || '').trim() });
+			}
+			const summary = uciChangesSummary(groups);
+			if (!summary.total) return;
+			list.setAttribute('data-vt-uci-done', '1');
+			for (const g of groups) {
+				if (!g.el || !g.lines.length) continue;
+				g.el.setAttribute('data-vt-uci-pkg', g.pkg);
+				if (!g.el.querySelector('.vt-uci-count'))
+					g.el.appendChild(E('span', { 'class': 'vt-uci-count' }, [ String(g.lines.length) ]));
+			}
+			const holder = list.parentNode;
+			if (!holder) return;
+			holder.querySelectorAll(':scope > .vt-uci-warn, :scope > .vt-uci-summary').forEach(n => n.remove());
+			if (summary.risks.length) {
+				const names = summary.risks.map(uciRiskLabel).filter(Boolean).join(', ');
+				const warn = E('div', { 'class': 'vt-uci-warn', 'role': 'note' }, [
+					svg('info', 16),
+					E('span', {}, [ _('These changes affect: %s. Applying them could interrupt access to LuCI or SSH — prefer Save & Apply with auto-rollback over Apply unchecked.').format(names) ])
+				]);
+				holder.insertBefore(warn, list);
+			}
+			if (summary.packages.length > 1) {
+				const chips = summary.packages.map(p => {
+					const parts = [];
+					if (p.add) parts.push('+' + p.add);
+					if (p.change) parts.push('~' + p.change);
+					if (p.remove) parts.push('−' + p.remove);
+					const aria = '%s — %s'.format(p.pkg, N_(p.total, '%d change', '%d changes', 'vantage-theme').format(p.total));
+					const btn = E('button', { 'type': 'button', 'class': 'vt-uci-chip', 'aria-label': aria, 'title': '%s (%s)'.format(p.pkg, parts.join(' ')) }, [
+						E('span', { 'class': 'vt-uci-chip-name' }, [ p.pkg ]),
+						E('span', { 'class': 'vt-uci-chip-n' }, [ String(p.total) ])
+					]);
+					btn.addEventListener('click', () => {
+						const h = heads.get(p.pkg);
+						if (!h) return;
+						/* Scroll only .uci-change-list so the modal header, warning and
+						   package chips stay visible above it. */
+						if (h.getBoundingClientRect && list.getBoundingClientRect) {
+							const top = Math.max(0, (list.scrollTop || 0) + (h.getBoundingClientRect().top - list.getBoundingClientRect().top) - 8);
+							if (list.scrollTo) list.scrollTo({ top, behavior: this.stillNavigation() ? 'instant' : 'smooth' });
+							else list.scrollTop = top;
+						}
+						else if (h.scrollIntoView) {
+							h.scrollIntoView({ block: 'start', behavior: this.stillNavigation() ? 'instant' : 'smooth' });
+						}
+					});
+					return btn;
+				});
+				holder.insertBefore(E('div', { 'class': 'vt-uci-summary', 'role': 'group', 'aria-label': _('Changed packages') }, chips), list);
+			}
+		});
 	},
 
 	/* ---------------------------------------------- row action menus */

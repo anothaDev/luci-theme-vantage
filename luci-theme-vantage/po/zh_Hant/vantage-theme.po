@@ -15,6 +15,12 @@ msgctxt "Yet unknown nftables table family (\"family\" table \"name\")"
 msgid "\"%h\" table \"%h\""
 msgstr "「%h」表「%h」"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgctxt "vantage-theme"
+msgid "%d change"
+msgid_plural "%d changes"
+msgstr[0] "%d 項變更"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "%d more chain at this hook"
@@ -234,6 +240,10 @@ msgid "Chains no rule jumps to directly"
 msgstr "沒有規則直接跳轉至的鏈"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Changed packages"
+msgstr "已變更的設定"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Channel"
 msgstr "頻道"
 
@@ -430,6 +440,10 @@ msgstr "檔案"
 msgctxt "vantage-theme"
 msgid "Filter"
 msgstr "篩選"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Firewall rules or zone policies"
+msgstr "防火牆規則或區域策略"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
@@ -737,6 +751,10 @@ msgid "Network device table \"%h\""
 msgstr "網路裝置表「%h」"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Network or LAN settings"
+msgstr "網路或 LAN 設定"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Network path background"
 msgstr "網路路徑背景"
 
@@ -984,6 +1002,10 @@ msgid "SRV"
 msgstr "SRV"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "SSH (Dropbear) access"
+msgstr "SSH（Dropbear）存取"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Saved in this browser only."
 msgstr "僅儲存在此瀏覽器中。"
 
@@ -1109,6 +1131,10 @@ msgctxt "vantage-theme"
 msgid "Theme"
 msgstr "主題"
 
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "These changes affect: %s. Applying them could interrupt access to LuCI or SSH — prefer Save & Apply with auto-rollback over Apply unchecked."
+msgstr "這些變更涉及：%s。套用後可能會中斷對 LuCI 或 SSH 的存取；建議使用可自動復原的「儲存並套用」，而非「強制套用」。"
+
 #: luci-theme-vantage/htdocs/luci-static/resources/vantage-theme/nftflow.js
 msgctxt "vantage-theme"
 msgid "This device"
@@ -1226,8 +1252,16 @@ msgid "Warning"
 msgstr "警告"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Web server (uHTTPd) settings"
+msgstr "網頁伺服器（uHTTPd）設定"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "What's new"
 msgstr "更新內容"
+
+#: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
+msgid "Wi-Fi settings"
+msgstr "Wi-Fi 設定"
 
 #: luci-theme-vantage/htdocs/luci-static/resources/menu-vantage.js
 msgid "Wireless"
