@@ -1638,6 +1638,18 @@ msgstr "走廊"
 msgid "Handshake %s"
 msgstr "上次握手 %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading, where the device supports it, takes connections past CAKE traffic shaping. Turn it off in the firewall settings to keep traffic shaping active."
+msgstr "如果设备支持，硬件流量卸载会让连接绕过 CAKE 流量整形。请在防火墙设置中将其关闭，使流量整形保持生效。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware flow offloading, where the device supports it, takes connections past SQM (%s) on %s. Turn it off in the firewall settings to keep traffic shaping active."
+msgstr "如果设备支持，硬件流量卸载会让连接绕过 SQM（%s，位于 %s）。请在防火墙设置中将其关闭，使流量整形保持生效。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "Hardware offloading is on"
+msgstr "硬件卸载已开启"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Headphones"
 msgstr "耳机"
@@ -2018,6 +2030,10 @@ msgstr "使 %s 变窄"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Make %s wider"
 msgstr "使 %s 加宽"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "May be bypassed"
+msgstr "可能被绕过"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "Mbit/s"
@@ -2862,6 +2878,11 @@ msgstr "路由跃点数"
 msgid "Router admin open: %s"
 msgstr "路由器管理界面已开放：%s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgctxt "vantage"
+msgid "SQM"
+msgstr "SQM"
+
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "SSH (port 22)"
 msgstr "SSH（端口 22）"
@@ -3597,8 +3618,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "Vantage 仪表盘：命名站点和端口，并将站点的弱信号排除在警告之外（luci.vantage set_alias、set_port 和 set_quiet：仅将校验后的名称和静默 MAC 写入 /etc/config/vantage，至多 512 个站点名称、64 个端口名称和 512 个静默 MAC）"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric and offload state, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor and airtime (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "Vantage 仪表盘：只读访问设备、上行链路、无线电和终端的状态（通过 luci.vantage wireless 读取不含密钥的无线配置）、温度传感器（luci.vantage thermal）、保存在 /sys/fs/pstore 中的最近几次内核崩溃的原因（luci.vantage crash：类型、崩溃原因、函数和模块，不读取日志）、网桥学习到的有线主机以及无网桥网络中内核邻居表内的主机（luci.vantage wired：MAC、端口或设备、最后活动时间以及端口所在 VLAN 包含的交换机端口）、这些交换机端口的链路状态（luci getSwconfigPortState）、内核访问互联网使用的默认路由及流量分载是否启用（luci.vantage routes：地址族、设备、跃点数和分载状态，不含网关或防火墙规则）、白名单代理套件的运行状态（luci.vantage proxies：仅含 ID 和运行布尔值，不含命令行参数、环境变量或其他服务）、各无线电的底噪和空口时间（luci.vantage survey：通过 nl80211 读取信道调查数据）、高通 qcawificfg80211 无线电上各终端的字节和数据包计数器（luci.vantage stations：每个终端一次 nl80211 请求），以及交换芯片的端口字节计数器（luci.vantage.ports counters：安装了 ethtool 时对本机每个 DSA 端口运行 ethtool -S，或用 swconfig 读取旧式交换机的 WAN 端口计数器）"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric, offload state and the devices and queue types of SQM, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor and airtime (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr "Vantage 仪表盘：只读访问设备、上行链路、无线电和终端的状态（通过 luci.vantage wireless 读取不含密钥的无线配置）、温度传感器（luci.vantage thermal）、保存在 /sys/fs/pstore 中的最近几次内核崩溃的原因（luci.vantage crash：类型、崩溃原因、函数和模块，不读取日志）、网桥学习到的有线主机以及无网桥网络中内核邻居表内的主机（luci.vantage wired：MAC、端口或设备、最后活动时间以及端口所在 VLAN 包含的交换机端口）、这些交换机端口的链路状态（luci getSwconfigPortState）、内核访问互联网使用的默认路由及流量分载是否启用（luci.vantage routes：地址族、设备、跃点数、分载状态以及 SQM 的设备和队列类型，不含网关或防火墙规则）、白名单代理套件的运行状态（luci.vantage proxies：仅含 ID 和运行布尔值，不含命令行参数、环境变量或其他服务）、各无线电的底噪和空口时间（luci.vantage survey：通过 nl80211 读取信道调查数据）、高通 qcawificfg80211 无线电上各终端的字节和数据包计数器（luci.vantage stations：每个终端一次 nl80211 请求），以及交换芯片的端口字节计数器（luci.vantage.ports counters：安装了 ethtool 时对本机每个 DSA 端口运行 ethtool -S，或用 swconfig 读取旧式交换机的 WAN 端口计数器）"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"

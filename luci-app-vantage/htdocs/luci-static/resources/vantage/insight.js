@@ -11,6 +11,7 @@
 var PAGES = {
 	network: [ 'admin', 'network', 'network' ],
 	wireless: [ 'admin', 'network', 'wireless' ],
+	firewall: [ 'admin', 'network', 'firewall' ],
 	processes: [ 'admin', 'status', 'processes' ],
 	mounts: [ 'admin', 'system', 'mounts' ],
 	realtime: [ 'admin', 'status', 'realtime' ],
@@ -187,6 +188,23 @@ return baseclass.extend({
 		var root = (dev.storage || []).filter(function(s) { return s && s.key === 'root'; })[0];
 		if (root) out.push({ id: 'storage', level: root.usedPct >= 95 ? 'err' : root.usedPct >= 85 ? 'warn' : 'ok', title: _('Storage'), value: _('%s used').format(fmt.pct(root.usedPct)),
 			reason: _('%s free').format(fmt.bytes(root.free)), detail: _('%s free on the root filesystem (%s used)').format(fmt.bytes(root.free), fmt.pct(root.usedPct)), page: PAGES.mounts });
+
+		/* hardware offloading takes flows past the CPU and its queues. "May":
+		   fw4 falls back to software where the device cannot do it, and a
+		   queue that is set up may be stopped */
+		if (model.offload === 'hw' && model.sqm && model.sqm.active) {
+			var sqs = Array.isArray(model.sqm.queues) ? model.sqm.queues : [];
+			var qDevs = [], qKinds = [];
+			sqs.forEach(function(q) {
+				if (q && q.dev && qDevs.indexOf(q.dev) < 0) qDevs.push(q.dev);
+				if (q && q.qdisc && qKinds.indexOf(q.qdisc) < 0) qKinds.push(q.qdisc);
+			});
+			var sqDetail = qDevs.length
+				? _('Hardware flow offloading, where the device supports it, takes connections past SQM (%s) on %s. Turn it off in the firewall settings to keep traffic shaping active.').format(qKinds.join(', '), qDevs.join(', '))
+				: _('Hardware flow offloading, where the device supports it, takes connections past CAKE traffic shaping. Turn it off in the firewall settings to keep traffic shaping active.');
+			out.push({ id: 'sqm-offload', level: 'warn', title: _('SQM', 'vantage'), value: _('May be bypassed'),
+				reason: _('Hardware offloading is on'), detail: sqDetail, page: PAGES.firewall });
+		}
 
 		/* restarted by a crash (model.crash): only one in the hour before
 		   this boot, and only for its first day up */

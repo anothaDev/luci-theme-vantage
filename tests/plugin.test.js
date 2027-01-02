@@ -77,6 +77,7 @@ function spawnUcode(cases, source, entries, board) {
 	const boardFile = path.join(dir, 'board.json');
 	const namesFile = path.join(dir, 'vantage'), override = path.join(dir, 'override');
 	const offloadFile = path.join(dir, 'offload_refcnt');
+	const cakeFile = path.join(dir, 'cake_refcnt');
 	const initDir = path.join(dir, 'init.d');
 	const procDir = path.join(dir, 'proc');
 	const proxyTmp = path.join(dir, 'tmp_etc');
@@ -89,6 +90,7 @@ function spawnUcode(cases, source, entries, board) {
 		fs.writeFileSync(plugin, src.replace(/^const NET = .*$/m, () => 'const NET = ' + JSON.stringify(net) + ';')
 			.replace(/^const BOARD = .*$/m, () => 'const BOARD = ' + JSON.stringify(boardFile) + ';')
 			.replace(/^const OFFLOAD_REFCNT = .*$/m, () => 'const OFFLOAD_REFCNT = ' + JSON.stringify(offloadFile) + ';')
+			.replace(/^const CAKE_REFCNT = .*$/m, () => 'const CAKE_REFCNT = ' + JSON.stringify(cakeFile) + ';')
 			.replace(/^const INIT_DIR = .*$/m, () => 'const INIT_DIR = ' + JSON.stringify(initDir) + ';')
 			.replace(/^const PROC_DIR = .*$/m, () => 'const PROC_DIR = ' + JSON.stringify(procDir) + ';')
 			.replace(/^const PROXY_TMP = .*$/m, () => 'const PROXY_TMP = ' + JSON.stringify(proxyTmp) + ';')
@@ -98,10 +100,10 @@ function spawnUcode(cases, source, entries, board) {
 		const args = [ '-L', path.join(__dirname, 'ucode/stubs') ];
 		const lib = path.join(path.dirname(UCODE), '../lib/ucode');
 		if (fs.existsSync(lib)) args.push('-L', lib);
-		args.push('-D', 'PLUGIN=' + plugin, '-D', 'CASES=' + file, '-D', 'NET=' + net, '-D', 'VANTAGE_FILE=' + namesFile, '-D', 'OVERRIDE=' + override, '-D', 'OFFLOAD_FILE=' + offloadFile, path.join(__dirname, 'ucode/harness.uc'));
+		args.push('-D', 'PLUGIN=' + plugin, '-D', 'CASES=' + file, '-D', 'NET=' + net, '-D', 'VANTAGE_FILE=' + namesFile, '-D', 'OVERRIDE=' + override, '-D', 'OFFLOAD_FILE=' + offloadFile, '-D', 'CAKE_FILE=' + cakeFile, path.join(__dirname, 'ucode/harness.uc'));
 		return spawnSync(UCODE, args, { encoding: 'utf8' });
 	} finally {
-		for (const f of [ file, plugin, boardFile, namesFile, override, offloadFile ].concat(BRIDGES.map(b => path.join(dir, 'net', b, 'brforward')))) if (fs.existsSync(f)) fs.unlinkSync(f);
+		for (const f of [ file, plugin, boardFile, namesFile, override, offloadFile, cakeFile ].concat(BRIDGES.map(b => path.join(dir, 'net', b, 'brforward')))) if (fs.existsSync(f)) fs.unlinkSync(f);
 		for (const d of BRIDGES.map(b => 'net/' + b).concat(WIFI_NET.map(w => 'net/' + w + '/phy80211'), WIFI_NET.map(w => 'net/' + w), QCA_NET.map(q => 'net/' + q + '/phy80211'), QCA_NET.map(q => 'net/' + q), [ 'net/ra0', 'net/eth0', 'net', '' ])) if (fs.existsSync(path.join(dir, d))) fs.rmdirSync(path.join(dir, d));
 	}
 }
@@ -176,7 +178,12 @@ function runShim(cases) {
 		const reply = c.method === 'wireless'
 			? shim.wirelessReply((c.ubus || {})['network.wireless status'] ?? null, c.wireless_uci ?? null, d => NETDEVS.includes(d), c.ifaces ?? null)
 			: c.method === 'wired' ? wiredShim(c)
-			: c.method === 'routes' ? { routes: shim.routes(c.lookup ?? null), offload: shim.offload(Object.prototype.hasOwnProperty.call(c, 'firewall_uci') ? c.firewall_uci : [], c.offload_refcnt == null ? null : String(c.offload_refcnt)) }
+			: c.method === 'routes' ? (function() {
+				const out = { routes: shim.routes(c.lookup ?? null), offload: shim.offload(Object.prototype.hasOwnProperty.call(c, 'firewall_uci') ? c.firewall_uci : [], c.offload_refcnt == null ? null : String(c.offload_refcnt)) };
+				const s = shim.sqm(Object.prototype.hasOwnProperty.call(c, 'sqm_uci') ? c.sqm_uci : null, c.cake_refcnt == null ? null : String(c.cake_refcnt));
+				if (s) out.sqm = s;
+				return out;
+			})()
 			: c.method === 'proxies' ? { suites: shim.proxies((c.ubus || {})['service list'] ?? null) }
 			: c.method === 'survey' ? { results: shim.survey((c.args || {}).device, (c.survey && typeof c.survey === 'object') ? c.survey[(c.args || {}).device] : null, d => WIFI_NET.includes(d)) }
 			: c.method === 'stations' ? { stations: shim.stations((c.args || {}).device, (c.args || {}).macs, c.wireless_uci ?? null, d => NETDEVS.includes(d),
@@ -704,8 +711,19 @@ const UNCHANGED_CASES = [
 	{ method: 'set_alias', sections: [ client('a', MAC.toUpperCase(), 'TV') ], args: { mac: MAC, name: 'TV' } },
 	{ method: 'set_alias', sections: [ client('a', MAC, 'TV'), client('b', MAC, 'TV') ], args: { mac: MAC, name: 'TV' } }
 ];
+/* routes.sqm: read-only active SQM / CAKE state (paired real-ucode + shim cases) */
+const SQM_CASES = [
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: null, cake_refcnt: '0\n' },
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '0', interface: 'eth1', qdisc: 'cake' } ], cake_refcnt: '0\n' },
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '1', interface: 'eth1', qdisc: 'cake' } ], cake_refcnt: '0\n' },
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '1', interface: 'eth1', qdisc: 'cake' } ], cake_refcnt: '2\n' },
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: null, cake_refcnt: '1\n' },
+	/* more queues than are passed on */
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: Array.from({ length: 17 }, (_, i) => ({ '.type': 'queue', enabled: '1', interface: 'eth1.' + (i + 1), qdisc: 'cake' })), cake_refcnt: '17\n' },
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '1', interface: '../bad', qdisc: 'fq_codel' }, { '.type': 'queue', enabled: '1', interface: 'pppoe-wan', qdisc: 'fq_codel' } ] }
+];
 
-const ALL = BEHAVIOUR.concat(NAME_CASES, MAC_CASES, SURVEY_CASES, QCA_CASES, VLAN_CASES, NEIGH_CASES, STATION_CASES, PORT_CASES, NEW_NAME_CASES, UNCHANGED_CASES);
+const ALL = BEHAVIOUR.concat(NAME_CASES, MAC_CASES, SURVEY_CASES, QCA_CASES, VLAN_CASES, NEIGH_CASES, STATION_CASES, PORT_CASES, NEW_NAME_CASES, UNCHANGED_CASES, SQM_CASES);
 
 /* -------------------------------------------------------------- tests */
 
@@ -2313,7 +2331,7 @@ test('proxies: non-procd PassWall and PassWall 2 fallback via init script and bo
 		const args = [ '-L', path.join(__dirname, 'ucode/stubs') ];
 		const lib = path.join(path.dirname(UCODE), '../lib/ucode');
 		if (fs.existsSync(lib)) args.push('-L', lib);
-		args.push('-D', 'PLUGIN=' + copy, '-D', 'CASES=' + casesFile, '-D', 'NET=' + dir, '-D', 'VANTAGE_FILE=' + path.join(dir, 'v'), '-D', 'OVERRIDE=' + path.join(dir, 'o'), '-D', 'OFFLOAD_FILE=' + path.join(dir, 'f'), path.join(__dirname, 'ucode/harness.uc'));
+		args.push('-D', 'PLUGIN=' + copy, '-D', 'CASES=' + casesFile, '-D', 'NET=' + dir, '-D', 'VANTAGE_FILE=' + path.join(dir, 'v'), '-D', 'OVERRIDE=' + path.join(dir, 'o'), '-D', 'OFFLOAD_FILE=' + path.join(dir, 'f'), '-D', 'CAKE_FILE=' + path.join(dir, 'c'), path.join(__dirname, 'ucode/harness.uc'));
 		try {
 			const r = spawnSync(UCODE, args, { encoding: 'utf8' });
 			assert.equal(r.status, 0, r.stderr);

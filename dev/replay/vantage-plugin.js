@@ -730,6 +730,29 @@ function offload(sections, refcnt) {
 	return (k != null || sw) ? (hw ? 'hw' : 'sw') : 'none';
 }
 
+/* Read-only active SQM / CAKE shaping state, matching the plugin's sqm() */
+const MAX_SQM = 16;
+function sqm(sections, refcnt) {
+	const ref = typeof refcnt === 'string' ? refcnt.slice(0, 16).trim() : '';
+	const k = /^[0-9]{1,6}$/.test(ref) ? parseInt(ref, 10) : null;
+	const netdev = v => typeof v === 'string' && /^[A-Za-z0-9_.-]{1,15}$/.test(v) ? v : null;
+	const queues = [];
+	if (Array.isArray(sections)) {
+		for (const s of sections) {
+			if (!s || typeof s !== 'object' || s['.type'] !== 'queue') continue;
+			if (!uciTrue(s.enabled)) continue;
+			const dev = netdev(s.interface);
+			if (!dev) continue;
+			const qdisc = typeof s.qdisc === 'string' && /^[a-z0-9_-]{1,24}$/.test(s.qdisc) ? s.qdisc : 'sqm';
+			if (qdisc === 'cake' && k === 0) continue;
+			if (queues.length >= MAX_SQM) break;
+			queues.push({ dev, qdisc });
+		}
+	}
+	if (!queues.length) return (k != null && k > 0) ? { active: true, cake: true, queues: [] } : null;
+	return { active: true, cake: k != null && k > 0, queues };
+}
+
 /* The replay's kernel: the lookups' answers (for routes()) from netifd's
    routes as the kernel keeps them. netifd adds a route replacing one of
    the same family and metric, so of a tunnel's and its line's the
@@ -797,11 +820,14 @@ function call(store, method, args) {
 	}
 	if (method === 'routes') {
 		const dump = typeof store.ifaceDump === 'function' ? store.ifaceDump() : ((store.data('network.interface', 'dump', {}) || {}).interface || null);
-		return { result: [ 0, { routes: routes(kernelLookup(dump)), offload: offload(storeSections(store, 'firewall')) } ] };
+		const reply = { routes: routes(kernelLookup(dump)), offload: offload(storeSections(store, 'firewall')) };
+		const s = sqm(storeSections(store, 'sqm'));
+		if (s) reply.sqm = s;
+		return { result: [ 0, reply ] };
 	}
 	if (method === 'proxies') return { result: [ 0, { suites: proxies(store.data('service', 'list', {})) } ] };
 	if (store.uciSeed) store.uciSeed(CONFIG, { main: { '.anonymous': false, '.type': 'vantage', '.name': 'main' } });
 	return { result: [ 0, (method === 'set_quiet' ? setQuiet : method === 'set_port' ? setPort : setAlias)(storeCursor(store), args) ] };
 }
 
-module.exports = { OBJECT, POLICY, PROXY_SERVICES, MAX_ALIASES, MAX_QUIET, MAX_PORT_NAMES, MAX_SURVEY, MAX_STATIONS, NAME_MAX, ICONS, normMac, validateName, reduceWireless, wirelessFromConfig, configRadios, wirelessReply, apVlans, thermal, crash, wired, neighbours, routes, offload, proxies, kernelLookup, survey, stations, setAlias, setQuiet, setPort, argsOk, call };
+module.exports = { OBJECT, POLICY, PROXY_SERVICES, MAX_ALIASES, MAX_QUIET, MAX_PORT_NAMES, MAX_SURVEY, MAX_STATIONS, NAME_MAX, ICONS, normMac, validateName, reduceWireless, wirelessFromConfig, configRadios, wirelessReply, apVlans, thermal, crash, wired, neighbours, routes, offload, sqm, proxies, kernelLookup, survey, stations, setAlias, setQuiet, setPort, argsOk, call };

@@ -74,8 +74,10 @@
 //              hardware flow offloading is active, from the kernel
 //              module's live reference count and the firewall defaults'
 //              two offloading booleans, without exposing the firewall
-//              configuration to the login (#166). Read group
-//              luci-app-vantage.
+//              configuration to the login (#166). Where traffic shaping is
+//              on, also sqm: whether sch_cake is in use, and the device and
+//              qdisc of each enabled queue, as hardware offloading bypasses
+//              them. Read group luci-app-vantage.
 //   proxies    the running state of known proxy suites in PROXY_SERVICES,
 //              from procd's `service list`, with a bounded read-only
 //              fallback for non-procd suites (PassWall / PassWall 2: init
@@ -189,7 +191,10 @@ const FDB_PARSE = 512;            // brforward records read one by one, all brid
 const NEIGH_FRESH_S = 300;        // a neighbour confirmed longer ago is not listed (a bridge forgets a host after as long)
 const NETWORK = 'network';        // read only, by switches(): switch_vlan sections
 const FIREWALL = 'firewall';      // read only, by offload(): defaults sections
+const SQM = 'sqm';                // read only, by sqm(): queue sections
 const OFFLOAD_REFCNT = '/sys/module/nft_flow_offload/refcnt';
+const CAKE_REFCNT = '/sys/module/sch_cake/refcnt';
+const MAX_SQM = 16;
 const BOARD = '/etc/board.json';
 const BOARD_MAX = 65536;          // bytes read of it
 const MAX_SWITCH_VLANS = 64;
@@ -250,6 +255,7 @@ const RE_VID = /^[0-9]{1,4}$/;
 const RE_VLAN_BASE = /^(.+)\.[0-9]{1,4}$/;
 const RE_VLAN_DEV = /^[A-Za-z0-9_-]{1,10}\.([0-9]{1,4})$/;  // 'eth1.1'
 const RE_REFCNT = /^[0-9]{1,6}$/;
+const RE_QDISC = /^[a-z0-9_-]{1,24}$/;
 const RE_PID = /^[0-9]+$/;
 const RE_NOT_ALNUM = /[^A-Za-z0-9]/g;
 
@@ -1375,6 +1381,45 @@ function offload() {
 	return (k != null || sw) ? (hw ? 'hw' : 'sw') : 'none';
 }
 
+// Read-only sqm / cake shaping state for the check against hardware flow
+// offloading: enabled, interface and qdisc of /etc/config/sqm's queues, and
+// whether sch_cake is in use. null without an enabled queue or a live cake.
+// A cake queue with no cake in use is stopped; of other qdiscs that is not
+// known, and they count as set up.
+function sqm() {
+	let ref = trim(readfile(CAKE_REFCNT, 16) ?? '');
+	let k = match(ref, RE_REFCNT) ? int(ref) : null;
+	let sq = cursor();
+	let queues = [];
+
+	if (sq.load(SQM)) {
+		sq.foreach(SQM, 'queue', (s) => {
+			if (!uci_true(s.enabled))
+				return;
+
+			let dev = netdev(s.interface);
+
+			if (!dev)
+				return;
+
+			let qdisc = (type(s.qdisc) == 'string' && match(s.qdisc, RE_QDISC)) ? s.qdisc : 'sqm';
+
+			if (qdisc == 'cake' && k === 0)
+				return;
+
+			if (length(queues) >= MAX_SQM)
+				return false;
+
+			push(queues, { dev, qdisc });
+		});
+	}
+
+	if (!length(queues))
+		return (k != null && k > 0) ? { active: true, cake: true, queues: [] } : null;
+
+	return { active: true, cake: k != null && k > 0, queues };
+}
+
 /* ------------------------------------------------------------- survey */
 
 // whether dev names an interface cfg80211 drives (its phy80211 link): any
@@ -1794,7 +1839,13 @@ const methods = {
 
 	routes: {
 		call: function() {
-			return { routes: routes(), offload: offload() };
+			let reply = { routes: routes(), offload: offload() };
+			let s = sqm();
+
+			if (s)
+				reply.sqm = s;
+
+			return reply;
 		}
 	},
 
