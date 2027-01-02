@@ -760,6 +760,11 @@ msgstr "B/s"
 msgid "BSSID"
 msgstr "BSSID"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
+msgid "Back to live"
+msgstr "返回实时视图"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "Back to the client"
@@ -785,6 +790,10 @@ msgstr "两次轮询之间的短暂链路变化可能无法被检测到。横线
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
 msgstr "仅根据本页已有信息在本地生成。不包含地址、SSID、名称、错误详情和提供者文本；因权限隐藏的数据会标记为不可用。"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Busiest client links"
+msgstr "最繁忙的客户端链路"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Busiest radio: %s of Wi-Fi traffic"
 msgstr "最繁忙射频：占 Wi-Fi 流量的 %s"
@@ -806,6 +815,7 @@ msgstr[0] "繁忙；负载 %s（%d 核）；查看最繁忙进程"
 msgid "By network"
 msgstr "按网络分组"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -854,6 +864,7 @@ msgstr "原因"
 msgid "Centre frequency"
 msgstr "中心频率"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ch %d"
@@ -889,6 +900,10 @@ msgstr "允许这些区域之间的流量之前，请检查哪些设备可以访
 msgctxt "vantage"
 msgid "Clear filter"
 msgstr "清除筛选"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Client links include local transfers. Internet usage can differ."
+msgstr "客户端链路包含本地传输，实际互联网流量可能不同。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1092,6 +1107,10 @@ msgstr "以太网端口上的设备发送流量后会显示在这里；约五分
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Devices on this port"
 msgstr "此端口上的设备"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Devices that share a port are not listed."
+msgstr "未列出共用端口的设备。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1545,6 +1564,11 @@ msgstr "入站数据"
 msgid "Input on %s is set to accept"
 msgstr "%s 的入站策略设为接受"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
+msgid "Inspect"
+msgstr "查看详情"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Interface"
@@ -1792,6 +1816,10 @@ msgstr "使 %s 加宽"
 msgid "Mbit/s"
 msgstr "Mbit/s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Measured links were idle"
+msgstr "测得的链路均为空闲"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "下次轮询中测量"
@@ -2015,6 +2043,10 @@ msgstr "没有最新报告"
 msgid "No handshake yet"
 msgstr "尚未握手"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "No individual link readings"
+msgstr "无单个链路的读数"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No interface with a route"
 msgstr "没有带路由的接口"
@@ -2069,6 +2101,10 @@ msgstr "尚未标记房间。"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "No rule or port forward opens anything; the warnings above say what does."
 msgstr "没有规则或端口转发开放任何内容；上方的警告说明了开放的内容。"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "No samples at this time"
+msgstr "此时没有样本"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "No signal"
@@ -3095,8 +3131,8 @@ msgid "Throughput chart"
 msgstr "吞吐量图表"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
-msgid "Throughput per link; arrow keys read the values over time"
-msgstr "每条链路的吞吐量；方向键可查看历史值"
+msgid "Throughput per link. Select a point or use the arrow keys to inspect it. Escape returns to live."
+msgstr "每条链路的吞吐量。选择一个点或使用方向键查看详情。按 Esc 键返回实时视图。"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
@@ -3238,6 +3274,10 @@ msgstr "上行链路"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "Uplink %s"
 msgstr "上行链路 %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Uplink changed"
+msgstr "上行链路已切换"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js

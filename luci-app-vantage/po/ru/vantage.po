@@ -802,6 +802,11 @@ msgstr "Б/с"
 msgid "BSSID"
 msgstr "BSSID"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
+msgid "Back to live"
+msgstr "К текущим данным"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "Back to the client"
@@ -827,6 +832,10 @@ msgstr "Кратковременные изменения связи между 
 msgid "Built locally from what this page already knows. Excludes addresses, SSIDs, names, error details and provider text; data hidden by permissions is marked unavailable."
 msgstr "Сформировано локально из данных, уже загруженных на этой странице. Адреса, SSID, имена, подробности ошибок и тексты провайдеров исключены; данные, скрытые правами доступа, отмечены как недоступные."
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Busiest client links"
+msgstr "Самые загруженные клиентские соединения"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Busiest radio: %s of Wi-Fi traffic"
 msgstr "Самый загруженный радиомодуль: %s Wi-Fi-трафика"
@@ -850,6 +859,7 @@ msgstr[2] "Занят; нагрузка %s на %d ядрах; смотрите 
 msgid "By network"
 msgstr "По сетям"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -898,6 +908,7 @@ msgstr "Причина"
 msgid "Centre frequency"
 msgstr "Центральная частота"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Ch %d"
@@ -933,6 +944,10 @@ msgstr "Прежде чем разрешать трафик между этим�
 msgctxt "vantage"
 msgid "Clear filter"
 msgstr "Сбросить фильтр"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Client links include local transfers. Internet usage can differ."
+msgstr "Здесь учитывается и локальный трафик. Объём интернет-трафика может отличаться."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -1136,6 +1151,10 @@ msgstr "Устройства на портах Ethernet появляются з�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Devices on this port"
 msgstr "Устройства на этом порту"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Devices that share a port are not listed."
+msgstr "Устройства, использующие общий порт, не показаны."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1589,6 +1608,11 @@ msgstr "Входящие"
 msgid "Input on %s is set to accept"
 msgstr "В зоне %s разрешены входящие соединения"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgctxt "vantage"
+msgid "Inspect"
+msgstr "Изучить"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Interface"
@@ -1840,6 +1864,10 @@ msgstr "Сделать %s шире"
 msgid "Mbit/s"
 msgstr "Мбит/с"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Measured links were idle"
+msgstr "На измеренных соединениях не было трафика"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "Измерение при следующем опросе"
@@ -2063,6 +2091,10 @@ msgstr "Нет свежего отчёта"
 msgid "No handshake yet"
 msgstr "Рукопожатия ещё не было"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "No individual link readings"
+msgstr "Нет данных по отдельным соединениям"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "No interface with a route"
 msgstr "Нет интерфейса с маршрутом"
@@ -2117,6 +2149,10 @@ msgstr "Пока не отмечено ни одной комнаты."
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "No rule or port forward opens anything; the warnings above say what does."
 msgstr "Ни одно правило или проброс порта ничего не открывает; что открывает — сказано в предупреждениях выше."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "No samples at this time"
+msgstr "Нет данных за этот момент"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgid "No signal"
@@ -3147,8 +3183,8 @@ msgid "Throughput chart"
 msgstr "График скорости"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
-msgid "Throughput per link; arrow keys read the values over time"
-msgstr "Пропускная способность по каналам; клавиши со стрелками читают значения во времени"
+msgid "Throughput per link. Select a point or use the arrow keys to inspect it. Escape returns to live."
+msgstr "Скорость каждого соединения. Выберите точку или используйте клавиши со стрелками. Escape возвращает к текущим данным."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"
@@ -3290,6 +3326,10 @@ msgstr "Аплинк"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "Uplink %s"
 msgstr "Аплинк %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Uplink changed"
+msgstr "Аплинк изменился"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js

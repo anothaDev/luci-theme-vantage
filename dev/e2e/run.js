@@ -1069,7 +1069,8 @@ async function runSuite(driver, baseUrl) {
 				await window.__vantageTriggerPoll();
 				const panel = doc.querySelector('.vt-port-watch');
 				const result = { waiting, measured: panel.textContent, focus: doc.activeElement === watch(),
-					controls: Array.from(doc.querySelectorAll('.vt-tools button')).map(n => n.getBoundingClientRect().height),
+					controls: Array.from(doc.querySelectorAll('.vt-drawer .vt-tools button')).map(n => n.getBoundingClientRect().height),
+					hidden: Array.from(doc.querySelectorAll('.vt-inspection .vt-tools button')).map(n => n.getBoundingClientRect().height),
 					overflow: panel.scrollWidth - panel.clientWidth };
 				doc.querySelector('[data-tool="restart"]').click();
 				result.restarted = doc.querySelector('.vt-port-watch').textContent;
@@ -1081,6 +1082,7 @@ async function runSuite(driver, baseUrl) {
 			assert.match(port.measured, /Collisions—/, 'an absent field is unknown');
 			assert.equal(port.focus, true);
 			assert.equal(port.controls.length, 2);
+			assert.deepEqual(port.hidden, [ 0 ], 'the separate Back to live button stays hidden until inspection');
 			assert.ok(port.controls.every(h => h >= 44), 'watch controls must be reachable on touch screens');
 			assert.ok(port.overflow <= 1);
 			assert.match(port.restarted, /Waiting for the next reading/);
@@ -1112,6 +1114,59 @@ async function runSuite(driver, baseUrl) {
 			assert.equal(signal.rows, 1, 'keep the weak signal threshold together with its unit');
 			assert.equal(signal.bidi, 'isolate', 'the sign, number and unit stay together inside right-to-left text');
 			assert.ok(signal.height >= 44);
+			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
+			assert.deepEqual(page.pageErrors, []);
+		} finally { await page.close(); }
+	});
+
+	for (const theme of [ 'vantage', 'bootstrap' ]) await run(`Inspect throughput (${theme}): readings on a phone`, async () => {
+		const page = await driver.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+		try {
+			await page.goto(baseUrl + '/?scenario=router&text=125&theme=' + theme);
+			await waitReady(page);
+			await page.evaluate(() => window.__vantageTriggerPoll());
+			await waitLayout(page);
+			const at = await page.evaluate(async () => {
+				const plot = document.querySelector('.vt-mult-wrap');
+				const panel = document.querySelector('.vt-inspection');
+				const fold = document.querySelector('.vt-chart .vt-fold-btn');
+				if (!plot.getClientRects().length) fold.click();
+				const inspect = document.querySelector('.vt-inspect-open');
+				const box = inspect.getBoundingClientRect(), icon = inspect.querySelector('svg').getBoundingClientRect();
+				const toggle = fold.getBoundingClientRect();
+				const align = {
+					onRow: Math.abs(box.top + box.height / 2 - toggle.top - toggle.height / 2) <= 1,
+					touch: box.width >= 44 && box.height >= 44,
+					centered: inspect.querySelector('span').getClientRects().length > 0 ||
+						Math.abs(box.left + box.width / 2 - icon.left - icon.width / 2) <= 1
+				};
+				document.documentElement.setAttribute('data-vt-power', 'low');
+				plot.scrollIntoView({ block: 'start' });
+				plot.focus({ preventScroll: true });
+				plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+				await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+				const rect = panel.querySelector('.vt-inspect-head').getBoundingClientRect();
+				const firstRow = panel.querySelector('.vt-inspect-clients .vt-inspect-row').getBoundingClientRect();
+				const first = panel.textContent;
+				const result = { align, back: panel.querySelector('button').getBoundingClientRect().height, visible: rect.top >= 0 && rect.bottom <= innerHeight && firstRow.bottom <= innerHeight,
+					rows: panel.querySelectorAll('.vt-inspect-clients .vt-sens').length, overflow: panel.scrollWidth - panel.clientWidth };
+				document.querySelector('.vt-private-btn').click();
+				result.masked = Array.from(panel.querySelectorAll('.vt-inspect-clients .vt-sens')).every(n => getComputedStyle(n).color === 'rgba(0, 0, 0, 0)');
+				document.querySelector('.vt-private-btn').click();
+				await window.__vantageTriggerPoll();
+				result.steady = panel.textContent === first;
+				panel.querySelector('button').click();
+				result.released = panel.hidden && document.activeElement === plot && !panel.querySelector('.vt-sens');
+				return result;
+			});
+			assert.deepEqual(at.align, { onRow: true, touch: true, centered: true });
+			assert.ok(at.back >= 44, 'Back to live must be reachable on touch screens');
+			assert.equal(at.visible, true, 'the selected reading must be reachable without guessing it opened off-screen');
+			assert.equal(at.rows, 3);
+			assert.ok(at.overflow <= 1);
+			assert.equal(at.masked, true);
+			assert.equal(at.steady, true);
+			assert.equal(at.released, true);
 			assert.deepEqual(page.consoleErrors.filter(s => theme !== 'bootstrap' || !/404/.test(s)), []);
 			assert.deepEqual(page.pageErrors, []);
 		} finally { await page.close(); }

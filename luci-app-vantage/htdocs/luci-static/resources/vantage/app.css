@@ -1398,8 +1398,46 @@ html[data-darkmode="true"] .vt-app {
    a shared time axis and one crosshair across all rows */
 .vt-app .vt-chart { display: flex; flex-direction: column; --vt-mh: 8.5rem; --vt-mg: 1rem; }
 .vt-app .vt-chart .vt-tile-title { flex-wrap: wrap; row-gap: 0; }
+.vt-app .vt-chart .vt-tile-extra { flex: 1 1 auto; justify-content: flex-end; }
+.vt-app .vt-chart .vt-legend-item { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.vt-app .vt-chart .vt-inspect-open { gap: .375rem; height: auto; min-height: 2rem; white-space: normal; font-size: var(--vt-fs-sm); overflow-wrap: anywhere; }
+.vt-app .vt-inspect-open .vt-ico { width: .875rem; height: .875rem; }
+.vt-app .vt-chart .vt-inspect-open[aria-expanded="true"] { background: var(--vt-accent-soft); color: var(--vt-accent-text); }
+.vt-app .vt-inspection { margin-top: .75rem; scroll-margin-block: calc(var(--v-stick-top, 3rem) + .75rem) .75rem; }
+.vt-app .vt-inspect-head { justify-content: space-between; margin-bottom: .625rem; }
+.vt-app .vt-inspect-head strong { font-size: var(--vt-fs-lg); }
+.vt-app .vt-inspect-rates { display: flex; flex-wrap: wrap; gap: .125rem .625rem; }
+.vt-app .vt-inspect-rates > span { white-space: nowrap; }
+.vt-app .vt-inspect-body > div { min-width: 0; }
+.vt-app .vt-inspect-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
+.vt-app .vt-inspect-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .125rem .5rem; padding: .25rem 0; font-size: var(--vt-fs-sm); }
+.vt-app .vt-inspect-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .375rem; min-width: 0; }
+.vt-app .vt-inspect-label small { font-size: var(--vt-fs-micro); color: var(--vt-text-3); }
+.vt-app .vt-inspect-row > .vt-tn { font-weight: var(--vt-fw-semibold); }
+.vt-app .vt-inspect-row .vt-bar { flex-basis: 100%; height: .25rem; }
+.vt-app .vt-inspect-switch { display: flex; align-items: baseline; flex-wrap: wrap; gap: .125rem .25rem; border-top: 1px solid var(--vt-line); padding-top: .5rem; margin-top: .375rem; font-size: var(--vt-fs-sm); }
+.vt-app .vt-inspect-switch .vt-inspect-label { margin-inline-end: auto; color: var(--vt-text-3); }
+@media (pointer: coarse) {
+	.vt-app .vt-chart .vt-inspect-open { min-height: max(44px, var(--vt-ctl)); }
+}
+@container vt (width < 43.75rem) {
+	.vt-app .vt-chart.vt-folded .vt-inspect-open { display: none; }
+	.vt-app .vt-inspection { scroll-margin-block-end: calc(4.5rem + env(safe-area-inset-bottom)); }
+	.vt-app .vt-chart .vt-inspect-open { min-height: max(44px, var(--vt-ctl)); }
+}
 .vt-app .vt-chart-sub { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-medium); color: var(--vt-text-3); }
 .vt-app .vt-chart-sub::before { content: "·"; margin: 0 .375rem 0 0; }
+/* Keep the caption on its own line as the time span changes. */
+@container vtcell (width < 33rem) {
+	.vt-app .vt-chart .vt-tile-title { display: grid; grid-template-columns: auto minmax(0, 1fr); overflow-wrap: anywhere; }
+	.vt-app .vt-chart-sub { grid-column: 2; }
+	.vt-app .vt-chart-sub::before { content: none; }
+}
+@container vtcell (width < 18.5rem) {
+	.vt-app .vt-chart .vt-inspect-open { width: max(44px, var(--vt-ctl)); padding-inline: 0; justify-content: center; }
+	.vt-app .vt-chart .vt-inspect-open > span:not(.vt-ico) { display: none; }
+	.vt-app .vt-inspect-open .vt-ico { width: 1rem; height: 1rem; }
+}
 .vt-app .vt-lg-key { width: .75rem; height: .1875rem; border-radius: var(--vt-r-xs); background: var(--vt-sc); flex: none; }
 /* one colour per direction in every row (series, gradients, dots, keys) */
 .vt-app .vt-chart, .vt-app .vt-chart .vt-k-dn { --vt-sc: var(--vt-dir-dn); }
@@ -2180,7 +2218,8 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-head-text { flex-basis: 10rem; }
 	.vt-app .vt-livepill:not(.vt-live-ok) { order: 1; margin-left: 2.625rem; min-width: 0; max-width: calc(100% - 2.625rem); }
 	.vt-app .vt-livepill .vt-live-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-	.vt-app .vt-chart .vt-tile-extra { flex-basis: 100%; justify-content: space-between; }
+	.vt-app .vt-chart .vt-tile-extra { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; flex-basis: 100%; gap: .375rem; }
+	.vt-app .vt-chart .vt-fold-btn { grid-column: 3; }
 	.vt-app .vt-health { grid-template-columns: 1fr 1fr; gap: .5rem; }
 	.vt-app .vt-chip { padding: .5625rem .625rem; gap: .5rem; }
 	.vt-app .vt-chip-ico { width: 1.375rem; height: 1.375rem; }

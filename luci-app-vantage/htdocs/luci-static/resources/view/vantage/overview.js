@@ -1774,7 +1774,7 @@ return view.extend(Object.assign({
 			/* the interfaces whose stations' bytes the driver gave a poll on this page (ratesWant) */
 			driverIfs: Object.create(null),
 			hist: { net: net, cpu: series.valid(stored.cpu, 2, HIST_FAST, now), mem: series.valid(stored.mem, 2, HIST_MAX, now) },
-			clientHist: clientHist, bestStd: Object.create(null),
+			clientHist: clientHist, bestStd: Object.create(null), activity: [],
 			presence: null, isNew: Object.create(null), gone: [], named: Object.create(null),
 			apSamples: null, apWifi: null, apWifiInput: null, lastAt: null,
 			rdns: Object.create(null), rdnsBusy: false, rdnsOff: !data.canRdns,
@@ -1859,7 +1859,7 @@ return view.extend(Object.assign({
 			if (!st.stat || stat.all.total !== st.stat.all.total) st.stat = stat;
 		}
 		st.temps = model.temps(raw.thermal);
-		var reports = model.collectorAps(raw.collector);
+		var reports = model.collectorAps(raw.collector), lastSamples = st.apSamples;
 		st.apSamples = apSamples(reports, raw, now, at, st.apSamples);
 		st.apWifiInput = st.apWifi;
 		st.lastAt = now;
@@ -2082,6 +2082,7 @@ return view.extend(Object.assign({
 			st.signals = model.signalRuns(resume ? null : st.signals, m,
 				{ aps: reports, samples: st.apSamples, history: st.clientHist, rates: sr.rates,
 					now: Date.now(), at: at, gap: kit.gapMs(), missing: raw.wifiMissing });
+			this.noteActivity(m, at, sr.rates, dr.rates, lastSamples, resume, raw);
 		}
 		/* shown from here on: the client lane's rates where it rates (the
 		   sums and histories above keep this poll's) */
@@ -3348,6 +3349,59 @@ return view.extend(Object.assign({
 	   and the traffic on its port is theirs */
 	talkHost: function(c, m) {
 		return !this.pairedAp(c, m) && !c.gateway && (!!c.ap || !!this.theirs(c) || !this.linePort(c.port, m));
+	},
+
+	/* One in-memory entry per full poll, before the faster client lane
+	   overlays the current rates. Keep three rows, never a copy of the
+	   model. A rate carried over by the live display is no new sample. */
+	noteActivity: function(m, at, sta, dev, lastSamples, resume, raw) {
+		var self = this, st = this.st, h = st.activity, last = h[h.length - 1];
+		if (last && last[0] >= at) return;
+		var primary = m.uplink && m.uplink.defaultRoute && m.uplink.carrier !== false ? m.uplink.iface : null;
+		var point = { primary: primary, was: null, links: [], measured: 0, shared: false };
+		series.push(h, [ at, point ], WINDOW_MS, HIST_MAX);
+		if (resume || !this.m || !last || at - last[0] > kit.gapMs()) return;
+		if (primary && last[1].primary && last[1].primary !== primary) point.was = last[1].primary;
+		var before = Object.create(null), aps = Object.create(null), now = Date.now();
+		var wiredOk = !raw.wiredPartial && !raw.fdbCrowded && !m.neighFull && !this.m.wiredPartial;
+		function remember(c) {
+			before[c.mac] = before[c.mac] !== undefined || c.peer || c.gateway || c.mixed || c.shared || c.bytesMissing ? null : c;
+		}
+		this.m.clients.forEach(remember);
+		this.m.wiredHosts.forEach(remember);
+		m.accessPoints.forEach(function(a) { aps[a.id] = a; });
+		function add(c, r, when) {
+			if (!r || !kit.rateFinite(r.rx) || !kit.rateFinite(r.tx) || r.rx < 0 || r.tx < 0) return;
+			point.measured++;
+			var total = r.rx + r.tx, links = point.links, i = 0;
+			if (!total) return;
+			while (i < links.length && links[i].up + links[i].down >= total) i++;
+			if (i >= 3) return;
+			links.splice(i, 0, { name: c.name, down: r.tx, up: r.rx, at: when });
+			if (links.length > 3) links.pop();
+		}
+		function remote(c, ap, wired) {
+			var sample = st.apSamples[ap.id];
+			if (!sample || (lastSamples && lastSamples[ap.id] === sample) || (ap.also && ap.also.length) ||
+			    !model.apCurrent(aps[ap.id], sample, now, wired) || sample.chart <= last[0]) return;
+			add(c, ap.rate, sample.chart);
+		}
+		m.clients.forEach(function(c) {
+			var run = st.signals.runs[c.mac], old = before[c.mac];
+			if (!run || run.skip || run.rejoined || run.reason === 'ambiguous' || run.reason === 'partial') return;
+			if (c.ap) remote(c, c.ap, false);
+			else if (old && !old.ap && old.ifname === c.ifname && !c.bytesMissing)
+				add(c, sta[c.mac], at);
+		});
+		m.wiredHosts.forEach(function(c) {
+			if (!self.talkHost(c, m)) return;
+			var ap = c.ap || self.theirs(c), old = before[c.mac];
+			if (ap) remote(c, ap, true);
+			/* the traffic add-on's rate for it comes a poll late: not of this moment */
+			else if (c.shared) point.shared = true;
+			else if (wiredOk && old && !old.ap && old.port === c.port && !c.mixed && !self.linePort(old.port, self.m))
+				add(c, dev[c.port], at);
+		});
 	},
 
 	/* Top talkers: the clients of this device and of its paired access
