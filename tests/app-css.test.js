@@ -378,3 +378,9 @@ test('the path: the gateway\'s title ("No default route") wraps on a narrow card
 	assert.match(body('.vt-app .vt-path-mesh .vt-node-gw:not(.vt-node-line) .vt-node-title'), /white-space: normal; overflow-wrap: anywhere;/);
 	assert.equal(body('.vt-app .vt-path-mesh .vt-node-gw .vt-node-title'), '', 'not the other internet lines, whose address keeps its ellipsis');
 });
+
+test('the path: a card that is off is muted, not see-through, so why it is off stays readable', () => {
+	const off = rules.filter(r => /\.vt-node-off(?![\w-])/.test(r.sel));
+	assert.deepEqual(off.filter(r => /opacity/.test(r.body)).map(r => r.sel), [ '.vt-app .vt-node-off .vt-node-ico' ]);
+	assert.match(off.find(r => /vt-node-sub/.test(r.sel)).body, /color:\s*var\(--vt-text-3\)/);
+});

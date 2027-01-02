@@ -1253,6 +1253,13 @@ test('updater.css: every theme token exists in vantage.css and has a fallback', 
 	assert.deepEqual([ ...new Set(uses.map(u => u.name)) ].filter(n => !defined.has(n)), [], 'every --v-* token exists in vantage.css');
 });
 
+test('updater.css: its cards are the theme\'s cards (corner and shadow), its buttons and boxes have the controls\' corner', () => {
+	const css = fs.readFileSync(CSS, 'utf8');
+	const token = name => (css.match(new RegExp('\\s' + name + ': var\\((--v-[a-z-]+)')) || [])[1];
+	assert.deepEqual([ '--vtu-r', '--vtu-r-sm', '--vtu-shadow' ].map(token), [ '--v-r-lg', '--v-r', '--v-shadow' ]);
+	assert.match(css, /\.vtu-card \{[^}]*border-radius: var\(--vtu-r\); box-shadow: var\(--vtu-shadow\);/);
+});
+
 test('updater.js view: renders table, two-step confirmation, polling, reload banner and error states', async () => {
 	const src = fs.readFileSync(VIEW, 'utf8');
 	const calls = [];
