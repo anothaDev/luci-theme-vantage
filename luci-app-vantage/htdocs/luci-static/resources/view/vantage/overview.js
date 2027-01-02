@@ -1773,6 +1773,8 @@ return view.extend(Object.assign({
 			devPrev: null, staPrev: null, devRates: Object.create(null), staRates: Object.create(null), radioRates: Object.create(null), ssidRates: Object.create(null),
 			/* the interfaces whose stations' bytes the driver gave a poll on this page (ratesWant) */
 			driverIfs: Object.create(null),
+			surveyPrev: Object.create(null), surveyLast: Object.create(null),
+			staRetryPrev: Object.create(null), staRetryLast: Object.create(null),
 			hist: { net: net, cpu: series.valid(stored.cpu, 2, HIST_FAST, now), mem: series.valid(stored.mem, 2, HIST_MAX, now) },
 			clientHist: clientHist, bestStd: Object.create(null), activity: [],
 			presence: null, isNew: Object.create(null), gone: [], named: Object.create(null),
@@ -1827,7 +1829,7 @@ return view.extend(Object.assign({
 		var st = this.st;
 		return {
 			board: this.board, info: raw.info, ifaces: raw.ifaces, devs: raw.devs, wifi: raw.wifi, iwinfo: raw.iwinfo,
-			assoc: raw.assoc, hapd: raw.hapd, hapdStatus: raw.hapdStatus, survey: raw.survey, hints: raw.hints, fdb: raw.fdb, neigh: raw.neigh,
+			assoc: raw.assoc, hapd: raw.hapd, hapdStatus: raw.hapdStatus, survey: raw.survey, surveyPrev: st.surveyPrev, staRetryPrev: st.staRetryPrev, hints: raw.hints, fdb: raw.fdb, neigh: raw.neigh,
 			wiredPartial: raw.wiredPartial, fdbCrowded: raw.fdbCrowded,
 			switches: raw.switches, switchState: raw.switchState, hw: raw.hw, routes: raw.routes, offload: raw.offload, proxies: raw.proxies, collector: raw.collector,
 			at: raw.at != null ? raw.at : st.lastAt, apSamples: st.apSamples, apWifi: st.apWifiInput,
@@ -1863,6 +1865,9 @@ return view.extend(Object.assign({
 		st.apSamples = apSamples(reports, raw, now, at, st.apSamples);
 		st.apWifiInput = st.apWifi;
 		st.lastAt = now;
+
+		model.keepSurvey(st, raw);
+		model.keepRetries(st, raw, now);
 
 		var m = model.build(this.modelInput(raw));
 		st.apWifi = m.apWifi;
@@ -2802,13 +2807,22 @@ return view.extend(Object.assign({
 		});
 	},
 
+	/* the counters read as "since the last poll": CPU, each channel's
+	   airtime and each client's retries */
+	startOver: function() {
+		var st = this.st;
+		st.stat = null;
+		st.surveyPrev = Object.create(null); st.surveyLast = Object.create(null);
+		st.staRetryPrev = Object.create(null); st.staRetryLast = Object.create(null);
+	},
+
 	refresh: function() {
 		var self = this;
 		if (document.hidden) { this.st.paused = true; this.paintLive(); return Promise.resolve(); }
 		var resumed = this.st.paused;
-		/* back from a hidden tab: CPU starts over, rather than read as the
+		/* back from a hidden tab: these start over, rather than read as the
 		   average over the time nobody was looking */
-		if (this.st.paused) { this.st.stat = null; this.st.paused = false; this.paintLive(); }
+		if (this.st.paused) { this.startOver(); this.st.paused = false; this.paintLive(); }
 		/* one at a time; and none within 2 s of the last one's start (load()
 		   has just asked for all of it, and a poll loop that starts runs what
 		   it holds at once), or, idle (Low-power router), within
@@ -2966,9 +2980,9 @@ return view.extend(Object.assign({
 			else self.paintLive();
 		});
 		/* LuCI's refresh paused or resumed from its indicator; on resume
-		   CPU starts over, rather than read as the average over the pause */
+		   these start over, rather than read as the average over the pause */
 		document.addEventListener('poll-stop', function() { self.interruptReadings(); window.setTimeout(function() { self.paintLive(); }, 0); });
-		document.addEventListener('poll-start', function() { self.st.stat = null; self.paintLive(); });
+		document.addEventListener('poll-start', function() { self.startOver(); self.paintLive(); });
 		document.addEventListener('keydown', L.bind(this.handleKey, this));
 		window.setInterval(function() { self.paintLive(); }, 1000);
 		if (window.ResizeObserver) {
@@ -3579,13 +3593,16 @@ return view.extend(Object.assign({
 		txt(this.el.radioCount, m.radios.length === 1 ? _('1 radio') : _('%d radios').format(m.radios.length));
 		/* condensed rows, shown when the section is folded on a phone */
 		dom.content(this.el.radioSum, m.radios.map(function(r) {
-			var rr = st.radioRates[r.id];
+			var rr = st.radioRates[r.id], cac = !!(r.dfs && r.dfs.active);
+			var dotCls = r.disabled ? 'off' : cac ? 'info' : r.up ? 'ok' : 'err';
+			var stateText = r.disabled ? _('Disabled') : cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
+				: !r.up ? _('Down', 'vantage') : rr ? '↓ ' + fmt.bits(rr.tx) : fmt.DASH;
 			return E('button', { 'type': 'button', 'class': 'vt-rsum', 'click': function() { self.openDrawer('radio', r.id); } }, [
-				E('span', { 'class': 'vt-status vt-status-' + (r.disabled ? 'off' : r.up ? 'ok' : 'err'), 'aria-hidden': 'true' }),
+				E('span', { 'class': 'vt-status vt-status-' + dotCls, 'aria-hidden': 'true' }),
 				bandBadge(r.band),
 				E('span', { 'class': 'vt-rsum-main vt-tn' }, [ r.channel ? (r.width ? _('Ch %d · %d MHz').format(r.channel, r.width) : _('Ch %d').format(r.channel)) : fmt.DASH ]),
 				E('span', { 'class': 'vt-rsum-sub vt-tn' }, [ r.clients === 1 ? _('1 client') : _('%d clients').format(r.clients) ]),
-				E('span', { 'class': 'vt-rsum-rate vt-tn' }, [ r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? '↓ ' + fmt.bits(rr.tx) : fmt.DASH ]),
+				E('span', { 'class': 'vt-rsum-rate vt-tn' }, [ stateText ]),
 				icon('chevron', 'vt-ico-sm')
 			]);
 		}));
@@ -3607,11 +3624,15 @@ return view.extend(Object.assign({
 			}
 			var hist = st.hist.net[r.id] || [];
 			var clients = m.clients.filter(function(c) { return c.radio === r.id && !c.peer; });
-			return E('article', { 'class': 'vt-tile vt-radio vt-radio-' + (r.band || 'x') + (r.up ? '' : ' vt-radio-off'), 'data-radio': r.id }, [
+			var cac = !!(r.dfs && r.dfs.active);
+			var statusCls = r.disabled ? 'off' : cac ? 'info' : r.up ? 'ok' : 'err';
+			var statusLabel = r.disabled ? _('Disabled') : cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check'))
+				: r.up ? _('Up', 'vantage') : _('Down', 'vantage');
+			return E('article', { 'class': 'vt-tile vt-radio vt-radio-' + (r.band || 'x') + (r.up || cac ? '' : ' vt-radio-off'), 'data-radio': r.id }, [
 				E('header', { 'class': 'vt-radio-head' }, [
 					bandBadge(r.band),
 					E('span', { 'class': 'vt-radio-name' }, [ r.gen || r.id ]),
-					E('span', { 'class': 'vt-status vt-status-' + (r.disabled ? 'off' : r.up ? 'ok' : 'err') }, [ r.disabled ? _('Disabled') : r.up ? _('Up', 'vantage') : _('Down', 'vantage') ]),
+					E('span', { 'class': 'vt-status vt-status-' + statusCls + ' vt-tn' }, [ statusLabel ]),
 					E('button', { 'type': 'button', 'class': 'vt-icon-action', 'title': _('Radio details'), 'aria-label': _('Radio details'),
 						'click': function() { self.openDrawer('radio', r.id); } }, [ icon('chevron') ])
 				]),

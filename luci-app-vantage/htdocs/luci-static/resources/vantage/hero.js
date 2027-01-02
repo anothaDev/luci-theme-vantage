@@ -837,17 +837,18 @@ var METHODS = {
 		h.radios.forEach(function(b) {
 			if (b.wired) { self.updateWiredBranch(b); return; }
 			if (b.ap) { self.updateApBranch(b); return; }
-			var r = radios[b.id], rr = st.radioRates[b.id];
+			var r = radios[b.id], rr = st.radioRates[b.id], cac = !!(r && r.dfs && r.dfs.active);
 			if (!r) return;
-			setClass(b.el, 'vt-node vt-node-radio' + (r.up ? '' : ' vt-node-off'));
+			var dfsLabel = cac ? (r.dfs.left > 0 ? _('DFS check · %s').format(fmt.duration(r.dfs.left)) : _('DFS check')) : null;
+			setClass(b.el, 'vt-node vt-node-radio' + (r.up || cac ? '' : ' vt-node-off'));
 			setClass(b.badge, 'vt-band vt-band-' + (r.band || 'x'));
 			txt(b.badge, wifi.bandLabel(r.band));
 			txt(b.gen, r.gen || '');
 			txt(b.title, r.channel ? (r.width ? _('Ch %d · %d MHz').format(r.channel, r.width) : _('Ch %d').format(r.channel)) : _('Channel —'));
-			txt(b.sub, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : rr ? fmt.rates(rr.tx, rr.rx) : fmt.DASH);
+			txt(b.sub, r.disabled ? _('Disabled') : dfsLabel ? dfsLabel : !r.up ? _('Down', 'vantage') : rr ? fmt.rates(rr.tx, rr.rx) : fmt.DASH);
 			b.active = !!(rr && rr.rx + rr.tx > 50e3);
 			b.rate = rr ? rr.rx + rr.tx : 0;
-			if (h.compact) self.paintLine(b, rr || null, r.disabled ? _('Disabled') : !r.up ? _('Down', 'vantage') : null);
+			if (h.compact) self.paintLine(b, rr || null, r.disabled ? _('Disabled') : dfsLabel ? dfsLabel : !r.up ? _('Down', 'vantage') : null);
 			b.ssids.forEach(function(sn) {
 				var s = ssids[sn.id];
 				if (!s) return;
