@@ -72,6 +72,7 @@
 	--r: .25rem;
 	--r-lg: .3125rem;
 	--r-xl: .375rem;
+	--r-seg: var(--r-xs);       /* a drawn segment, 3px inside its track: together the track's --r-lg */
 
 	--rail-w: calc(3.5rem + env(safe-area-inset-left, 0px));          /* the rail keeps clear of a notch (safe areas, last) */
 	--rail-w-pinned: calc(14rem + env(safe-area-inset-left, 0px));
@@ -124,7 +125,14 @@
 	--scrim: rgba(20, 23, 26, .38);
 	--edge: #ffffff;            /* the line of light along a card's top, inside its border */
 	--glow: 5%;                 /* the light in the page's top corners: text on the page stays >= 4.5:1 */
-	--shadow-pop: 0 .75rem 2rem rgba(20, 23, 26, .16), 0 .125rem .375rem rgba(20, 23, 26, .08);
+	/* glass, for what dims the page and for the bars it scrolls under: how
+	   solid they are, the blur behind them and the ground of a dialog or
+	   sheet. Turned on in one place, below */
+	--glass: 100%;
+	--glass-blur: none;
+	--pane: var(--s1);
+	--pane-foot: var(--s2);     /* its button row */
+	--shadow-pop: inset 0 1px 0 var(--edge), 0 .75rem 2rem rgba(20, 23, 26, .16), 0 .125rem .375rem rgba(20, 23, 26, .08);
 	--zone-mix: .22;
 	--seg-bg: var(--s3);        /* segmented control: track, selected segment and its ring */
 	--seg-on: var(--s2);
@@ -171,7 +179,7 @@ html[data-darkmode="true"] {
 	--scrim: rgba(0, 0, 0, .58);
 	--edge: color-mix(in srgb, #ffffff 24%, var(--s1));
 	--glow: 10%;
-	--shadow-pop: 0 1rem 2.5rem rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .02);
+	--shadow-pop: inset 0 1px 0 var(--edge), 0 1rem 2.5rem rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .02);
 	--zone-mix: .2;
 	--seg-bg: var(--bg);
 	--seg-on: var(--s3);
@@ -259,12 +267,16 @@ html[data-darkmode="true"] {
 	--v-r: var(--r);
 	--v-r-lg: var(--r-lg);
 	--v-r-xl: var(--r-xl);
+	--v-r-seg: var(--r-seg);
 	--v-ctl-h: var(--ctl-h);             /* every control: 36px, 44px on touch */
 	/* a card's top edge and its shadow: on top of its border and fill,
 	   which carry state (a check in amber), never in place of them */
 	--v-shadow: inset 0 1px 0 var(--edge), 0 1px 0 rgba(20, 23, 26, .1), 0 .125rem .1875rem -1px rgba(20, 23, 26, .12);
 	--v-shadow-raise: inset 0 1px 0 var(--edge), 0 .375rem 1rem rgba(20, 23, 26, .08);   /* a card lifted under the pointer */
 	--v-shadow-pop: var(--shadow-pop);   /* lists and menus that open over the page */
+	--v-edge: var(--edge);
+	--v-pane: var(--pane);
+	--v-glass-blur: var(--glass-blur);
 	/* the dashboard's drawer and its scrim: over the rail and the top bar
 	   (300), under modals (1000) and menus (1100) */
 	--v-z-drawer: 890;
@@ -987,7 +999,7 @@ html[data-rail="pinned"] .vt-brand-name:not([hidden]) { display: block; }
 	display: flex; align-items: center; gap: var(--sp-3);
 	width: 100%; height: 2.5rem;
 	padding: 0 .625rem;
-	border: 0; border-radius: var(--r-lg);
+	border: 0; border-radius: var(--r);
 	background: none;
 	color: var(--text-2);
 	font: inherit; font-weight: 500;
@@ -1004,7 +1016,7 @@ html[data-rail="pinned"] .vt-brand-name:not([hidden]) { display: block; }
 .vt-rail-item.is-active > .vt-rail-link { color: var(--accent-text); background: var(--accent-soft); }
 .vt-rail-item.is-active > .vt-rail-link::before {
 	content: ""; position: absolute; left: -.5rem; top: .5625rem; bottom: .5625rem;
-	width: .1875rem; border-radius: 0 .1875rem .1875rem 0;
+	width: .1875rem; border-radius: 0 var(--r-sm) var(--r-sm) 0;
 	background: var(--accent-text);
 }
 
@@ -1014,7 +1026,7 @@ html[data-rail="pinned"] .vt-brand-name:not([hidden]) { display: block; }
 .vt-rail-pin {
 	display: flex; align-items: center; justify-content: center;
 	width: 2.5rem; height: 2.25rem;
-	border: 0; border-radius: var(--r-lg);
+	border: 0; border-radius: var(--r);
 	background: none; color: var(--text-3);
 	cursor: pointer;
 }
@@ -1109,7 +1121,7 @@ html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 	content: ''; position: absolute; inset-inline-start: calc(-.375rem + .03rem); top: 50%; width: .375rem; height: .375rem;
 	transform: translate(-50%, -50%); background: var(--accent-text); border-radius: 50%; box-shadow: 0 0 0 .1875rem var(--bg-rail);
 }
-.vt-fly-list .vt-nav-tabs .vt-nav-row::after { box-shadow: 0 0 0 .1875rem var(--s1); }
+.vt-fly-list .vt-nav-tabs .vt-nav-row::after { box-shadow: 0 0 0 .1875rem var(--fly); }
 .vt-quick { padding: .375rem .5rem .75rem; margin-bottom: .375rem; border-bottom: 1px solid var(--line); }
 .vt-quick-heading { display: block; color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); margin: 0 .75rem .4rem; }
 .vt-quick .vt-nav-row a { padding-inline: .75rem; gap: .875rem; }
@@ -1189,7 +1201,8 @@ html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 	top: 0; bottom: 0; left: var(--rail-w);
 	width: 17rem;
 	display: flex; flex-direction: column;
-	background: var(--s1);
+	--fly: var(--s2);           /* a menu; a sheet on phones */
+	background: var(--fly);
 	border-right: 1px solid var(--line-2);
 	box-shadow: var(--shadow-pop);
 	animation: vt-fly-in .14s ease-out;
@@ -1226,7 +1239,7 @@ html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 .vt-fly-sub a:hover { color: var(--text); background: var(--s3); }
 .vt-fly-sub a[aria-current] { color: var(--accent-text); font-weight: 600; box-shadow: inset .125rem 0 0 var(--accent-text); }
 
-.vt-scrim { position: fixed; inset: 0; z-index: 280; background: var(--scrim); }
+.vt-scrim { position: fixed; inset: 0; z-index: 280; background: var(--scrim); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
 
 /* frame + top bar */
 .vt-frame {
@@ -1241,9 +1254,9 @@ html[data-vt-power="low"] .vt-nav-loading::before { animation: none; }
 	display: flex; align-items: center; gap: var(--sp-4);
 	height: var(--top-h);
 	padding: 0 var(--sp-5);
-	background: color-mix(in srgb, var(--bg) 88%, transparent);
-	backdrop-filter: saturate(1.2) blur(.625rem);
-	-webkit-backdrop-filter: saturate(1.2) blur(.625rem);
+	background: color-mix(in srgb, var(--bg) var(--glass), transparent);
+	backdrop-filter: var(--glass-blur);
+	-webkit-backdrop-filter: var(--glass-blur);
 	border-bottom: 1px solid var(--line);
 }
 /* solid on iPhones and iPads (#199): Safari 26 colours its own top bar
@@ -1353,7 +1366,7 @@ a.vt-crumb:hover { color: var(--text); }
 	display: flex; flex-direction: column;
 	width: 22.5rem; max-width: calc(100vw - 1rem);
 	overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-start: 3.75rem;
-	border: 1px solid var(--line-2); border-radius: var(--r-xl);
+	border: 1px solid var(--line-2); border-radius: var(--r-lg);
 	background: var(--s2); box-shadow: var(--shadow-pop);
 }
 .vt-appearance[hidden] { display: none; }
@@ -1362,6 +1375,7 @@ a.vt-crumb:hover { color: var(--text); }
 	position: sticky; top: 0; z-index: 1; flex: none;
 	display: flex; gap: .25rem; padding-inline: .5rem;
 	background: var(--s2); border-bottom: 1px solid var(--line);
+	box-shadow: inset 0 1px 0 var(--edge);   /* it covers the panel's own */
 }
 .vt-pref-tab, .vt-pref-info, .vt-pref-switch {
 	position: relative; display: inline-flex; align-items: center; justify-content: center;
@@ -1459,7 +1473,7 @@ a.vt-crumb:hover { color: var(--text); }
 	display: flex; align-items: center; justify-content: center; gap: .375rem;
 	min-height: var(--ctl-h); padding: 0 .375rem;
 	border: .1875rem solid transparent; background-clip: padding-box;
-	border-radius: calc(var(--r) + .1875rem);
+	border-radius: calc(var(--r-seg) + .1875rem);
 	color: var(--text-2); font-weight: 500; text-align: center; overflow-wrap: anywhere;
 	cursor: pointer;
 }
@@ -1735,10 +1749,10 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	width: min(40rem, 100%);
 	max-height: 72vh;
 	display: flex; flex-direction: column;
-	background: var(--s1);
+	background: var(--pane);
 	border: 1px solid var(--line-2);
 	border-radius: var(--r-lg);
-	box-shadow: inset 0 1px 0 var(--edge), var(--shadow-pop);
+	box-shadow: var(--shadow-pop);
 	overflow: hidden;
 	animation: vt-pal-in .12s ease-out;
 }
@@ -1772,7 +1786,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	position: relative;
 	display: flex; align-items: center; gap: var(--sp-3);
 	min-height: 2.5rem; padding: .375rem .625rem;
-	border-radius: var(--r);
+	border-radius: var(--r-sm);
 	color: var(--text);
 	cursor: pointer;
 }
@@ -1782,7 +1796,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 .vt-pal-path { color: var(--text-3); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .vt-pal-item[aria-selected="true"] { background: var(--s3); }
 .vt-pal-item[aria-selected="true"]::before {
-	content: ""; position: absolute; left: 0; top: .5rem; bottom: .5rem; width: .125rem; border-radius: .125rem;
+	content: ""; position: absolute; left: 0; top: .5rem; bottom: .5rem; width: .125rem; border-radius: var(--r-xs);
 	background: var(--accent-text);
 }
 .vt-pal-item[aria-selected="true"] svg { color: var(--accent-text); }
@@ -1793,7 +1807,7 @@ html[data-vt-alert="err"] #indicators > span[data-indicator="poll-status"][data-
 	display: flex; gap: var(--sp-4); align-items: center;
 	padding: var(--sp-2) var(--sp-4);
 	border-top: 1px solid var(--line);
-	background: var(--s2);
+	background: var(--pane-foot);
 	color: var(--text-3); font-size: var(--fs-sm);
 	flex: none;
 }
@@ -2111,9 +2125,9 @@ legend { font-size: var(--fs-md); font-weight: 600; padding: 0; margin-bottom: v
 	width: fit-content; max-width: 100%;
 	margin: var(--sp-6) 0 0 auto;
 	padding: .375rem;
-	background: color-mix(in srgb, var(--s1) 86%, transparent);
-	backdrop-filter: saturate(1.3) blur(.875rem);
-	-webkit-backdrop-filter: saturate(1.3) blur(.875rem);
+	background: color-mix(in srgb, var(--s1) var(--glass), transparent);
+	backdrop-filter: var(--glass-blur);
+	-webkit-backdrop-filter: var(--glass-blur);
 	border: 1px solid var(--line-2);
 	border-radius: var(--r-lg);
 	box-shadow: var(--shadow-pop);
@@ -2931,14 +2945,14 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	display: flex; align-items: center; gap: .375rem;
 	min-height: var(--ctl-h); padding: 0 .625rem;
 	border: .1875rem solid transparent; background-clip: padding-box;
-	border-radius: calc(var(--r) + .1875rem);
+	border-radius: calc(var(--r-seg) + .1875rem);
 	color: var(--text-2);
 	font-weight: 500;
 	white-space: nowrap;
 	text-decoration: none !important;
 }
 :is(.cbi-tabmenu > li > a, .vt-pagetabs > .vt-tab):hover { color: var(--text); }
-:is(.cbi-tabmenu > li > a, .vt-pagetabs > .vt-tab):focus-visible { outline-offset: -1px; border-radius: calc(var(--r) + .1875rem); }
+:is(.cbi-tabmenu > li > a, .vt-pagetabs > .vt-tab):focus-visible { outline-offset: -1px; border-radius: calc(var(--r-seg) + .1875rem); }
 /* the selected segment carries the signal (text and ring): white on the
    grey track alone was hard to pick out; hover keeps it */
 .cbi-tabmenu > li.cbi-tab > a, .cbi-tabmenu > li.cbi-tab > a:hover, .vt-pagetabs > .vt-tab[aria-current] { background-color: var(--seg-on); color: var(--accent-text); font-weight: 600; box-shadow: var(--seg-on-ring); }
@@ -2948,7 +2962,7 @@ div.right > .btn, div.right > .cbi-button, div.right > button { margin-left: 0; 
 	:is(.cbi-tabmenu, .vt-pagetabs, .vt-appear-track).vt-tab-moving { position: relative; isolation: isolate; }
 	:is(.cbi-tabmenu, .vt-pagetabs, .vt-appear-track).vt-tab-moving::before {
 		content: ""; position: absolute; z-index: -1; pointer-events: none;
-		background-color: var(--seg-on); box-shadow: var(--seg-on-ring); border-radius: var(--r);
+		background-color: var(--seg-on); box-shadow: var(--seg-on-ring); border-radius: var(--r-seg);
 	}
 	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a,
 	.cbi-tabmenu.vt-tab-moving > li.cbi-tab > a:hover,
@@ -3330,10 +3344,10 @@ body.modal-overlay-active #modal_overlay { display: block; }
 	max-width: 45rem;
 	margin: 0 auto;
 	padding: var(--sp-5) var(--sp-6);
-	background: var(--s1);
+	background: var(--pane);
 	border: 1px solid var(--line-2);
 	border-radius: var(--r-lg);
-	box-shadow: inset 0 1px 0 var(--edge), var(--shadow-pop);
+	box-shadow: var(--shadow-pop);
 	color: var(--text);
 	animation: vt-pal-in .14s ease-out;
 }
@@ -3365,7 +3379,7 @@ body.modal-overlay-active #modal_overlay { display: block; }
 	position: static;
 	margin: var(--sp-5) calc(-1 * var(--sp-6)) calc(-1 * var(--sp-5));
 	padding: var(--sp-3) var(--sp-6);
-	background: var(--s2);
+	background: var(--pane-foot);
 	border-top: 1px solid var(--line);
 	border-radius: 0 0 var(--r-lg) var(--r-lg);
 	backdrop-filter: none;
@@ -3410,23 +3424,33 @@ body.modal-overlay-active #modal_overlay { display: block; }
    The one-line status keeps its spinner beside the text. */
 #modal_overlay > .modal.alert-message:has(> h4, > .button-row) { flex-direction: column; align-items: stretch; }
 
-/* glass: the page blurred behind a dialog and the search, and a dialog
-   lets a little of it through. Lists and menus in a dialog stay opaque
-   (#112). Without backdrop-filter, on a Low-power router or where the
-   device asks for less transparency all of it is solid, as above. The
-   blur is a layer of its own, under the dialog: on the overlay it would
-   hold the page's fixed elements, and scroll away with a long dialog */
+/* glass. One rule: what dims the page (dialogs, the search, the
+   dashboard's drawer, a phone's sheets) blurs it and lets a little of it
+   through, and so do the bars it scrolls under. What opens from a
+   control (menus, lists, hints) is solid, in a dialog too (#112). In light
+   the dimmed page greys what is over it, so a pane starts from s2 and
+   comes out as s1: from s1 it would meet s3, and a selected row's fill
+   would be gone. The scrim is lighter with it, or there would be nothing
+   left to see through the pane. The switch is these tokens: off on a
+   Low-power router, without backdrop-filter and where the device asks
+   for less transparency.
+   Behind a dialog the blur is a layer of its own: on the overlay it
+   would hold the page's fixed elements, and scroll away with a long one */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-	html:not([data-vt-power="low"]) :is(#modal_overlay, .vt-pal-overlay)::before {
-		content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-		backdrop-filter: blur(.25rem);
-		-webkit-backdrop-filter: blur(.25rem);
+	html:not([data-vt-power="low"]) {
+		--glass: 90%; --glass-blur: blur(.25rem) saturate(1.3); --scrim: rgba(20, 23, 26, .34);
+		--pane: color-mix(in srgb, var(--s2) var(--glass), transparent); --pane-foot: color-mix(in srgb, var(--s2) 50%, transparent);
 	}
-	html:not([data-vt-power="low"]) #modal_overlay > .modal { background: color-mix(in srgb, var(--s1) 90%, transparent); }
+	html[data-darkmode="true"]:not([data-vt-power="low"]) { --scrim: rgba(0, 0, 0, .4); --pane: color-mix(in srgb, var(--s1) var(--glass), transparent); }
 }
 @media (prefers-reduced-transparency: reduce) {
-	html:not([data-vt-power="low"]) :is(#modal_overlay, .vt-pal-overlay)::before { content: none; }
-	html:not([data-vt-power="low"]) #modal_overlay > .modal { background: var(--s1); }
+	html:not([data-vt-power="low"]) { --glass: 100%; --glass-blur: none; --scrim: rgba(20, 23, 26, .38); --pane: var(--s1); --pane-foot: var(--s2); }
+	html[data-darkmode="true"]:not([data-vt-power="low"]) { --scrim: rgba(0, 0, 0, .58); }
+}
+:is(#modal_overlay, .vt-pal-overlay)::before {
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+	backdrop-filter: var(--glass-blur);
+	-webkit-backdrop-filter: var(--glass-blur);
 }
 
 /* changes dialog */
@@ -3896,7 +3920,7 @@ body[data-page="admin-statistics-graphs"] p.controls > .nowrap > .cbi-button { m
 .cbi-progressbar > div {
 	grid-area: 2 / 1; z-index: 1;
 	width: 0; height: .375rem;
-	border-radius: .1875rem;
+	border-radius: var(--r-xs);
 	background: var(--accent-text);
 	transition: width .3s ease-out;
 }
@@ -3907,7 +3931,7 @@ body[data-page="admin-statistics-graphs"] p.controls > .nowrap > .cbi-button { m
 	font: 500 var(--fs-micro)/1.2 var(--mono);
 	white-space: normal; overflow-wrap: anywhere;
 }
-.cbi-progressbar::after { content: ""; grid-area: 2 / 1; height: .375rem; border-radius: .1875rem; background: var(--s3); }
+.cbi-progressbar::after { content: ""; grid-area: 2 / 1; height: .375rem; border-radius: var(--r-xs); background: var(--s3); }
 
 /* fused memory / storage meters (built by menu-vantage.js) */
 .v-src-hidden { display: none !important; }
@@ -4713,9 +4737,9 @@ body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge:is(
 		padding-bottom: env(safe-area-inset-bottom);
 		flex-direction: row;
 		border-right: 0; border-top: 1px solid var(--line);
-		background: color-mix(in srgb, var(--bg-rail) 94%, transparent);
-		backdrop-filter: blur(.75rem);
-		-webkit-backdrop-filter: blur(.75rem);
+		background: color-mix(in srgb, var(--bg-rail) var(--glass), transparent);
+		backdrop-filter: var(--glass-blur);
+		-webkit-backdrop-filter: var(--glass-blur);
 	}
 	/* solid on iPhones, for Safari's bottom bar (see .vt-topbar) */
 	@supports (-webkit-touch-callout: none) {
@@ -4750,7 +4774,7 @@ body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge:is(
 		font-size: var(--fs-micro); font-weight: 500;
 		text-align: center;
 	}
-	.vt-rail-item.is-active > .vt-rail-link::before { left: calc(50% - .625rem); top: -.375rem; bottom: auto; width: 1.25rem; height: .1875rem; border-radius: 0 0 .1875rem .1875rem; }
+	.vt-rail-item.is-active > .vt-rail-link::before { left: calc(50% - .625rem); top: -.375rem; bottom: auto; width: 1.25rem; height: .1875rem; border-radius: 0 0 var(--r-sm) var(--r-sm); }
 	.vt-frame, html[data-rail="pinned"] .vt-frame { margin-left: 0; padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom)); }
 
 	.vt-flyout {
@@ -4760,12 +4784,13 @@ body[data-page="admin-status-realtime-temperature"] .proton-temp-state-badge:is(
 		max-height: 70vh;
 		border-right: 0; border-top: 1px solid var(--line-2);
 		border-radius: var(--r-lg) var(--r-lg) 0 0;
+		--fly: var(--pane);
 		animation: vt-sheet-in .18s ease-out;
 	}
 	.vt-fly-head { height: 3rem; }
 	.vt-fly-head::before {
 		content: ""; position: absolute; left: 50%; top: .375rem; width: 2.25rem; height: .25rem; margin-left: -1.125rem;
-		border-radius: .125rem; background: var(--line-2);
+		border-radius: var(--r-xs); background: var(--line-2);
 	}
 	.vt-fly-link { min-height: max(44px, 2.75rem); font-size: var(--fs-md); }
 	.vt-fly-sub a { padding: .5rem .75rem; font-size: var(--fs-base); }

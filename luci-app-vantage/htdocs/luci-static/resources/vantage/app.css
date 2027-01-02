@@ -54,6 +54,7 @@
 	--vt-r-xl: var(--v-r-xl, .75rem);       /* large icon tiles (drawer) */
 	--vt-ctl: var(--v-ctl-h, 2.25rem);       /* every control: buttons, fields, chips */
 	--vt-r-ctl: var(--v-r, .375rem);          /* their corners, as the theme's controls */
+	--vt-r-seg: var(--v-r-seg, .375rem);      /* a drawn segment inside its track */
 	--vt-sp-0-5: var(--v-sp-0-5, .125rem);    /* spacing: the theme's scale */
 	--vt-sp-1: var(--v-sp-1, .25rem);
 	--vt-sp-1-5: var(--v-sp-1-5, .375rem);
@@ -68,6 +69,10 @@
 	--vt-shadow: var(--v-shadow, 0 1px .125rem rgba(16, 20, 24, .05), 0 1px 1px rgba(16, 20, 24, .03));
 	--vt-shadow-raise: var(--v-shadow-raise, 0 .375rem 1rem rgba(12, 14, 17, .08));
 	--vt-shadow-pop: var(--v-shadow-pop, 0 .75rem 2rem rgba(16, 20, 24, .16), 0 .125rem .375rem rgba(16, 20, 24, .08));
+	--vt-edge: var(--v-edge, transparent);    /* the lit edge and the glass: the theme's only */
+	--vt-edge-accent: color-mix(in oklab, var(--vt-accent-line) 75%, var(--vt-surface));   /* of a card with an accent border */
+	--vt-pane: var(--v-pane, var(--vt-surface));
+	--vt-glass-blur: var(--v-glass-blur, none);
 
 	/* the accent by role. Other themes give one accent; a lime or
 	   vermilion one is a fill colour, not a text colour, so the text and
@@ -121,7 +126,8 @@
 	--vt-av-s: 55%;
 	--vt-av-ink-l: 34%;
 	--vt-scrim: var(--v-scrim, rgba(12, 14, 17, .32));
-	--vt-sheet-shadow: -1.125rem 0 3rem rgba(12, 14, 17, .16), -.125rem 0 .5rem rgba(12, 14, 17, .06);
+	/* a drawer's free edge is its left one */
+	--vt-sheet-shadow: inset 1px 0 0 var(--vt-edge), -1.125rem 0 3rem rgba(12, 14, 17, .16), -.125rem 0 .5rem rgba(12, 14, 17, .06);
 	/* layers: inside the dashboard, then the drawer over the page's shell */
 	--vt-z-raised: 1;      /* nodes, labels over the path's wires */
 	--vt-z-over: 4;        /* chart tooltip, the arranging overlay */
@@ -182,7 +188,7 @@ html[data-darkmode="true"] .vt-app {
 	--vt-av-s: 30%;
 	--vt-av-ink-l: 76%;
 	--vt-scrim: var(--v-scrim, rgba(0, 0, 0, .5));
-	--vt-sheet-shadow: -1.125rem 0 3rem rgba(0, 0, 0, .5);
+	--vt-sheet-shadow: inset 1px 0 0 var(--vt-edge), -1.125rem 0 3rem rgba(0, 0, 0, .5);
 }
 
 /* -------------------------------------------------------------- 2. base */
@@ -277,7 +283,7 @@ html[data-darkmode="true"] .vt-app {
 
 .vt-app .vt-band {
 	display: inline-flex; align-items: center; height: 1.125rem; padding: 0 .375rem;
-	border-radius: .25rem; font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-bold); letter-spacing: .01em; white-space: nowrap;
+	border-radius: var(--v-r-sm, .25rem); font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-bold); letter-spacing: .01em; white-space: nowrap;
 	/* "2.4 GHz" keeps its case inside an upper-case label (the path's kickers) */
 	text-transform: none;
 	--vt-bc: var(--vt-b60);
@@ -292,7 +298,7 @@ html[data-darkmode="true"] .vt-app {
 
 .vt-app .vt-src {
 	display: inline-flex; align-items: center; height: 1rem; padding: 0 .3125rem;
-	border-radius: .25rem; font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-bold); letter-spacing: .06em; text-transform: none;
+	border-radius: var(--v-r-sm, .25rem); font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-bold); letter-spacing: .06em; text-transform: none;
 	background: var(--vt-surface-3); color: var(--vt-text-3); white-space: nowrap;
 }
 .vt-app .vt-src-alias { background: var(--vt-accent-soft); color: var(--vt-accent-text); }
@@ -300,12 +306,12 @@ html[data-darkmode="true"] .vt-app {
 /* avatar: hue from the MAC, icon from the device type */
 .vt-app .vt-av {
 	display: inline-flex; align-items: center; justify-content: center; flex: none;
-	width: 2.125rem; height: 2.125rem; border-radius: .5rem;
+	width: 2.125rem; height: 2.125rem; border-radius: var(--v-r, .5rem);
 	background: hsl(var(--vt-h, 210) var(--vt-av-s) var(--vt-av-l));
 	color: hsl(var(--vt-h, 210) 42% var(--vt-av-ink-l));
 }
 .vt-app .vt-av .vt-ico { width: 1.25rem; height: 1.25rem; }
-.vt-app .vt-av-sm { width: 1.5rem; height: 1.5rem; border-radius: .5rem; }
+.vt-app .vt-av-sm { width: 1.5rem; height: 1.5rem; border-radius: var(--v-r, .5rem); }
 .vt-app .vt-av-sm .vt-ico { width: .875rem; height: .875rem; }
 .vt-app .vt-av-gone { filter: grayscale(1); opacity: .6; }
 
@@ -404,7 +410,7 @@ html[data-darkmode="true"] .vt-app {
 	position: sticky; top: calc(var(--v-stick-top, 3rem) + .5rem); z-index: var(--vt-z-float);
 	display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1rem;
 	margin: 0 0 var(--vt-sp-4); padding: .75rem .875rem; border-radius: var(--vt-r-lg);
-	border: 1px solid var(--vt-accent-line); background: var(--vt-surface); box-shadow: var(--vt-shadow);
+	border: 1px solid var(--vt-accent-line); background: var(--vt-surface); box-shadow: inset 0 1px 0 var(--vt-edge-accent), var(--vt-shadow);
 }
 .vt-app .vt-editbar[hidden] { display: none; }
 .vt-app .vt-editbar-text { display: flex; flex-direction: column; gap: .125rem; flex: 1 1 16.25rem; min-width: 0; }
@@ -495,7 +501,7 @@ html[data-darkmode="true"] .vt-app {
 }
 .vt-app .vt-ov-bar {
 	display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem;
-	margin: .5rem; padding: .375rem; border-radius: var(--vt-r-sm);
+	margin: .5rem; padding: .375rem; border-radius: var(--vt-r-ctl);
 	background: var(--vt-surface); border: 1px solid var(--vt-line-2); box-shadow: var(--vt-shadow);
 }
 .vt-app .vt-ov-name { flex: 1 1 auto; min-width: 0; font-weight: var(--vt-fw-semibold); font-size: var(--vt-fs-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -688,7 +694,7 @@ html[data-darkmode="true"] .vt-app {
 @container vt (width >= 68.75rem) { .vt-app.vt-wired .vt-health { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .vt-app .vt-chip {
 	display: flex; align-items: flex-start; gap: .625rem; min-width: 0;
-	padding: .6875rem .75rem; border-radius: var(--vt-r);
+	padding: .6875rem .75rem; border-radius: var(--v-r-lg, .625rem);
 	border: 1px solid var(--vt-line); background: var(--vt-surface);
 	color: var(--vt-text); text-decoration: none; text-align: left; cursor: pointer;
 	box-shadow: var(--vt-shadow);
@@ -698,7 +704,9 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-chip:hover { text-decoration: none; border-color: color-mix(in oklab, var(--vt-cc) 55%, var(--vt-line)); transform: translateY(-1px); }
 .vt-app .vt-chip-warn { --vt-cc: var(--vt-warn); background: color-mix(in oklab, var(--vt-warn) 7%, var(--vt-surface)); border-color: color-mix(in oklab, var(--vt-warn) 35%, var(--vt-line)); }
 .vt-app .vt-chip-err { --vt-cc: var(--vt-err); background: color-mix(in oklab, var(--vt-err) 7%, var(--vt-surface)); border-color: color-mix(in oklab, var(--vt-err) 35%, var(--vt-line)); }
-/* and its top edge in the same colour, on top of the tint and the border */
+/* a card whose border has a colour has its top edge in the same one, on
+   top of the tint and the border: here a check that needs attention, and
+   in the path the accent of this device and the access points */
 .vt-app :is(.vt-chip-warn, .vt-chip-err) { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--vt-cc) 75%, var(--vt-surface)), var(--vt-shadow); }
 .vt-app .vt-chip-info { --vt-cc: var(--vt-text-3); }
 /* the check's own icon, in the card's top right corner so the text
@@ -785,7 +793,7 @@ html[data-darkmode="true"] .vt-app {
 }
 .vt-app .vt-connections strong { color: var(--vt-text); font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-connection-track {
-	display: block; width: 5rem; height: .3125rem; border-radius: 1rem;
+	display: block; width: 5rem; height: .3125rem; border-radius: var(--v-r-xs, 1rem);
 	overflow: hidden; background: var(--vt-line);
 }
 .vt-app .vt-connection-track > span { display: block; height: 100%; background: var(--vt-accent-line); }
@@ -881,7 +889,7 @@ html[data-darkmode="true"] .vt-app {
 	text-align: left; cursor: pointer; height: auto; line-height: 1.3; text-transform: none; font-weight: var(--vt-fw-regular);
 	transition: border-color .15s, transform .15s, box-shadow .15s;
 }
-.vt-app .vt-node:hover { border-color: color-mix(in oklab, var(--vt-accent-line) 60%, var(--vt-line)); transform: translateY(-1px); box-shadow: var(--vt-shadow-raise); background: var(--vt-surface); }
+.vt-app .vt-node:hover { border-color: color-mix(in oklab, var(--vt-accent-line) 60%, var(--vt-line)); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--vt-edge-accent), var(--vt-shadow-raise); background: var(--vt-surface); }
 .vt-app .vt-node-body { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .vt-app .vt-node-kicker { display: flex; align-items: center; gap: .375rem; font-size: var(--vt-fs-micro); font-weight: var(--vt-fw-semibold); color: var(--vt-text-3); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
 .vt-app .vt-node-title { font-size: var(--vt-fs-base); font-weight: var(--vt-fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -905,7 +913,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-node-net-name { max-width: 100%; }
 }
 .vt-app .vt-node-ico {
-	flex: none; width: 2rem; height: 2rem; border-radius: .5rem;
+	flex: none; width: 2rem; height: 2rem; border-radius: var(--v-r, .5rem);
 	display: inline-flex; align-items: center; justify-content: center;
 	background: var(--vt-surface-3); color: var(--vt-text-2);
 }
@@ -914,10 +922,10 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-node-kind { position: absolute; top: .5rem; right: .625rem; display: inline-flex; color: var(--vt-text-3); pointer-events: none; }
 .vt-app .vt-node:has(> .vt-node-kind) .vt-node-title { padding-inline-end: 1.5rem; }
 .vt-app .vt-node-gw { justify-self: stretch; align-self: center; }
-.vt-app .vt-node-ap { justify-self: stretch; align-self: center; padding: .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
+.vt-app .vt-node-ap { justify-self: stretch; align-self: center; padding: .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); box-shadow: inset 0 1px 0 var(--vt-edge-accent), var(--vt-shadow); }
 .vt-app .vt-node-ap .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 /* a port named as an access point's (config port, icon 'ap'): styled as a paired one */
-.vt-app .vt-node-port-ap { border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
+.vt-app .vt-node-port-ap { border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); box-shadow: inset 0 1px 0 var(--vt-edge-accent), var(--vt-shadow); }
 .vt-app .vt-node-port-ap .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-node-ap .vt-node-title { font-size: var(--vt-fs-md); }
 /* plain text, unlike a radio's: a wider font or language stays inside */
@@ -944,7 +952,7 @@ html[data-darkmode="true"] .vt-app {
    traffic), in one grid so the columns line up */
 .vt-app .vt-path-mesh .vt-leaf-rows { display: grid; grid-template-columns: minmax(0, 1fr) 13.5ch 8.5ch 6.5ch 6.5ch; column-gap: .625rem; row-gap: 1px; margin-top: .25rem; min-width: 0; }
 .vt-app .vt-path-mesh .vt-leaf-rows:empty { display: none; }
-.vt-app .vt-path-mesh .vt-leaf-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; font-size: var(--vt-fs-sm); color: var(--vt-text-2); padding: 1px .25rem; margin: 0 -.25rem; border-radius: .25rem; cursor: pointer; }
+.vt-app .vt-path-mesh .vt-leaf-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; font-size: var(--vt-fs-sm); color: var(--vt-text-2); padding: 1px .25rem; margin: 0 -.25rem; border-radius: var(--v-r-sm, .25rem); cursor: pointer; }
 .vt-app .vt-path-mesh .vt-leaf-row:hover { background: var(--vt-surface-3); }
 .vt-app .vt-path-mesh .vt-leaf-row:hover .vt-leaf-name { text-decoration: underline; }
 .vt-app .vt-path-mesh .vt-leaf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vt-text); }
@@ -956,7 +964,8 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-mesh .vt-leaf-ip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-3); }
 .vt-app .vt-path-mesh .vt-leaf-more { grid-column: 1 / -1; font-size: var(--vt-fs-sm); color: var(--vt-text-3); cursor: pointer; }
 .vt-app .vt-path-mesh .vt-leaf-more:hover { color: var(--vt-text-2); text-decoration: underline; }
-.vt-app .vt-path-mesh .vt-node-peer { padding: .625rem .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
+.vt-app .vt-path-mesh .vt-node-peer { padding: .625rem .75rem; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); box-shadow: inset 0 1px 0 var(--vt-edge-accent), var(--vt-shadow); }
+.vt-app .vt-path-mesh .vt-node-peer:hover { box-shadow: inset 0 1px 0 var(--vt-edge-accent), var(--vt-shadow-raise); }
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-title { font-size: var(--vt-fs-md); }
 /* its address and counts are one line of data: wrapped on a narrow card, never cut */
@@ -987,7 +996,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-link-below { grid-row: 3; align-self: start; display: flex; flex-direction: column; align-items: center; max-width: 100%; min-width: 0; }
 .vt-app .vt-link-rate {
 	display: inline-flex; align-items: baseline; gap: .1875rem; white-space: nowrap;
-	padding: 0 .375rem; border-radius: .375rem; background: var(--vt-surface);
+	padding: 0 .375rem; border-radius: var(--vt-r-sm); background: var(--vt-surface);
 }
 .vt-app .vt-link-rate .vt-ico { width: .75rem; height: .75rem; align-self: center; stroke-width: 2; }
 .vt-app .vt-link-rate b { font-size: var(--vt-fs-lg); font-weight: var(--vt-fw-bold); letter-spacing: -.01em; }
@@ -1001,9 +1010,9 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-link-rate.vt-link-na b { font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-medium); color: var(--vt-text-3); overflow: hidden; text-overflow: ellipsis; }
 .vt-app .vt-link-rate.vt-link-na .vt-ico { color: var(--vt-text-3); }
 .vt-app .vt-link-meta { font-size: var(--vt-fs-micro); color: var(--vt-text-3); font-family: var(--vt-mono); white-space: nowrap; margin-top: .125rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-	padding: 0 .375rem; border-radius: .375rem; background: var(--vt-surface); }
+	padding: 0 .375rem; border-radius: var(--vt-r-sm); background: var(--vt-surface); }
 .vt-app .vt-link-note { font-size: var(--vt-fs-micro); color: var(--vt-text-3); white-space: nowrap; margin-top: 1px; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-	padding: 0 .375rem; border-radius: .375rem; background: var(--vt-surface); }
+	padding: 0 .375rem; border-radius: var(--vt-r-sm); background: var(--vt-surface); }
 .vt-app .vt-link-note[hidden] { display: none; }
 /* a full-tunnel VPN over the main line: its wire drawn as a pipe in its
    own colour around the traffic, the tunnel named under the line's rates */
@@ -1011,7 +1020,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-wire-tunnel.vt-wire-on { stroke: color-mix(in oklab, var(--vt-tunnel) 36%, transparent); }
 .vt-app .vt-link-tunnel {
 	display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; min-width: 0; margin-top: .25rem; padding: 1px .375rem;
-	border: 1px solid color-mix(in oklab, var(--vt-tunnel) 60%, var(--vt-line)); border-radius: .375rem;
+	border: 1px solid color-mix(in oklab, var(--vt-tunnel) 60%, var(--vt-line)); border-radius: var(--vt-r-sm);
 	background: var(--vt-surface); color: var(--vt-text-2); font-size: var(--vt-fs-micro); white-space: nowrap;
 }
 .vt-app .vt-link-tunnel[hidden] { display: none; }
@@ -1027,7 +1036,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-link-proxies[hidden] { display: none; }
 .vt-app .vt-link-proxy {
 	display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; min-width: 0; padding: 1px .4375rem;
-	border: 1px solid var(--vt-line-2); border-radius: .375rem;
+	border: 1px solid var(--vt-line-2); border-radius: var(--vt-r-sm);
 	background: var(--vt-surface); color: var(--vt-text-2); font-size: var(--vt-fs-micro); white-space: nowrap; text-decoration: none;
 }
 .vt-app a.vt-link-proxy:hover { border-color: var(--vt-text-3); color: var(--vt-text); background: var(--vt-surface-2); text-decoration: none; }
@@ -1072,7 +1081,7 @@ html[data-darkmode="true"] .vt-app {
 /* the main line among others: the default route the kernel takes */
 .vt-app .vt-node-tag {
 	display: inline-block; height: 1rem; line-height: 1rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-	padding: 0 .3125rem; border-radius: .25rem; text-transform: none; letter-spacing: 0; font-weight: var(--vt-fw-medium);
+	padding: 0 .3125rem; border-radius: var(--v-r-sm, .25rem); text-transform: none; letter-spacing: 0; font-weight: var(--vt-fw-medium);
 	background: var(--vt-accent-soft); color: var(--vt-accent-text);
 }
 
@@ -1501,7 +1510,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-icon-action:hover { background: var(--vt-surface-3); color: var(--vt-text); }
 .vt-app .vt-radio-chan { display: flex; align-items: baseline; gap: .5rem; }
 .vt-app .vt-radio-width { font-size: var(--vt-fs-md); font-weight: var(--vt-fw-semibold); color: var(--vt-text-2); }
-.vt-app .vt-spectrum { position: relative; height: .5rem; border-radius: .25rem; background: var(--vt-surface-3); margin-bottom: .75rem; }
+.vt-app .vt-spectrum { position: relative; height: .5rem; border-radius: var(--v-r-xs, .25rem); background: var(--vt-surface-3); margin-bottom: .75rem; }
 .vt-app .vt-spectrum-blk { position: absolute; top: -.125rem; bottom: -.125rem; border-radius: var(--vt-r-xs); background: var(--vt-bc); box-shadow: 0 0 0 .125rem var(--vt-surface); }
 .vt-app .vt-spectrum-lo, .vt-app .vt-spectrum-hi { position: absolute; top: .6875rem; font-size: var(--vt-fs-micro); color: var(--vt-text-3); }
 .vt-app .vt-spectrum-lo { left: 0; }
@@ -1553,7 +1562,7 @@ html[data-darkmode="true"] .vt-app {
 /* the theme's keycap (.vt-kbd), as by its search box */
 .vt-app .vt-key-hint {
 	display: inline-flex; align-items: center; flex: none; height: 1.25rem; padding: 0 .375rem;
-	border: 1px solid var(--vt-line-2); border-bottom-width: .125rem; border-radius: .25rem;
+	border: 1px solid var(--vt-line-2); border-bottom-width: .125rem; border-radius: var(--v-r-sm, .25rem);
 	background: var(--vt-surface-3); color: var(--vt-text-2);
 	font: var(--vt-fw-medium) var(--vt-fs-micro)/1 var(--vt-mono); letter-spacing: .02em;
 }
@@ -1573,7 +1582,7 @@ html[data-darkmode="true"] .vt-app {
 }
 .vt-app .vt-kind {
 	display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-height: var(--vt-ctl); padding: 0 .625rem; margin: 0; min-width: 0;
-	border: .1875rem solid transparent; background-clip: padding-box; border-radius: calc(var(--vt-r-ctl) + .1875rem);
+	border: .1875rem solid transparent; background-clip: padding-box; border-radius: calc(var(--vt-r-seg) + .1875rem);
 	background-color: transparent; box-shadow: none; text-transform: none;
 	color: var(--vt-text-2); font-size: var(--vt-fs-base); font-weight: var(--vt-fw-medium); cursor: pointer;
 }
@@ -1586,7 +1595,7 @@ html[data-darkmode="true"] .vt-app {
 	.vt-app .vt-kinds.is-gliding { position: relative; isolation: isolate; }
 	.vt-app .vt-kinds.is-gliding::before {
 		content: ""; position: absolute; z-index: -1; pointer-events: none;
-		background-color: var(--vt-seg-on); box-shadow: var(--vt-seg-on-ring); border-radius: var(--vt-r-ctl);
+		background-color: var(--vt-seg-on); box-shadow: var(--vt-seg-on-ring); border-radius: var(--vt-r-seg);
 	}
 	.vt-app .vt-kinds.is-gliding .vt-kind.vt-kind-on { background-color: transparent; box-shadow: none; }
 }
@@ -1735,7 +1744,7 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-exp { display: flex; align-items: center; gap: .5625rem; min-width: 0; }
 .vt-app .vt-score {
 	flex: none; display: inline-flex; align-items: center; justify-content: center;
-	width: 2rem; height: 1.625rem; border-radius: .5rem; font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-bold);
+	width: 2rem; height: 1.625rem; border-radius: var(--v-r-sm, .5rem); font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-bold);
 	--vt-xc: var(--vt-ok); --vt-xt: var(--vt-ok-text); background: color-mix(in oklab, var(--vt-xc) 15%, transparent); color: var(--vt-xt);
 }
 .vt-app .vt-score-warn { --vt-xc: var(--vt-warn); --vt-xt: var(--vt-warn-text); }
@@ -1906,13 +1915,13 @@ html[data-darkmode="true"] .vt-app {
 
 .vt-app .vt-drawer-back {
 	position: fixed; inset: 0; z-index: calc(var(--vt-z-drawer) - 1);
-	background: var(--vt-scrim); opacity: 0; transition: opacity .25s ease;
+	background: var(--vt-scrim); backdrop-filter: var(--vt-glass-blur); -webkit-backdrop-filter: var(--vt-glass-blur); opacity: 0; transition: opacity .25s ease;
 }
 .vt-app .vt-drawer {
 	position: fixed; z-index: var(--vt-z-drawer); top: 0; right: 0; bottom: 0;
 	width: min(28.75rem, 100vw);
 	display: flex; flex-direction: column;
-	background: var(--vt-surface); color: var(--vt-text);
+	background: var(--vt-pane); color: var(--vt-text);
 	border-left: 1px solid var(--vt-line);
 	box-shadow: var(--vt-sheet-shadow);
 	transform: translateX(104%);
