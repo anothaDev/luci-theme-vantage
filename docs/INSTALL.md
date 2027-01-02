@@ -799,9 +799,9 @@ On a router, a device that shares a port with others (behind a switch,
 or behind an access point that is not paired or not OpenWrt) has no
 traffic of its own on the dashboard: the port counts them together. This
 add-on counts it per device from the router's connection tracking and
-shows it in the Clients list and the device's details, marked "Through
-this router". It is experimental: reports of how it behaves on your
-router are welcome in
+shows it in the Clients list, in Top talkers and in the device's
+details, marked "Through this router". It is experimental: reports of
+how it behaves on your router are welcome in
 [#110](https://github.com/anothaDev/luci-theme-vantage/issues/110).
 
 Install it on the router, the device that routes the traffic (on an

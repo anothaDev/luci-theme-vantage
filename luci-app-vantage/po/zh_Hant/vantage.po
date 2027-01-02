@@ -2190,6 +2190,7 @@ msgid "Not counted per device on a shared port"
 msgstr "共用連接埠不依裝置統計"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Not counted: traffic with devices on the same network"
 msgstr "不統計：與同一網路中裝置之間的流量"
 
@@ -4020,6 +4021,10 @@ msgstr "%s 中的集合"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "this router"
 msgstr "此路由器"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "through this router"
+msgstr "經過此路由器"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "today"

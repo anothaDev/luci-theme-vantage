@@ -2240,6 +2240,7 @@ msgid "Not counted per device on a shared port"
 msgstr "Nie zliczane osobno na porcie współdzielonym"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Not counted: traffic with devices on the same network"
 msgstr "Nie wliczane: ruch między urządzeniami w tej samej sieci"
 
@@ -4076,6 +4077,10 @@ msgstr "zbiór w %s"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "this router"
 msgstr "ten router"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "through this router"
+msgstr "przez ten router"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "today"
