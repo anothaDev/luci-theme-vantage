@@ -1129,6 +1129,10 @@ msgstr "Geräte an den Ethernet-Ports erscheinen hier, sobald sie Daten senden. 
 msgid "Devices on this port"
 msgstr "Geräte an diesem Port"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Devices that share a port are not listed."
+msgstr "Geräte, die sich einen Port teilen, sind nicht aufgeführt."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Did not answer in time"
@@ -3153,7 +3157,7 @@ msgstr "Durchsatzdiagramm"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
 msgid "Throughput per link. Select a point or use the arrow keys to inspect it. Escape returns to live."
-msgstr "Durchsatz pro Verbindung. Wähle einen Punkt aus oder nutze die Pfeiltasten. Mit Escape gelangst du zurück zur Live-Ansicht."
+msgstr "Durchsatz pro Verbindung. Wählen Sie einen Punkt aus oder nutzen Sie die Pfeiltasten. Escape führt zurück zur Live-Ansicht."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgctxt "vantage"

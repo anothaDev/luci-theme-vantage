@@ -1108,6 +1108,10 @@ msgstr "以太网端口上的设备发送流量后会显示在这里；约五分
 msgid "Devices on this port"
 msgstr "此端口上的设备"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Devices that share a port are not listed."
+msgstr "未列出共用端口的设备。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Did not answer in time"

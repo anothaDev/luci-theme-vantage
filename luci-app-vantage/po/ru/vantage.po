@@ -1152,6 +1152,10 @@ msgstr "Устройства на портах Ethernet появляются з�
 msgid "Devices on this port"
 msgstr "Устройства на этом порту"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Devices that share a port are not listed."
+msgstr "Устройства, использующие общий порт, не показаны."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Did not answer in time"

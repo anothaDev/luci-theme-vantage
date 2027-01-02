@@ -3358,7 +3358,7 @@ return view.extend(Object.assign({
 		var self = this, st = this.st, h = st.activity, last = h[h.length - 1];
 		if (last && last[0] >= at) return;
 		var primary = m.uplink && m.uplink.defaultRoute && m.uplink.carrier !== false ? m.uplink.iface : null;
-		var point = { primary: primary, was: null, links: [], measured: 0 };
+		var point = { primary: primary, was: null, links: [], measured: 0, shared: false };
 		series.push(h, [ at, point ], WINDOW_MS, HIST_MAX);
 		if (resume || !this.m || !last || at - last[0] > kit.gapMs()) return;
 		if (primary && last[1].primary && last[1].primary !== primary) point.was = last[1].primary;
@@ -3397,7 +3397,9 @@ return view.extend(Object.assign({
 			if (!self.talkHost(c, m)) return;
 			var ap = c.ap || self.theirs(c), old = before[c.mac];
 			if (ap) remote(c, ap, true);
-			else if (wiredOk && old && !old.ap && old.port === c.port && !c.shared && !c.mixed && !self.linePort(old.port, self.m))
+			/* the traffic add-on's rate for it comes a poll late: not of this moment */
+			else if (c.shared) point.shared = true;
+			else if (wiredOk && old && !old.ap && old.port === c.port && !c.mixed && !self.linePort(old.port, self.m))
 				add(c, dev[c.port], at);
 		});
 	},

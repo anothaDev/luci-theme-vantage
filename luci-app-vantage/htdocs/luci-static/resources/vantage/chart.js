@@ -29,17 +29,26 @@ var lineBad = kit.lineBad;
 var explainUnreliable = kit.explainUnreliable;
 var shortUnreliable = kit.shortUnreliable;
 
-/* The cursor snaps to the closest stop. Other series may be slower.
-   Do not assign the following poll's failover or rates to this stop. */
+/* The cursor snaps to the closest stop where the line is unbroken (and
+   past its newest one), and in a gap only right beside one. */
 function stopAt(data, t) {
 	var i = series.nearest(data, t);
-	return i >= 0 && Math.abs(data[i][0] - t) <= sampleMs() / 2 + 500 ? data[i] : null;
+	if (i < 0) return null;
+	var off = t - data[i][0], next = data[i + (off > 0 ? 1 : -1)];
+	var apart = next ? Math.abs(next[0] - data[i][0]) : off > 0 ? off : Infinity;
+	return apart <= gapMs() || Math.abs(off) <= sampleMs() / 2 + 500 ? data[i] : null;
 }
 
-function readingAt(data, t, limit) {
+/* What a series last read at a stop: one slower than the others still has
+   its latest reading there, up to a poll old, or as long as its own line
+   runs on. Do not assign the following poll's failover or rates to this
+   stop. */
+function readingAt(data, t) {
 	var i = series.nearest(data, t);
 	if (i >= 0 && data[i][0] > t) i--;
-	return i >= 0 && t - data[i][0] <= limit ? data[i] : null;
+	if (i < 0) return null;
+	var next = data[i + 1];
+	return t - data[i][0] <= sampleMs() || (next && next[0] - data[i][0] <= gapMs()) ? data[i] : null;
 }
 
 function markers(row, meta, t, down, up) {
@@ -357,16 +366,16 @@ var METHODS = {
 	/* Freeze the values, not the dashboard. Never resolve a selected
 	   time again from a newer ranking or move it to the next sample. */
 	inspectPoint: function(t, gap) {
-		var el = this.el, st = this.st, step = sampleMs();
+		var el = this.el, st = this.st;
 		var opening = !this.ui.inspect || (this.ui.inspect.gap && !gap);
 		if (this.hoverRaf) { window.cancelAnimationFrame(this.hoverRaf); this.hoverRaf = null; }
-		var point = gap ? null : readingAt(st.activity, t, step);
+		var point = gap ? null : readingAt(st.activity, t);
 		var rows = gap ? [] : this.chartMeta.rows.map(function(r) {
-			var p = readingAt(r.d, t, step / 2 + 500);
+			var p = readingAt(r.d, t);
 			return { key: r.s.key, label: r.s.label, at: p && p[0],
 				down: p && p[r.s.dn], up: p && p[r.s.up] };
 		});
-		this.ui.inspect = { t: t, gap: gap, rows: rows, cpu: gap ? null : readingAt(st.hist.cpu, t, step), point: point };
+		this.ui.inspect = { t: t, gap: gap, rows: rows, cpu: gap ? null : readingAt(st.hist.cpu, t), point: point };
 		this.ui.hover = { t: t };
 		el.chartTip.hidden = true;
 		el.inspection.hidden = false;
@@ -422,6 +431,7 @@ var METHODS = {
 		});
 		if (!list.length) list.push(hint(activity && activity.measured ? _('Measured links were idle') : _('No individual link readings')));
 		else list.push(hint(_('Client links include local transfers. Internet usage can differ.')));
+		if (activity && activity.shared) list.push(hint(_('Devices that share a port are not listed.')));
 		dom.content(el.inspectBody, [
 			E('div', { 'class': 'vt-inspect-values' }, metrics),
 			E('div', { 'class': 'vt-inspect-clients' }, [ E('h4', { 'class': 'vt-dsec-title' }, [ _('Busiest client links') ]) ].concat(list))
@@ -451,7 +461,7 @@ var METHODS = {
 		}
 		var ref = this.chartRef(), span = meta.t1 - meta.t0;
 		var t = at.t != null ? at.t : meta.t0 + at.x * span;
-		var stop = stopAt(ref, t), tolerance = sampleMs() / 2 + 500;
+		var stop = stopAt(ref, t);
 		if (!stop) { this.chartHide(); return; }
 		var tp = stop[0], x = (tp - meta.t0) / span * 100;
 		this.ui.hover = at.t != null ? { t: tp } : at;
@@ -482,7 +492,7 @@ var METHODS = {
 		el.chartCursor.style.left = x.toFixed(2) + '%';
 		var said = [];
 		meta.rows.forEach(function(r, k) {
-			var p = readingAt(r.d, tp, tolerance);
+			var p = readingAt(r.d, tp);
 			var vd = p && rateFinite(p[r.s.dn]) ? p[r.s.dn] : null, vu = p && rateFinite(p[r.s.up]) ? p[r.s.up] : null;
 			markers(r, meta, p && p[0], vd, vu);
 			var bd = vd != null ? fmt.bits(vd) : r.s.badDn ? _('Unavailable') : fmt.DASH;
@@ -506,6 +516,8 @@ var METHODS = {
 		var el = this.el;
 		if (this.hoverRaf) { window.cancelAnimationFrame(this.hoverRaf); this.hoverRaf = null; }
 		if (this.ui.inspect) {
+			/* its button is about to go: the keyboard stays in the chart */
+			if (el.inspection.contains(document.activeElement)) el.plot.focus({ preventScroll: true });
 			this.ui.inspect = null;
 			el.inspection.hidden = true;
 			el.inspectOpen.setAttribute('aria-expanded', 'false');

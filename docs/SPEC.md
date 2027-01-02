@@ -1315,12 +1315,15 @@ percent smaller than the text around it so it looks the same size.
   The pick is saved with the layout and validated on read; the tile's
   size and place don't change with it.
   **Inspect** (#419) pins a time by click, tap or arrow key. The chart
-  keeps updating. The panel uses recent CPU, link and client readings
-  at or before that time. It shows the primary uplink and any change
+  keeps updating. The panel uses each link's, the CPU's and the clients'
+  latest readings at or before that time (the uplink is read more often
+  than the radios), and none across a gap. It shows the primary uplink and any change
   observed since the preceding full poll.
   It shows the three busiest individually measured client links, which
   can include local transfers. A shared port's total cannot be assigned
-  to one device. The page keeps at most one ranking per full poll for
+  to one device, and what `luci-app-vantage-traffic` counts for it comes a
+  poll late, so the panel says that devices sharing a port are not
+  listed. The page keeps at most one ranking per full poll for
   five minutes in memory. An earlier page's chart has no saved ranking.
   Escape or **Back to live** releases the selection.
 - **Path cards say what they are**: a Wi-Fi network's card (this

@@ -800,3 +800,57 @@ test('markers on another link stay above their own samples during hover and insp
 	assert.equal(radio.dotD.style.left, '99.33%');
 	assert.equal(v.el.chartCursor.style.left, '100.00%');
 }));
+
+test('the radios are read at every stop of a faster uplink, and idle Low-power readings have no dead ground between them', () => dashboard(({ v, read }) => {
+	for (let t = 0; t <= 20; t += 5) read(traffic(t, [ t * 100 ]));
+	const { pick, panel } = makeChart(v);
+	v.st.hist.net['up:wan'] = Array.from({ length: 11 }, (_, i) => [ T + i * 2000, 1000, 2000 ]);
+	v.paintChart();
+	const radio = v.chartMeta.rows.findIndex(r => r.s.key === 'radio0');
+	for (const p of v.chartRef().filter(p => p[0] >= T + 5000)) {
+		v.chartShow({ t: p[0] });
+		assert.notEqual(v.el.chartValues.rows[radio].dn.textContent, '—', 'at ' + (p[0] - T) + ' ms');
+	}
+	/* idle on a Low-power router: a reading every 30 s, one unbroken line */
+	document.documentElement.getAttribute = k => k === 'data-vt-power' ? 'low' : null;
+	for (const t of [ 50, 80, 110 ]) read(traffic(t, [ t * 100 ]));
+	v.paintChart();
+	for (let x = 210; x <= 320; x += 5) {      /* a second each: 0 to 110 s */
+		v.chartHide();
+		v.chartShow({ clientX: x });
+		assert.equal(v.el.chartTip.hidden, false, 'at ' + x);
+	}
+	pick(245);
+	assert.doesNotMatch(panel.textContent, /No samples/);
+}));
+
+test('the inspection that ends by itself hands the focus to the chart, and takes none from elsewhere', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0 ]));
+	read(traffic(5, [ 500 ]));
+	const { key, panel, plot } = makeChart(v);
+	key('End');
+	button(panel, 'Back to live').focus();
+	read(traffic(400, [ 900 ]));
+	v.paintChart();
+	assert.equal(panel.hidden, true, 'past the five minutes');
+	assert.equal(document.activeElement, plot);
+}));
+
+test('the inspector says that devices sharing a port are not listed', () => dashboard(({ v, read }) => {
+	const poll = (t, port) => {
+		const raw = traffic(t);
+		raw.devs['br-lan'] = { devtype: 'bridge', 'bridge-members': [ 'lan1', 'lan2' ] };
+		for (const n of [ 'lan1', 'lan2' ]) raw.devs[n] = { devtype: 'dsa', up: true, carrier: true, statistics: { rx_bytes: 1000 * t, tx_bytes: 100 * t } };
+		raw.fdb = [ 1, 2 ].map(i => ({ mac: mac(i), port: i === 1 ? 'lan1' : port, bridge: 'br-lan', seen: 1 }));
+		return raw;
+	};
+	read(poll(0, 'lan1')); read(poll(5, 'lan1'));
+	const { key, panel } = makeChart(v);
+	key('End');
+	assert.match(panel.textContent, /No individual link readings/);
+	assert.match(panel.textContent, /Devices that share a port are not listed/);
+	read(poll(10, 'lan2')); read(poll(15, 'lan2'));
+	v.paintChart();
+	key('End');
+	assert.doesNotMatch(panel.textContent, /share a port/);
+}));

@@ -1106,6 +1106,10 @@ msgstr "乙太網路連接埠上的裝置在傳送流量後會顯示於此；閒
 msgid "Devices on this port"
 msgstr "此連接埠上的裝置"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/chart.js
+msgid "Devices that share a port are not listed."
+msgstr "未列出共用連接埠的裝置。"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Did not answer in time"
