@@ -467,6 +467,10 @@ test('traffic view: no consumer skips both polling paths and clears a previous r
 	for (let i = 0; i < 12; i++) { await c.self.fetch(); c.self.takeTraffic(true); c.t += 5000; }
 	assert.equal(c.asked, 0);
 	assert.equal(c.self.st.trafficPrev, null);
+	/* hosts on the line's own port are not counted, the second no more than the first */
+	c.self.m = { uplinks: [ { port: 'lan1' } ], wiredHosts: [ PRINTER, NAS ].map(mac => ({ mac, port: 'lan1', shared: true })) };
+	await c.self.fetch();
+	assert.equal(c.asked, 0, 'only hosts of the line');
 	c.self.m = routerModel();
 	await c.self.fetch();
 	assert.equal(c.asked, 1, 'a shared host appeared');

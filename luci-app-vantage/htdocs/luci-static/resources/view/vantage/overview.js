@@ -1398,7 +1398,7 @@ return view.extend(Object.assign({
 	takeTraffic: function(slow) {
 		var self = this, got = this.trafficGot, now = Date.now();
 		this.trafficGot = undefined;
-		if (this.m && !(this.m.wiredHosts || []).some(this.trafficApplies, this)) {
+		if (this.m && !(this.m.wiredHosts || []).some(function(c) { return this.trafficApplies(c); }, this)) {
 			/* Don't average an idle interval into the first rate on return. */
 			if (this.st) this.st.traffic = this.st.trafficRates = this.st.trafficPrev = this.st.trafficAt = null;
 			return undefined;
