@@ -39,6 +39,10 @@ var lineBad = kit.lineBad;
 var explainUnreliable = kit.explainUnreliable;
 var shortUnreliable = kit.shortUnreliable;
 
+function signalValue(value) {
+	return E('span', { 'class': 'vt-tn vt-dbm' }, [ fmt.dbm(value) ]);
+}
+
 var METHODS = {
 	/* ----------------------------------------------------------- drawer */
 
@@ -307,6 +311,58 @@ var METHODS = {
 		];
 	},
 
+	signalComparison: function(c, d) {
+		var self = this, st = this.st, group = st.signals;
+		var toggle = E('div', { 'class': 'vt-tools' }, [ E('button', { 'type': 'button', 'class': 'vt-btn',
+			'data-tool': 'compare', 'aria-expanded': d.compare ? 'true' : 'false', 'click': function() {
+				if (self.ui.drawer !== d) return;
+				d.compare = !d.compare;
+				self.paintDrawer();
+				if (d.compare) kit.revealReading(self.el.drawerBody.querySelector('.vt-comparison'));
+			} }, [ icon('users'), E('span', {}, [ _('Compare signal', 'vantage') ]) ]) ]);
+		if (!d.compare) return toggle;
+		var now = Date.now(), age = now - st.lastAt;
+		var waiting = !group || st.interrupted || age < 0 || age > kit.gapMs();
+		var reporting = 0, current = !c.ap;
+		if (!waiting && group.total) this.m.accessPoints.forEach(function(a) {
+			if (!model.apCurrent(a, st.apSamples[a.id], now)) return;
+			reporting++;
+			if (c.ap && a.id === c.ap.id) current = true;
+		});
+		var x = waiting ? { reason: 'waiting' } : !current ? { reason: 'partial' } : insight.compareSignal(c.mac, group, st.clientHist);
+		var threshold = insight.WEAK_DBM, lines = [];
+		function hint(text) { return E('p', { 'class': 'vt-hint' }, [ text ]); }
+		function row(label, value) {
+			/* Same -95 to -30 dBm scale as the client's signal history. */
+			var fill = E('span', { 'class': 'vt-bar-fill' + (value < threshold ? ' vt-bg-warn' : '') });
+			kit.setW(fill, (value + 95) / 65 * 100);
+			return E('div', { 'class': 'vt-compare-row' }, [
+				E('span', {}, [ label ]), E('strong', { 'class': 'vt-tn' }, [ fmt.dbm(value) ]),
+				E('div', { 'class': 'vt-bar', 'aria-hidden': 'true' }, [ fill ])
+			]);
+		}
+		if (x.reason) {
+			lines.push(hint(x.reason === 'few' ? _('At least two active peers with signal readings are needed.') :
+				x.reason === 'ambiguous' ? _('Could not identify a single wireless link for this client.') :
+				x.reason === 'partial' ? _('The wireless report is incomplete or stale.') :
+				x.reason === 'inactive' ? _('Use this device to generate traffic, then check again.') :
+				x.reason === 'missing' ? _('Signal not reported') : _('Waiting for the next reading')));
+			if (x.reason === 'few') lines.push(hint(_('Measured peers · %d').format(x.peers)));
+		}
+		else {
+			lines.push(row(_('This client', 'vantage'), x.mine), row(_('Peer median', 'vantage'), x.median));
+			lines.push(E('p', { 'class': 'vt-compare-count' }, [].concat(sensFmt(_('%d of %d active peers below %s'),
+				[ x.weak, x.peers, signalValue(threshold) ]))));
+			if (x.mine < threshold) lines.push(hint(x.weak ? _('Several clients have weak signal. Check coverage here.') :
+				_('Only this client has weak signal in the measured group. Try a walk test.')));
+			lines.push(hint(x.span ? _('Median signal over %s').format(fmt.duration(x.span / 1000)) : _('Latest reading', 'vantage')));
+		}
+		if (x.excluded) lines.push(hint(_('Idle or unavailable · %d').format(x.excluded)));
+		if (!waiting && group.total) lines.push(hint(_('%d of %d APs reporting').format(reporting, group.total)));
+		return E('div', { 'class': 'vt-monitor' }, [ toggle,
+			this.section(c.ap ? _('Same AP and wireless interface') : _('Same radio'), lines, 'vt-probe vt-comparison') ]);
+	},
+
 	drawerClient: function(mac) {
 		var self = this, st = this.st, c = null, gone = null;
 		this.m.clients.forEach(function(x) { if (x.mac === mac) c = x; });
@@ -356,6 +412,10 @@ var METHODS = {
 		var sigSpark = sparkline(sigSeries.map(function(p) { return [ p[0], Math.max(0, 95 - p[1]) ]; }), [ 1 ], 65, 'vt-spark-' + (c.band || 'x'),
 			{ thresh: 95 + insight.WEAK_DBM, threshLabel: fmt.dbm(insight.WEAK_DBM) });
 		var sigVals = sigSeries.map(function(p) { return -p[1]; });
+		var summary = c.gone ? [] : [ c.level.word ];
+		if (!c.gone && sigVals.length > 1)
+			summary = summary.concat(' · ', sensFmt(_('range %s … %s'), [
+				signalValue(Math.min.apply(null, sigVals)), signalValue(Math.max.apply(null, sigVals)) ]));
 
 		var body = [
 			c.gone ? E('div', { 'class': 'vt-banner vt-banner-muted' }, [ icon('info'), E('span', {}, [ _('Disconnected %s; shown from the last sample.').format(fmt.ago(Date.now() - c.goneAt)) ]) ]) : ''
@@ -374,11 +434,11 @@ var METHODS = {
 					})) : ''
 				])
 			]),
-			E('div', { 'class': 'vt-dgrid' }, [
+			E('div', { 'class': 'vt-dgrid vt-client-readings' }, [
 				E('div', { 'class': 'vt-dcard' }, [
 					E('div', { 'class': 'vt-dcard-label' }, [ _('Signal') ]),
 					E('div', { 'class': 'vt-dcard-value' }, [ c.gone ? fmt.DASH : fmt.dbm(c.signal) ]),
-					E('div', { 'class': 'vt-dcard-sub' }, [ c.gone ? '' : c.level.word + (sigVals.length > 1 ? ' · ' + _('range %s … %s').format(fmt.dbm(Math.min.apply(null, sigVals)), fmt.dbm(Math.max.apply(null, sigVals))) : '') ]),
+					E('div', { 'class': 'vt-dcard-sub' }, summary),
 					sigSpark
 				]),
 				E('div', { 'class': 'vt-dcard' }, [
@@ -388,6 +448,7 @@ var METHODS = {
 					sparkline(hist, [ 2, 3 ], 0, 'vt-spark-' + (c.band || 'x'), { min: 1000, scale: bitsLabel, ceil: rateCeil })
 				])
 			]),
+			!c.gone && !c.peer && d && d.kind === 'client' && d.id === mac && !this.pairedAp(c) ? this.signalComparison(c, d) : '',
 			c.ap ? this.section(_('Link', 'vantage'), [ E('dl', { 'class': 'vt-kvs' }, [
 				kv(_('To device'), c.tx ? c.tx.label : fmt.DASH),
 				kv(_('From device'), c.rx ? c.rx.label : fmt.DASH),

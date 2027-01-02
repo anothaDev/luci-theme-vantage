@@ -719,6 +719,17 @@ percent smaller than the text around it so it looks the same size.
   never included, and data hidden by permissions is marked
   `unavailable`. The device's other
   interfaces (its own networks, a VPN) have no inspector.
+- **Compare signal** (#418). In a Wi-Fi client's details, compare its
+  median signal with the median of other active clients on the same
+  radio, across up to one minute of readings from the current page.
+  Each peer contributes one median. The count below −75 dBm uses the
+  same threshold as Signal. A local station needs activity within
+  ten seconds or, if its idle time is unknown, measured traffic.
+  A paired AP identifies the wireless interface, so peers must be on
+  that same interface and AP and have measured traffic. Repeated AP
+  reports count once. The comparison explains when a report is stale
+  or incomplete, a link is ambiguous or fewer than two peers qualify.
+  Incomplete AP coverage also appears beside local health.
 - **Wi-Fi walk test** (#306, `walk.js`). LuCI loads the module on first
   use, including a direct link or a client drawer with a saved walk in
   this tab. Loading the module starts no measurement. The test is a view

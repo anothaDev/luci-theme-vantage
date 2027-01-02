@@ -1858,7 +1858,8 @@ return view.extend(Object.assign({
 			if (!st.stat || stat.all.total !== st.stat.all.total) st.stat = stat;
 		}
 		st.temps = model.temps(raw.thermal);
-		st.apSamples = apSamples(model.collectorAps(raw.collector), raw, now, at, st.apSamples);
+		var reports = model.collectorAps(raw.collector);
+		st.apSamples = apSamples(reports, raw, now, at, st.apSamples);
 		st.apWifiInput = st.apWifi;
 		st.lastAt = now;
 
@@ -2070,6 +2071,12 @@ return view.extend(Object.assign({
 		});
 		var beforePause = st.interrupted && raw.started < st.interrupted && now >= st.interrupted;
 		var observed = !beforePause && !st.paused && !raw.lost && !(typeof document !== 'undefined' && document.hidden);
+		if (observed) {
+			var resume = st.interrupted || !previous || previous.lost || (raw.info && previous.info && raw.info.uptime < previous.info.uptime);
+			st.signals = model.signalRuns(resume ? null : st.signals, m,
+				{ aps: reports, samples: st.apSamples, history: st.clientHist, rates: sr.rates,
+					now: Date.now(), at: at, gap: kit.gapMs(), missing: raw.wifiMissing });
+		}
 		/* shown from here on: the client lane's rates where it rates (the
 		   sums and histories above keep this poll's) */
 		this.overRates(m);
@@ -2115,8 +2122,8 @@ return view.extend(Object.assign({
 	interruptReadings: function() {
 		this.st.interrupted = Date.now();
 		var d = this.ui && this.ui.drawer;
-		if (d && d.watch) {
-			d.watch = { reset: true, after: this.st.interrupted };
+		if (d && (d.watch || d.compare)) {
+			if (d.watch) d.watch = { reset: true, after: this.st.interrupted };
 			if (!document.hidden) this.paintDrawer();
 		}
 	},
@@ -3065,6 +3072,9 @@ return view.extend(Object.assign({
 		var d = this.m.device, parts = this.identity(d).concat(
 			this.m.clientsPartial ? [ _('Some devices may be missing') ] :
 			this.m.wired ? [] : [ clients === 1 ? _('1 local Wi-Fi client') : _('%d local Wi-Fi clients').format(clients) ]);
+		var reports = this.st.signals;
+		if (this.collectorPerm && reports && reports.reporting < reports.total)
+			parts.push(_('%d of %d APs reporting').format(reports.reporting, reports.total));
 		var host = d.hostname && d.hostname !== d.model ? parts.indexOf(d.hostname) : -1;
 		if (host < 0) txt(this.el.subline, parts.join('  ·  '));
 		else patch(this.el.subline, parts.reduce(function(out, p, i) { return out.concat(i ? [ '  ·  ' ] : [], [ i === host ? kit.sens(p) : p ]); }, []));

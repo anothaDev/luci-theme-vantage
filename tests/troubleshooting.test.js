@@ -253,3 +253,197 @@ test('starting or restarting between switch reports ignores the cached speed', (
 	sample(90, 90, 100);
 	assert.equal(v.ui.drawer.watch.changes, 1);
 }));
+
+const mac = n => '00:00:5e:00:53:' + n.toString(16).padStart(2, '0');
+const sta = (id, signal, data) => ({ mac: mac(id), signal, inactive: 10, ...data });
+
+function wifiPoll(t, rows, patch = {}) {
+	const wifi = {};
+	const assoc = {};
+	for (const [ifname, stations] of Object.entries(rows)) {
+		const r = ifname.startsWith('b') ? 'radio1' : 'radio0';
+		wifi[r] ||= { up: true, config: { band: '5g', channel: '36' }, interfaces: [] };
+		wifi[r].interfaces.push({ ifname, config: { mode: ifname === 'mesh' ? 'mesh' : 'ap', ssid: 'Lab' } });
+		assoc[ifname] = stations.map(s => ({ connected_time: 60 + t, ...s }));
+	}
+	return { at: T + t * 1000, info: { uptime: 1000 + t }, wifi, assoc, ...patch };
+}
+
+const AP = '0123456789abcdef';
+function paired(t, stations, patch = {}, second = []) {
+	const age = patch.age || 0;
+	const report = {
+		ssids: [ 'w0', 'w1' ].map((ifname, i) => ({ ifname, band: '5g', bssid: mac(50 + i), channel: 36, ssid: 'Lab' })),
+		stations: stations.map(s => ({ ifname: 'w0', rx: 1000, tx: 0, connected: 60 + t - age, ...s }))
+	};
+	const aps = [ { id: AP, state: 'ok', age: 0, report, ...patch } ].concat(second);
+	return wifiPoll(t, {}, { collector: { aps }, collectorAt: T + t * 1000, collectorAsked: T + t * 1000 - 20 });
+}
+
+function compare(v) {
+	return insight.compareSignal(mac(1), v.st.signals, v.st.clientHist);
+}
+
+test('signal comparison gives each active client one vote, across SSIDs on the same radio only', () => dashboard(({ v, read }) => {
+	const rows = (t, a, b) => ({
+		w0: [ sta(1, a), sta(2, b), sta(5, -30, { inactive: 10000 }), sta(6, null), sta(7, -78, { authorized: false }) ],
+		w1: [ sta(3, -75), ...(t === 10 ? [ sta(4, -78) ] : []) ],
+		b0: [ sta(8, -90), sta(9, -99) ], mesh: [ sta(10, -95) ]
+	});
+	read(wifiPoll(0, rows(0, -89, -53)));
+	read(wifiPoll(5, rows(5, -80, -55)));
+	read(wifiPoll(10, rows(10, -59, -58)));
+	const x = compare(v);
+	assert.equal(x.mine, -80);
+	assert.equal(x.median, -75);
+	assert.equal(x.weak, 1, 'strictly below −75 dBm');
+	assert.equal(x.peers, 3);
+	assert.equal(x.excluded, 3);
+	assert.equal(x.remote, false);
+	assert.equal(x.span, 10000);
+}));
+
+test('comparison withholds the group on one peer, ambiguous Wi-Fi links, missing lists or stale activity', () => dashboard(({ v, read }) => {
+	const group = [ sta(1, -82), sta(2, -60), sta(3, -66) ];
+	read(wifiPoll(0, { w0: group.slice(0, 2) }));
+	assert.equal(compare(v).median, null);
+	assert.equal(compare(v).reason, 'few');
+	read(wifiPoll(5, { w0: group, b0: [ sta(1, -59) ] }));
+	assert.equal(compare(v).reason, 'ambiguous');
+	read(wifiPoll(10, { w0: group, b0: [ sta(3, -80) ] }));
+	assert.equal(compare(v).reason, 'few');
+	read(wifiPoll(15, { w0: group }, { wifiMissing: true }));
+	assert.equal(compare(v).reason, 'partial');
+	read(wifiPoll(20, { w0: [ sta(1, -81, { inactive: null }), ...group.slice(1) ] }));
+	assert.equal(compare(v).reason, 'inactive', 'an association alone does not establish activity');
+	read(wifiPoll(25, { w0: [ sta(1, -127), ...group.slice(1) ] }));
+	assert.equal(compare(v).reason, 'missing');
+}));
+
+test('only recent measurements of the same association count, including after a roam back to the same radio', () => dashboard(({ v, read }) => {
+	const group = (signal, overrides) => [ sta(1, signal, overrides), sta(2, -60), sta(3, -66) ];
+	for (let t = 0; t <= 125; t += 5) read(wifiPoll(t, { w0: group(t <= 60 ? -82 : -56) }));
+	assert.equal(compare(v).mine, -56);
+	assert.equal(compare(v).span, 60000);
+	read(wifiPoll(130, { b0: group(-90) }));
+	assert.equal(compare(v).mine, -90);
+	read(wifiPoll(135, { w0: group(-54) }));
+	assert.equal(compare(v).mine, -54);
+	read(wifiPoll(140, { w0: group(-86, { connected_time: 1 }) }));
+	assert.equal(compare(v).mine, -86, 'reassociated');
+	v.interruptReadings();
+	read(wifiPoll(145, { w0: group(-60) }));
+	assert.equal(compare(v).mine, -60);
+	assert.equal(compare(v).span, 0);
+}));
+
+test('paired AP comparisons isolate one BSS, deduplicate reports and withhold stale, partial or idle readings', () => dashboard(({ v, read }) => {
+	const group = (signal = -83) => [ sta(1, signal), sta(2, -57), sta(3, -61), sta(4, -79, { ifname: 'w1' }), sta(5, -50, { rx: 0 }) ];
+	const other = { id: 'abcdef0123456789', state: 'offline' };
+	read(paired(0, group(), {}, [ other ]));
+	assert.deepEqual([ compare(v).remote, compare(v).median, compare(v).peers, compare(v).excluded ], [ true, -59, 2, 1 ]);
+	assert.deepEqual([ v.st.signals.reporting, v.st.signals.total ], [ 1, 2 ]);
+	read(paired(5, group(), { age: 5 }));
+	assert.equal(compare(v).span, 0);
+	read(paired(10, group(-63)));
+	assert.equal(compare(v).mine, -73, 'two distinct observations');
+	read(paired(15, group(-61), { age: 5, error: 'unreachable' }));
+	assert.equal(compare(v).reason, 'partial');
+	const partial = paired(20, group());
+	partial.collector.aps[0].report.incomplete = true;
+	read(partial);
+	assert.equal(compare(v).reason, 'partial');
+	read(paired(25, group()));
+	read(paired(55, group(), { age: 0 }));
+	assert.equal(compare(v).span, 0, 'long gap');
+	const cached = paired(55, group());
+	cached.at += 26000;
+	read(cached);
+	assert.equal(compare(v).reason, 'partial', 'the age on a cached collector answer does not advance');
+	read(paired(85, group(), {}, [ { ...other, state: 'ok', age: 0, report: paired(85, [ sta(1, -61) ]).collector.aps[0].report } ]));
+	assert.equal(compare(v).reason, 'ambiguous');
+}));
+
+test('the client drawer compares medians, keeps names out and explains why it cannot compare', () => dashboard(({ v, read, show }) => {
+	const stations = [ sta(1, -82), sta(2, -60), sta(3, -64), sta(4, -80, { inactive: 30000 }) ];
+	read(wifiPoll(0, { w0: stations }));
+	const body = show('client', mac(1));
+	assert.equal(button(body, 'Compare signal').getAttribute('aria-expanded'), 'false');
+	assert.ok(button(body, 'Walk test'));
+	click(body, 'Compare signal');
+	const panel = () => body.querySelector('.vt-comparison');
+	assert.equal(button(body, 'Compare signal').getAttribute('aria-expanded'), 'true');
+	assert.match(panel().textContent, /Same radio/);
+	assert.match(panel().textContent, /−82 dBm.*−62 dBm/);
+	assert.match(panel().textContent, /0 of 2.*−75 dBm/);
+	assert.match(panel().textContent, /Idle or unavailable.*1/);
+	assert.equal(panel().find('vt-bar-fill').length, 2);
+	assert.doesNotMatch(panel().textContent, /00:00:5e|\bLab\b/i);
+	read(wifiPoll(5, { w0: [ ...stations.slice(0, 2), sta(3, -94) ] }));
+	assert.match(panel().textContent, /1 of 2.*−75 dBm/);
+	assert.equal(document.activeElement, button(body, 'Compare signal'));
+	read(wifiPoll(10, { w0: stations.slice(0, 2) }));
+	assert.match(panel().textContent, /two active peers/);
+	assert.equal(panel().find('vt-bar-fill').length, 0);
+	v.interruptReadings();
+	assert.match(panel().textContent, /Waiting/);
+	click(body, 'Compare signal');
+	assert.equal(panel(), null);
+}));
+
+test('the paired comparison names its narrower scope and counts complete AP reports separately', () => dashboard(({ read, show }) => {
+	const group = [ sta(1, -81), sta(2, -74), sta(3, -65) ];
+	const other = { id: 'abcdef0123456789', state: 'offline' };
+	read(paired(0, group, {}, [ other ]));
+	const body = show('client', mac(1));
+	click(body, 'Compare signal');
+	const panel = () => body.querySelector('.vt-comparison');
+	assert.match(panel().textContent, /Same AP and wireless interface/);
+	assert.match(panel().textContent, /1 of 2 APs reporting/);
+	read(paired(5, group, { error: 'unreachable' }, [ other ]));
+	assert.match(panel().textContent, /incomplete or stale/);
+	assert.equal(panel().find('vt-bar-fill').length, 0);
+}));
+
+test('a late opening of the drawer rechecks the actual AP report age during the slow cadence', () => dashboard(({ read, show }) => {
+	document.documentElement.getAttribute = k => k === 'data-vt-power' ? 'low' : null;
+	read(paired(25, [ sta(1, -64), sta(2, -60), sta(3, -50) ], { age: 20 }));
+	Date.now = () => T + 34000;
+	const body = show('client', mac(1));
+	click(body, 'Compare signal');
+	const panel = body.querySelector('.vt-comparison');
+	assert.match(panel.textContent, /incomplete or stale/);
+	assert.equal(panel.find('vt-bar-fill').length, 0);
+	assert.doesNotMatch(panel.textContent, /1 of 1 APs reporting/);
+}));
+
+test('an AP reporting an earlier observation after a roam cannot pull the local signal into its median', () => dashboard(({ v, read }) => {
+	const group = [ sta(1, -87), sta(2, -60), sta(3, -64) ];
+	read(wifiPoll(0, { w0: [ sta(1, -35) ] }));
+	read(paired(5, group, { age: 8 }));
+	assert.equal(compare(v).median, null);
+	read(paired(15, group, { age: 5 }));
+	assert.equal(compare(v).mine, -87, 'the local reading is newer than the first AP report');
+	assert.equal(compare(v).span, 0);
+}));
+
+test('a channel change on a paired AP starts a new signal window on the same BSS', () => dashboard(({ v, read }) => {
+	const group = signal => [ sta(1, signal), sta(2, -64), sta(3, -70) ];
+	read(paired(0, group(-90)));
+	const next = paired(10, group(-54));
+	next.collector.aps[0].report.ssids[0].channel = 44;
+	read(next);
+	assert.equal(compare(v).mine, -54);
+	assert.equal(compare(v).span, 0);
+}));
+
+test('unknown idle time needs a valid counter interval before the client can be called active', () => dashboard(({ v, read }) => {
+	const group = (t, bytes) => wifiPoll(t, { w0: [
+		sta(1, -87, { inactive: null, rx: { bytes }, tx: { bytes } }), sta(2, -64), sta(3, -70)
+	] });
+	read(group(0, undefined));
+	read(group(5, 800));
+	assert.equal(compare(v).reason, 'inactive', 'restoring missing totals is not new traffic');
+	read(group(10, 850));
+	assert.equal(compare(v).mine, -87);
+}));

@@ -127,6 +127,15 @@ msgstr[1] "%d ماه پیش"
 msgid "%d of %d"
 msgstr "%d از %d"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "%d of %d APs reporting"
+msgstr "%d نقطه‌ی دسترسی از %d نقطه گزارش می‌دهند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d active peers below %s"
+msgstr "سیگنال %d کارخواه از %d کارخواه فعال دیگر کمتر از %s است"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
 msgstr "%d از %d ستون"
@@ -751,6 +760,10 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "دست‌کم %d جابه‌جایی بین نقاط دسترسی جفت‌شده در ۵ دقیقهٔ گذشته."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least two active peers with signal readings are needed."
+msgstr "برای مقایسه، به اندازه‌گیری سیگنال دست‌کم دو کارخواه فعال دیگر نیاز است."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "خودکار"
 
@@ -936,6 +949,11 @@ msgid "Compact, one line each"
 msgstr "فشرده، هرکدام یک خط"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Compare signal"
+msgstr "مقایسه‌ی سیگنال"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Configured gateway"
 msgstr "دروازه‌ی تنظیم‌شده"
 
@@ -986,6 +1004,10 @@ msgstr "کپی خلاصه"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Core %d: %s"
 msgstr "هسته‌ی %d: %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Could not identify a single wireless link for this client."
+msgstr "پیوند بی‌سیم این کارخواه را نمی‌توان به‌طور قطعی مشخص کرد."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Could not load the walk test."
@@ -1507,6 +1529,10 @@ msgid "Identity"
 msgstr "هویت"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Idle or unavailable · %d"
+msgstr "بیکار یا بدون داده · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "In"
 msgstr "در"
@@ -1657,6 +1683,11 @@ msgstr "آخرین گزارش %s"
 msgid "Last seen"
 msgstr "آخرین بار دیده‌شده"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Latest reading"
+msgstr "آخرین خوانش"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Layout reset"
 msgstr "چیدمان بازنشانی شد"
@@ -1785,6 +1816,10 @@ msgstr "پهن‌تر کردن %s"
 msgid "Mbit/s"
 msgstr "Mbit/s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Measured peers · %d"
+msgstr "دیگر کارخواهان دارای داده · %d"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "سنجش در نوبت خواندن بعدی"
@@ -1796,6 +1831,10 @@ msgstr "در حال سنجش…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "سرور رسانه"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Median signal over %s"
+msgstr "میانه‌ی سیگنال طی %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -2233,6 +2272,10 @@ msgid_plural "Only standard housekeeping (ping, DHCP renewals and the like): %d 
 msgstr[0] "فقط کارهای روتین استاندارد (ping، تمدید DHCP و مانند این‌ها): %d قاعده"
 msgstr[1] "فقط کارهای روتین استاندارد (ping، تمدید DHCP و مانند این‌ها): %d قاعده"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Only this client has weak signal in the measured group. Try a walk test."
+msgstr "در گروه اندازه‌گیری‌شده فقط این کارخواه سیگنال ضعیفی دارد. آزمون پوشش را امتحان کنید."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "Open"
@@ -2308,6 +2351,11 @@ msgstr "به مدت %s متوقف شد زمانی که هیچ داشبوردی �
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "هنگام پنهان بودن درایست"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Peer median"
+msgstr "میانه‌ی دیگر کارخواهان"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2577,6 +2625,14 @@ msgid "SSH (port 22)"
 msgstr "SSH (پورت 22)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Same AP and wireless interface"
+msgstr "همان نقطه‌ی دسترسی و همان رابط بی‌سیم"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Same radio"
+msgstr "همان رادیو"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Satellite dish"
 msgstr "دیش ماهواره"
 
@@ -2618,6 +2674,10 @@ msgstr "خطوط جداگانه"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Settings to check"
 msgstr "تنظیماتی که باید بررسی شوند"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Several clients have weak signal. Check coverage here."
+msgstr "چند کارخواه سیگنال ضعیفی دارند. پوشش را در این محل بررسی کنید."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Shared by %d devices"
@@ -2704,6 +2764,7 @@ msgstr "نمایش دستگاه‌های سیمی %s"
 msgid "Signal"
 msgstr "سیگنال"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Signal not reported"
 msgstr "سیگنال گزارش نشده"
@@ -2938,6 +2999,10 @@ msgid "The walk was interrupted"
 msgstr "آزمون پوشش قطع شد"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "The wireless report is incomplete or stale."
+msgstr "گزارش بی‌سیم ناقص یا قدیمی است."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Thermostat"
 msgstr "ترموستات"
 
@@ -2948,6 +3013,11 @@ msgstr "این نقطه‌ی دسترسی"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "This address family is in no zone: the default policies apply."
 msgstr "این خانواده‌ی نشانی در هیچ ناحیه‌ای نیست: سیاست‌های پیش‌فرض اعمال می‌شوند."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "This client"
+msgstr "این کارخواه"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -3222,6 +3292,10 @@ msgstr "بالادست"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Uptime"
 msgstr "مدت کارکرد"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Use this device to generate traffic, then check again."
+msgstr "با این دستگاه ترافیک ایجاد کنید و دوباره بررسی کنید."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js

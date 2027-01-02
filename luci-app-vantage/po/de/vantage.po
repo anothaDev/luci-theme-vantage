@@ -126,6 +126,15 @@ msgstr[1] "vor %d Monaten"
 msgid "%d of %d"
 msgstr "%d von %d"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
+msgid "%d of %d APs reporting"
+msgstr "%d von %d Zugangspunkten melden Daten"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "%d of %d active peers below %s"
+msgstr "%d von %d anderen aktiven Clients unter %s"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "%d of %d columns"
 msgstr "%d von %d Spalten"
@@ -750,6 +759,10 @@ msgid "At least %d moves between paired access points in the last 5 minutes."
 msgstr "Mindestens %d Wechsel zwischen gekoppelten Zugangspunkten in den letzten 5 Minuten."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "At least two active peers with signal readings are needed."
+msgstr "Für den Vergleich sind mindestens zwei weitere aktive Clients mit Signalwerten nötig."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Automatic"
 msgstr "Automatisch"
 
@@ -935,6 +948,11 @@ msgid "Compact, one line each"
 msgstr "Kompakt, je eine Zeile"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Compare signal"
+msgstr "Signal vergleichen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Configured gateway"
 msgstr "Konfiguriertes Gateway"
 
@@ -985,6 +1003,10 @@ msgstr "Zusammenfassung kopieren"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Core %d: %s"
 msgstr "Kern %d: %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Could not identify a single wireless link for this client."
+msgstr "Die WLAN-Verbindung dieses Clients lässt sich nicht eindeutig bestimmen."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Could not load the walk test."
@@ -1506,6 +1528,10 @@ msgid "Identity"
 msgstr "Identität"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Idle or unavailable · %d"
+msgstr "Inaktiv oder ohne Messwert · %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "In"
 msgstr "In"
@@ -1656,6 +1682,11 @@ msgstr "Letzter Bericht %s"
 msgid "Last seen"
 msgstr "Zuletzt gesehen"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Latest reading"
+msgstr "Letzter Messwert"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Layout reset"
 msgstr "Layout zurückgesetzt"
@@ -1784,6 +1815,10 @@ msgstr "%s breiter machen"
 msgid "Mbit/s"
 msgstr "Mbit/s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Measured peers · %d"
+msgstr "Andere Clients mit Messwert · %d"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Measuring over the next poll"
 msgstr "Messung läuft bis zur nächsten Abfrage"
@@ -1795,6 +1830,10 @@ msgstr "Messung läuft…"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Media server"
 msgstr "Medienserver"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Median signal over %s"
+msgstr "Median der Signalstärke über %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -2232,6 +2271,10 @@ msgid_plural "Only standard housekeeping (ping, DHCP renewals and the like): %d 
 msgstr[0] "Nur üblicher Netzwerkbetrieb (Ping, DHCP-Verlängerungen und Ähnliches): %d Regel"
 msgstr[1] "Nur üblicher Netzwerkbetrieb (Ping, DHCP-Verlängerungen und Ähnliches): %d Regeln"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Only this client has weak signal in the measured group. Try a walk test."
+msgstr "Nur dieser Client hat in der Messgruppe ein schwaches Signal. Versuche einen Rundgang."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
 msgctxt "vantage"
 msgid "Open"
@@ -2307,6 +2350,11 @@ msgstr "Für %s pausiert, während kein Dashboard geöffnet war"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Paused while hidden"
 msgstr "Im Hintergrund pausiert"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "Peer median"
+msgstr "Median der anderen Clients"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "PiB"
@@ -2576,6 +2624,14 @@ msgid "SSH (port 22)"
 msgstr "SSH (Port 22)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Same AP and wireless interface"
+msgstr "Gleicher Zugangspunkt und gleiche WLAN-Schnittstelle"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Same radio"
+msgstr "Gleiches Funkmodul"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Satellite dish"
 msgstr "Satellitenschüssel"
 
@@ -2617,6 +2673,10 @@ msgstr "Getrennte Spuren"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Settings to check"
 msgstr "Zu prüfende Einstellungen"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Several clients have weak signal. Check coverage here."
+msgstr "Mehrere Clients haben ein schwaches Signal. Prüfe hier die WLAN-Abdeckung."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Shared by %d devices"
@@ -2703,6 +2763,7 @@ msgstr "Kabelgebundene Geräte an %s anzeigen"
 msgid "Signal"
 msgstr "Signal"
 
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Signal not reported"
 msgstr "Kein Signalwert gemeldet"
@@ -2937,6 +2998,10 @@ msgid "The walk was interrupted"
 msgstr "Der Rundgang wurde unterbrochen"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "The wireless report is incomplete or stale."
+msgstr "Der WLAN-Bericht ist unvollständig oder veraltet."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Thermostat"
 msgstr "Thermostat"
 
@@ -2947,6 +3012,11 @@ msgstr "Dieser Zugangspunkt"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "This address family is in no zone: the default policies apply."
 msgstr "Diese Adressfamilie ist keiner Zone zugeordnet: Die Standardrichtlinien gelten."
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgctxt "vantage"
+msgid "This client"
+msgstr "Dieser Client"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -3221,6 +3291,10 @@ msgstr "Upstream"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Uptime"
 msgstr "Laufzeit"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+msgid "Use this device to generate traffic, then check again."
+msgstr "Erzeuge Datenverkehr auf diesem Gerät und prüfe dann erneut."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
