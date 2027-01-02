@@ -355,6 +355,7 @@ html[data-vt-palette="oled"] {
 	--info-soft: rgba(29, 94, 196, .1);
 	--info-ink: #ffffff;
 	--v-chart-1: #0374b3;
+	--v-chart-2: #6f8dd3;   /* apart from the blue accent, which is the download line */
 }
 html[data-vt-palette="oled"][data-darkmode="true"] {
 	--bg: #000000;
@@ -391,6 +392,7 @@ html[data-vt-palette="oled"][data-darkmode="true"] {
 	--info-soft: rgba(108, 180, 255, .12);
 	--info-ink: #061224;
 	--v-chart-1: #38bdf8;
+	--v-chart-2: #3f8fe8;
 }
 html[data-vt-palette="nord"] {
 	--bg: #e5e9f0;
@@ -422,9 +424,9 @@ html[data-vt-palette="nord"] {
 	--err-text: #a52d3b;
 	--err-soft: rgba(185, 55, 70, .11);
 	--err-ink: #ffffff;
-	--info: #2d5fa3;
-	--info-text: #265391;
-	--info-soft: rgba(45, 95, 163, .11);
+	--info: #5146a0;
+	--info-text: #433f8e;
+	--info-soft: rgba(81, 70, 160, .11);
 	--info-ink: #ffffff;
 	--v-chart-1: #2e6f95;
 }
@@ -499,6 +501,7 @@ html[data-vt-palette="catppuccin"] {
 	--info-soft: rgba(30, 102, 245, .1);
 	--info-ink: #ffffff;
 	--v-chart-1: #7c3aed;
+	--v-chart-5: #5d8f00;   /* the accent is violet here, so upload is not */
 }
 html[data-vt-palette="catppuccin"][data-darkmode="true"] {
 	--bg: #11111b;
@@ -535,6 +538,7 @@ html[data-vt-palette="catppuccin"][data-darkmode="true"] {
 	--info-soft: rgba(137, 180, 250, .12);
 	--info-ink: #0b182e;
 	--v-chart-1: #cba6f7;
+	--v-chart-5: #a9cf4a;
 }
 html[data-vt-palette="tokyo"] {
 	--bg: #e1e2e8;
@@ -630,13 +634,13 @@ html[data-vt-palette="gruvbox"] {
 	--ok: #3b7341;
 	--ok-text: #306236;
 	--ok-soft: rgba(66, 123, 88, .12);
-	--warn: #9e4c00;
-	--warn-text: #884100;
+	--warn: #b83f00;
+	--warn-text: #983900;
 	--warn-soft: rgba(198, 102, 12, .14);
 	--warn-ink: #ffffff;
-	--err: #b8251a;
-	--err-text: #a01e14;
-	--err-soft: rgba(184, 37, 26, .11);
+	--err: #9a0020;
+	--err-text: #8a0018;
+	--err-soft: rgba(154, 0, 32, .11);
 	--err-ink: #ffffff;
 	--info: #1f6478;
 	--info-text: #195466;
@@ -706,9 +710,9 @@ html[data-vt-palette="rosepine"] {
 	--warn-text: #854e08;
 	--warn-soft: rgba(214, 138, 42, .14);
 	--warn-ink: #ffffff;
-	--err: #ba2c52;
-	--err-text: #a32446;
-	--err-soft: rgba(186, 44, 82, .1);
+	--err: #c9281f;
+	--err-text: #a61b16;
+	--err-soft: rgba(201, 40, 31, .1);
 	--err-ink: #ffffff;
 	--info: #6a4aa6;
 	--info-text: #5c3e94;

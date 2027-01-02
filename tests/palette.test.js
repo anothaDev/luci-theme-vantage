@@ -171,6 +171,53 @@ test('palettes: text, status words, chart colours and band tags hold on every su
 	assert.deepEqual(missed, []);
 });
 
+/* CIEDE2000: how different two colours look, 0 is the same */
+function difference(one, two) {
+	const lab = c => {
+		const l = c.slice(0, 3).map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+		const [ x, y, z ] = [ [ .4124, .3576, .1805, .95047 ], [ .2126, .7152, .0722, 1 ], [ .0193, .1192, .9505, 1.08883 ] ]
+			.map(r => (r[0] * l[0] + r[1] * l[1] + r[2] * l[2]) / r[3]).map(v => v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+		return [ 116 * y - 16, 500 * (x - y), 200 * (y - z) ];
+	};
+	const rad = Math.PI / 180, cos = d => Math.cos(d * rad), sin = d => Math.sin(d * rad), far = c => Math.sqrt(c ** 7 / (c ** 7 + 25 ** 7));
+	let [ [ L1, a1, b1 ], [ L2, a2, b2 ] ] = [ lab(one), lab(two) ];
+	const G = .5 * (1 - far((Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2));
+	a1 *= 1 + G; a2 *= 1 + G;
+	const C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), hue = (a, b) => (Math.atan2(b, a) / rad + 360) % 360, h1 = hue(a1, b1), h2 = hue(a2, b2);
+	let dh = h2 - h1;
+	if (Math.abs(dh) > 180) dh -= 360 * Math.sign(dh);
+	const L = (L1 + L2) / 2, C = (C1 + C2) / 2, h = Math.abs(h1 - h2) <= 180 ? (h1 + h2) / 2 : ((h1 + h2 + 360) / 2) % 360;
+	const T = 1 - .17 * cos(h - 30) + .24 * cos(2 * h) + .32 * cos(3 * h + 6) - .2 * cos(4 * h - 63);
+	const l = (L2 - L1) / (1 + .015 * (L - 50) ** 2 / Math.sqrt(20 + (L - 50) ** 2)), c = (C2 - C1) / (1 + .045 * C), d = 2 * Math.sqrt(C1 * C2) * sin(dh / 2) / (1 + .015 * C * T);
+	return Math.sqrt(l * l + c * c + d * d - 2 * far(C) * sin(60 * Math.exp(-(((h - 275) / 25) ** 2))) * c * d);
+}
+
+test('palettes: colours that mean different things look different', () => {
+	const light = cssAll(':root'), close = [];
+	for (const [ id, pairs ] of Object.entries({
+		rosepine: [ [ 'accent', 'err', 15 ], [ 'accent-text', 'err-text', 12 ] ],
+		nord: [ [ 'accent', 'info', 15 ], [ 'accent-text', 'info-text', 12 ] ],
+		gruvbox: [ [ 'accent', 'warn', 15 ], [ 'accent-text', 'warn-text', 12 ], [ 'warn', 'err', 15 ], [ 'warn-text', 'err-text', 12 ] ],
+		oled: [ [ 'v-chart-1', 'v-chart-2', 15 ], [ 'v-chart-2', 'v-chart-5', 15 ] ],
+		catppuccin: [ [ 'v-chart-1', 'v-chart-5', 15 ] ]
+	})) {
+		const own = cssAll(`html[data-vt-palette="${id}"]`), t = Object.assign({}, light, own);
+		for (const [ a, b, min ] of pairs) {
+			const d = difference(parseColor(t, `var(--${a})`), parseColor(t, `var(--${b})`));
+			if (d < min) close.push(`${id} ${a} and ${b}: ${d.toFixed(1)} < ${min}`);
+		}
+	}
+	assert.deepEqual(close, []);
+});
+
+test('palettes: what a palette sets for light, it sets for dark too', () => {
+	/* its light block is as specific as the base's dark one and comes later, so a value left out of its dark block would be the light one */
+	for (const id of runPalette().vp.PALETTES.filter(p => p !== 'vantage')) {
+		const own = `html[data-vt-palette="${id}"]`, dark = cssAll(own + '[data-darkmode="true"]');
+		assert.deepEqual(Object.keys(cssAll(own)).filter(k => !(k in dark)), [], id);
+	}
+});
+
 test('palette.js: strict parsing, validation and canonical serialization', () => {
 	const { vp } = runPalette();
 	assert.equal(vp.validColors('-'), true);
