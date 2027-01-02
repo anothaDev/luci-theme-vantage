@@ -1421,10 +1421,6 @@ msgstr "截圖時隱藏詳細資料"
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "截圖時隱藏詳細資料：在儀表板上遮蓋名稱、位址與 SSID，頁首與搜尋不受影響"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Hide networks under %s"
-msgstr "隱藏 %s 下的網路"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
 msgstr "Home Assistant"
@@ -2614,10 +2610,6 @@ msgstr "顯示詳細資料"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
 msgstr "顯示較少"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Show networks under %s"
-msgstr "顯示 %s 下的網路"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show or hide system details"

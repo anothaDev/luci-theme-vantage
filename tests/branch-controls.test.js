@@ -218,17 +218,37 @@ test('branch controls: keyboard jump reaches the affected weak client in two act
 	const calls = [];
 	self.showClients = (chip) => { calls.push(chip); };
 
-	/* Action 1 on paired AP's weak button filters Clients to weak and focuses that AP's weak client row */
+	/* Action 1 on paired AP's weak button lists that AP's clients (the weak
+	   filter is this device's own) and focuses its weak client's row */
 	const ap = self.hero.radios.find(b => b.ap);
 	ap.foldBtn.on.click();
 	ap.weakBtn.on.click();
-	assert.deepEqual(calls, [ 'weak' ]);
+	assert.deepEqual(calls, [ 'ap:' + AP_ID ]);
 	assert.deepEqual(focused, [ { mac: '00:00:5e:00:53:21', opts: { preventScroll: true } } ]);
 
 	/* Action 1 on radio0's weak button focuses radio0's weak client row */
 	const radio0 = self.hero.radios.find(b => b.id === 'radio0');
 	radio0.weakBtn.on.click();
-	assert.deepEqual(calls, [ 'weak', 'weak' ]);
+	assert.deepEqual(calls, [ 'ap:' + AP_ID, 'weak' ]);
 	assert.equal(focused[1].mac, '00:00:5e:00:53:02');
 	assert.deepEqual(Object.keys(store), [], 'no saved layout written');
+
+	/* the list shown really holds the clients the button counted */
+	for (const b of [ ap, radio0 ]) {
+		self.ui = { kind: 'wifi', chip: calls[b.ap ? 0 : 1], filter: '' };
+		self.branchSummary(b).weak.forEach(c => assert.equal(self.matches(c), true, b.id));
+	}
+	/* never another client when the weak one is not in the list */
+	tbody.querySelectorAll = () => [ rLocal ];
+	assert.equal(self.focusWeakClient([ '00:00:5e:00:53:21' ]), false);
+}));
+
+test('branch controls: a folded radio counts a network\'s clients on several radios, and no mesh peers', () => withPage(() => {
+	const m = routerModel(false), self = makeHero(m, 'full');
+	const c = m.clients.find(x => x.ssidId === 'phy0-ap0' && x.signal === -82);
+	c.radio = null;      /* MLO: on no one radio */
+	m.clients.push(Object.assign({}, m.clients[0], { mac: '00:00:5e:00:53:09', peer: true, signal: -90 }));
+	const b = self.hero.radios.find(x => x.id === 'radio0'), sum = self.branchSummary(b);
+	assert.equal(sum.clients, 3);
+	assert.deepEqual(sum.weak.map(x => x.mac), [ c.mac ]);
 }));

@@ -1435,10 +1435,6 @@ msgstr ""
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr ""
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Hide networks under %s"
-msgstr ""
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
 msgstr ""
@@ -2633,10 +2629,6 @@ msgstr ""
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
-msgstr ""
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Show networks under %s"
 msgstr ""
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js

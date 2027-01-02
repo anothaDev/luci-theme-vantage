@@ -1467,10 +1467,6 @@ msgstr "Скрыть данные для снимка экрана"
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "Скрыть данные для снимка экрана. Имена, адреса и SSID будут скрыты на панели мониторинга, но останутся видны в заголовке страницы и в поиске."
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Hide networks under %s"
-msgstr "Скрыть сети под %s"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
 msgstr "Home Assistant"
@@ -2672,10 +2668,6 @@ msgstr "Показать сведения"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
 msgstr "Показать меньше"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Show networks under %s"
-msgstr "Показать сети под %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show or hide system details"

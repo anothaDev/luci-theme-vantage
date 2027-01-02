@@ -1467,10 +1467,6 @@ msgstr "Ukryj szczegóły do zrzutów ekranu"
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "Ukryj szczegóły do zrzutów ekranu: zasłania nazwy, adresy i SSID na pulpicie (bez nagłówka i wyszukiwarki)"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Hide networks under %s"
-msgstr "Ukryj sieci pod %s"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
 msgstr "Home Assistant"
@@ -2672,10 +2668,6 @@ msgstr "Pokaż szczegóły"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
 msgstr "Pokaż mniej"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Show networks under %s"
-msgstr "Pokaż sieci pod %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show or hide system details"

@@ -1445,10 +1445,6 @@ msgstr "پنهان کردن جزئیات برای عکس از صفحه"
 msgid "Hide details for screenshots: cover names, addresses and SSIDs on the dashboard, not in the page header or the search"
 msgstr "پنهان کردن جزئیات برای عکس از صفحه. نام‌ها، نشانی‌ها و SSIDها در داشبورد پوشانده می‌شوند، اما در سربرگ صفحه و جستجو دیده می‌شوند."
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Hide networks under %s"
-msgstr "پنهان کردن شبکه‌های زیر %s"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Home Assistant"
 msgstr "Home Assistant"
@@ -2644,10 +2640,6 @@ msgstr "نمایش جزئیات"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show fewer"
 msgstr "کمتر نشان بده"
-
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
-msgid "Show networks under %s"
-msgstr "نمایش شبکه‌های زیر %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Show or hide system details"

@@ -198,7 +198,8 @@ var METHODS = {
 			};
 		}
 		var r = (m.radios || []).filter(function(x) { return x.id === b.id; })[0];
-		var sta = clients.filter(function(c) { return !c.ap && c.radio === b.id; });
+		/* by network, as the rows count them: a client on several links is on no one radio */
+		var sta = clients.filter(function(c) { return !c.ap && !c.peer && b.ssids.some(function(s) { return s.id === c.ssidId; }); });
 		return {
 			clients: sta.length,
 			wired: 0,
@@ -220,10 +221,9 @@ var METHODS = {
 		var foldText = !folded ? _('Hide', 'vantage')
 			: sum.hasWired ? fmt.N_(sum.items, 'Show %d item', 'Show %d items').format(sum.items)
 			: fmt.N_(sum.items, 'Show %d SSID', 'Show %d SSIDs').format(sum.items);
-		var foldAria = (folded ? _('Show networks under %s') : _('Hide networks under %s')).format(sum.label);
 		txt(b.foldLabel, foldText);
 		txt(b.foldSr, ' (' + sum.label + ')');
-		setTitle(b.foldBtn, foldAria);
+		setTitle(b.foldBtn, foldText + ' (' + sum.label + ')');
 		/* radio cards carry band, channel and traffic; keep client count visible when folded */
 		var showCount = folded && !b.ap;
 		if (b.sumClients.hidden !== !showCount) b.sumClients.hidden = !showCount;
@@ -253,17 +253,19 @@ var METHODS = {
 		var tbody = this.el && this.el.tbody;
 		if (!tbody || typeof tbody.querySelectorAll !== 'function') return false;
 		var list = Array.prototype.slice.call(tbody.querySelectorAll('tr.vt-row'));
-		var target = list.filter(function(tr) { return macs.indexOf(tr.getAttribute('data-mac')) >= 0; })[0] || list[0];
+		var target = list.filter(function(tr) { return macs.indexOf(tr.getAttribute('data-mac')) >= 0; })[0];
 		if (!target) return false;
 		if (typeof target.focus === 'function') target.focus({ preventScroll: true });
 		return true;
 	},
 
 	/* Two keyboard actions to an affected client: activate this control,
-	   then Enter on the focused weak client row in the Clients list. */
+	   then Enter on the focused weak client row in the Clients list. The
+	   weak filter is this device's own clients; an access point's are
+	   listed under its name. */
 	jumpBranchWeak: function(b) {
 		var sum = this.branchSummary(b);
-		if (typeof this.showClients === 'function') this.showClients('weak');
+		if (typeof this.showClients === 'function') this.showClients(b.ap ? 'ap:' + b.apId : 'weak');
 		this.focusWeakClient(sum.weak.map(function(c) { return c.mac; }));
 	},
 
