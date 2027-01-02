@@ -811,10 +811,6 @@ msgstr[1] "مشغول؛ بار %s روی %d هسته؛ پرمشغله‌ترین
 msgid "By network"
 msgstr "بر اساس شبکه"
 
-#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
-msgid "Bypassed"
-msgstr "دورزده‌شده"
-
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
@@ -1412,16 +1408,16 @@ msgid "Handshake %s"
 msgstr "دست‌دادن %s"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
-msgid "Hardware flow offloading bypasses CAKE traffic shaping. Turn off hardware offloading in Firewall settings to keep SQM active."
-msgstr "سپردن جریان‌ها به سخت‌افزار، شکل‌دهی ترافیک CAKE را دور می‌زند. برای فعال ماندن SQM، آن را در تنظیمات دیوار آتش خاموش کنید."
+msgid "Hardware flow offloading, where the device supports it, takes connections past CAKE traffic shaping. Turn it off in the firewall settings to keep traffic shaping active."
+msgstr "شتاب‌دهی سخت‌افزاری جریان، اگر دستگاه از آن پشتیبانی کند، اتصال‌ها را از کنار شکل‌دهی ترافیک CAKE رد می‌کند. برای فعال ماندن آن، شتاب‌دهی را در تنظیمات دیوار آتش خاموش کنید."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
-msgid "Hardware flow offloading bypasses SQM (%s) on %s. Turn off hardware offloading in Firewall settings to keep traffic shaping active."
-msgstr "سپردن جریان‌ها به سخت‌افزار، SQM (%s) را روی %s دور می‌زند. برای فعال ماندن شکل‌دهی ترافیک، آن را در تنظیمات دیوار آتش خاموش کنید."
+msgid "Hardware flow offloading, where the device supports it, takes connections past SQM (%s) on %s. Turn it off in the firewall settings to keep traffic shaping active."
+msgstr "شتاب‌دهی سخت‌افزاری جریان، اگر دستگاه از آن پشتیبانی کند، اتصال‌ها را از کنار SQM (%s) روی %s رد می‌کند. برای فعال ماندن شکل‌دهی ترافیک، آن را در تنظیمات دیوار آتش خاموش کنید."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "Hardware offloading is on"
-msgstr "سپردن به سخت‌افزار روشن است"
+msgstr "شتاب‌دهی سخت‌افزاری جریان روشن است"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Headphones"
@@ -1768,6 +1764,10 @@ msgstr "باریک‌تر کردن %s"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/grid.js
 msgid "Make %s wider"
 msgstr "پهن‌تر کردن %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
+msgid "May be bypassed"
+msgstr "شاید دور زده شود"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/fmt.js
 msgid "Mbit/s"
@@ -3215,8 +3215,8 @@ msgid "Vantage dashboard: name stations and ports, and keep a station's weak sig
 msgstr "داشبورد Vantage: نام‌گذاری ایستگاه‌ها و پورت‌ها و بیرون گذاشتن سیگنال ضعیف یک ایستگاه از هشدارها (luci.vantage set_alias و set_port و set_quiet: نام‌های اعتبارسنجی‌شده و MACهای آرام، فقط در /etc/config/vantage، حداکثر 512 نام ایستگاه، 64 نام پورت و 512 MAC آرام)"
 
 #: luci-app-vantage/root/usr/share/rpcd/acl.d/luci-app-vantage.json
-msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric and offload state, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
-msgstr "داشبورد Vantage: دسترسی فقط‌خواندنی به وضعیت دستگاه، پیوند بالادست، رادیوها و ایستگاه‌ها (تنظیمات بی‌سیم بدون کلیدها از طریق luci.vantage wireless)، حسگرهای دما (luci.vantage thermal)، علت آخرین خرابی‌های هسته در /sys/fs/pstore (از طریق luci.vantage crash شامل نوع، علت خطای بحرانی، تابع و ماژول، بدون متن گزارش)، میزبان‌های سیمی شناسایی‌شده توسط پل‌ها و در شبکه‌ی بدون پل، میزبان‌های جدول همسایه‌های هسته (از طریق luci.vantage wired شامل MAC، درگاه یا دستگاه، زمان آخرین فعالیت و درگاه‌های سوئیچ در VLAN آن درگاه)، وضعیت پیوند این درگاه‌ها (luci getSwconfigPortState)، مسیر پیش‌فرض هسته به اینترنت و فعال بودن شتاب‌دهی جریان (از طریق luci.vantage routes شامل خانواده‌ی نشانی، دستگاه، متریک و وضعیت شتاب‌دهی، بدون دروازه‌ها یا قوانین دیوار آتش)، وضعیت اجرای مجموعه‌های پروکسی مجاز (از طریق luci.vantage proxies شامل تنها شناسه و وضعیت اجرا، هرگز آرگومان‌های دستور، متغیرهای محیطی یا سرویس‌های دیگر)، سطح نویز هر رادیو (بررسی کانال با nl80211 از طریق luci.vantage survey)، شمارنده‌های بایت و بسته‌ی ایستگاه‌ها در رادیوهای Qualcomm با qcawificfg80211 (با luci.vantage stations یک درخواست nl80211 برای هر ایستگاه) و شمارنده‌های بایت درگاه‌های تراشه‌ی سوئیچ (luci.vantage.ports counters در صورت نصب ethtool برای هر درگاه DSA دستگاه ethtool -S را اجرا می‌کند یا با swconfig شمارنده‌های درگاه WAN سوئیچ قدیمی را می‌خواند)"
+msgid "Vantage dashboard: read-only status of the device, uplink, radios and stations (wireless configuration without keys, through luci.vantage wireless), its temperature sensors (luci.vantage thermal), the cause of the last kernel crashes kept in /sys/fs/pstore (luci.vantage crash: kind, panic reason, function and module, never the log), the wired hosts its bridges have learned and, on a network without a bridge, those in the kernel's neighbour table (luci.vantage wired: MAC, port or device and when last heard, and which switch ports a port's VLAN has), the link state of those switch ports (luci getSwconfigPortState), the default route the kernel takes to the internet and whether flow offloading is active (luci.vantage routes: family, device, metric, offload state and the devices and queue types of SQM, no gateways or firewall rules), the running state of allowlisted proxy suites (luci.vantage proxies: id and running boolean only, never command arguments, environment or other services), each radio's noise floor (luci.vantage survey: the channel survey read through nl80211), on Qualcomm qcawificfg80211 radios the stations' byte and packet counters (luci.vantage stations: one nl80211 station request a station), and the byte counters a switch chip keeps for its ports (luci.vantage.ports counters: starts ethtool -S for each of the device's own DSA ports, where ethtool is installed, or swconfig to read the WAN port's counters of an older switch)"
+msgstr "داشبورد Vantage: دسترسی فقط‌خواندنی به وضعیت دستگاه، پیوند بالادست، رادیوها و ایستگاه‌ها (تنظیمات بی‌سیم بدون کلیدها از طریق luci.vantage wireless)، حسگرهای دما (luci.vantage thermal)، علت آخرین خرابی‌های هسته در /sys/fs/pstore (از طریق luci.vantage crash شامل نوع، علت خطای بحرانی، تابع و ماژول، بدون متن گزارش)، میزبان‌های سیمی شناسایی‌شده توسط پل‌ها و در شبکه‌ی بدون پل، میزبان‌های جدول همسایه‌های هسته (از طریق luci.vantage wired شامل MAC، درگاه یا دستگاه، زمان آخرین فعالیت و درگاه‌های سوئیچ در VLAN آن درگاه)، وضعیت پیوند این درگاه‌ها (luci getSwconfigPortState)، مسیر پیش‌فرض هسته به اینترنت و فعال بودن شتاب‌دهی جریان (از طریق luci.vantage routes شامل خانواده‌ی نشانی، دستگاه، متریک، وضعیت شتاب‌دهی و دستگاه‌ها و نوع صف‌های SQM، بدون دروازه‌ها یا قوانین دیوار آتش)، وضعیت اجرای مجموعه‌های پروکسی مجاز (از طریق luci.vantage proxies شامل تنها شناسه و وضعیت اجرا، هرگز آرگومان‌های دستور، متغیرهای محیطی یا سرویس‌های دیگر)، سطح نویز هر رادیو (بررسی کانال با nl80211 از طریق luci.vantage survey)، شمارنده‌های بایت و بسته‌ی ایستگاه‌ها در رادیوهای Qualcomm با qcawificfg80211 (با luci.vantage stations یک درخواست nl80211 برای هر ایستگاه) و شمارنده‌های بایت درگاه‌های تراشه‌ی سوئیچ (luci.vantage.ports counters در صورت نصب ethtool برای هر درگاه DSA دستگاه ethtool -S را اجرا می‌کند یا با swconfig شمارنده‌های درگاه WAN سوئیچ قدیمی را می‌خواند)"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
 msgid "Vantage's access point add-on is not installed on it"

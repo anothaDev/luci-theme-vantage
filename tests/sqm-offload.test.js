@@ -42,6 +42,9 @@ test('shim.sqm: detects active SQM queues and live sch_cake without false-positi
 	/* live sch_cake without /etc/config/sqm (qosify / qosmate / custom tc) -> active */
 	assert.deepEqual(shim.sqm(null, '1\n'), { active: true, cake: true, queues: [] });
 
+	/* at most 16 queues */
+	assert.equal(shim.sqm(Array.from({ length: 17 }, (_, i) => ({ '.type': 'queue', enabled: '1', interface: 'eth1.' + (i + 1), qdisc: 'cake' })), '17\n').queues.length, 16);
+
 	/* enabled fq_codel queue with bad interface filtered out */
 	assert.deepEqual(
 		shim.sqm([
@@ -61,7 +64,7 @@ test('insight.health: warns on hardware flow offloading + active SQM/CAKE, stays
 	const warn = hwChecks.find(c => c.id === 'sqm-offload');
 	assert.ok(warn, 'sqm-offload warning present');
 	assert.equal(warn.level, 'warn');
-	assert.equal(warn.value, 'Bypassed');
+	assert.equal(warn.value, 'May be bypassed', 'not every device can offload in hardware, and a queue may be stopped');
 	assert.match(warn.detail, /cake.*eth1/);
 	assert.deepEqual(warn.page, insight.PAGES.firewall);
 

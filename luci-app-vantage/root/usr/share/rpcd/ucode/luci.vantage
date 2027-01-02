@@ -1380,10 +1380,11 @@ function offload() {
 	return (k != null || sw) ? (hw ? 'hw' : 'sw') : 'none';
 }
 
-// Read-only active sqm / cake shaping state for hardware flow-offloading
-// conflict checks: reads only enabled, interface and qdisc of /etc/config/sqm
-// queue sections and /sys/module/sch_cake/refcnt. Returns null when neither
-// an active sqm queue nor a live cake qdisc is detected.
+// Read-only sqm / cake shaping state for the check against hardware flow
+// offloading: enabled, interface and qdisc of /etc/config/sqm's queues, and
+// whether sch_cake is in use. null without an enabled queue or a live cake.
+// A cake queue with no cake in use is stopped; of other qdiscs that is not
+// known, and they count as set up.
 function sqm() {
 	let ref = trim(readfile(CAKE_REFCNT, 16) ?? '');
 	let k = match(ref, RE_REFCNT) ? int(ref) : null;

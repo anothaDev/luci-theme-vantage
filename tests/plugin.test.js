@@ -717,6 +717,8 @@ const SQM_CASES = [
 	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '1', interface: 'eth1', qdisc: 'cake' } ], cake_refcnt: '0\n' },
 	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '1', interface: 'eth1', qdisc: 'cake' } ], cake_refcnt: '2\n' },
 	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: null, cake_refcnt: '1\n' },
+	/* more queues than are passed on */
+	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: Array.from({ length: 17 }, (_, i) => ({ '.type': 'queue', enabled: '1', interface: 'eth1.' + (i + 1), qdisc: 'cake' })), cake_refcnt: '17\n' },
 	{ method: 'routes', lookup: LOOKUPS.both, sqm_uci: [ { '.type': 'queue', enabled: '1', interface: '../bad', qdisc: 'fq_codel' }, { '.type': 'queue', enabled: '1', interface: 'pppoe-wan', qdisc: 'fq_codel' } ] }
 ];
 

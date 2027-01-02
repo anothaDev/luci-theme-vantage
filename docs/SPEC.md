@@ -1050,8 +1050,11 @@ percent smaller than the text around it so it looks the same size.
   **Unavailable**; the throughput chart leaves a gap, clears stale live
   markers and starts a fresh measurement whenever the counter source or
   reliability changes. Offloading settings are never modified.
-  Hardware flow offloading also bypasses traffic shaping. Where it is on
-  and SQM is too, a health card says so and links to the firewall page:
+  Hardware flow offloading also bypasses traffic shaping. Where both are
+  switched on, a health card says that shaping may be bypassed (the
+  device may not support it, and fw4 then offloads in software; of
+  queues other than CAKE only the config is known) and links to the
+  firewall page:
   `routes` then has `sqm`, `{ active, cake, queues: [ { dev, qdisc } ] }`,
   from the enabled queues of `/etc/config/sqm` (16 at most) and the live
   reference count of the `sch_cake` module. Without either the reply has

@@ -132,8 +132,9 @@ return baseclass.extend({
 		if (root) out.push({ id: 'storage', level: root.usedPct >= 95 ? 'err' : root.usedPct >= 85 ? 'warn' : 'ok', title: _('Storage'), value: _('%s used').format(fmt.pct(root.usedPct)),
 			reason: _('%s free').format(fmt.bytes(root.free)), detail: _('%s free on the root filesystem (%s used)').format(fmt.bytes(root.free), fmt.pct(root.usedPct)), page: PAGES.mounts });
 
-		/* SQM / CAKE conflict with hardware flow offloading: offloaded flows
-		   bypass the CPU and Linux tc qdiscs completely */
+		/* hardware offloading takes flows past the CPU and its queues. "May":
+		   fw4 falls back to software where the device cannot do it, and a
+		   queue that is set up may be stopped */
 		if (model.offload === 'hw' && model.sqm && model.sqm.active) {
 			var sqs = Array.isArray(model.sqm.queues) ? model.sqm.queues : [];
 			var qDevs = [], qKinds = [];
@@ -142,9 +143,9 @@ return baseclass.extend({
 				if (q && q.qdisc && qKinds.indexOf(q.qdisc) < 0) qKinds.push(q.qdisc);
 			});
 			var sqDetail = qDevs.length
-				? _('Hardware flow offloading bypasses SQM (%s) on %s. Turn off hardware offloading in Firewall settings to keep traffic shaping active.').format(qKinds.join(', '), qDevs.join(', '))
-				: _('Hardware flow offloading bypasses CAKE traffic shaping. Turn off hardware offloading in Firewall settings to keep SQM active.');
-			out.push({ id: 'sqm-offload', level: 'warn', title: _('SQM', 'vantage'), value: _('Bypassed'),
+				? _('Hardware flow offloading, where the device supports it, takes connections past SQM (%s) on %s. Turn it off in the firewall settings to keep traffic shaping active.').format(qKinds.join(', '), qDevs.join(', '))
+				: _('Hardware flow offloading, where the device supports it, takes connections past CAKE traffic shaping. Turn it off in the firewall settings to keep traffic shaping active.');
+			out.push({ id: 'sqm-offload', level: 'warn', title: _('SQM', 'vantage'), value: _('May be bypassed'),
 				reason: _('Hardware offloading is on'), detail: sqDetail, page: PAGES.firewall });
 		}
 
