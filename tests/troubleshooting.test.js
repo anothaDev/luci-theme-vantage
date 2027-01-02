@@ -488,3 +488,369 @@ test('unknown idle time needs a valid counter interval before the client can be 
 	read(group(10, 850));
 	assert.equal(compare(v).mine, -87);
 }));
+
+function traffic(t, bytes = [], primary = 'wan', patch = {}) {
+	const ifaces = [ 'wan', 'wan2' ].map((name, i) => ({
+		interface: name, up: true, device: 'eth' + i, l3_device: 'eth' + i, proto: 'dhcp',
+		route: [ { target: '0.0.0.0', mask: 0, metric: primary === name ? 10 : 20, nexthop: i ? '203.0.113.1' : '198.51.100.1' } ]
+	}));
+	const dev = n => ({ devtype: 'ethernet', up: true, carrier: true, statistics: { rx_bytes: n, tx_bytes: n * 2 } });
+	const devs = { eth0: dev(1000 * t), eth1: dev(500 * t), w0: dev(100 * t) };
+	const hints = Object.fromEntries(bytes.map((b, i) => [ mac(i + 1), { name: 'device-' + (i + 1) } ]));
+	const w0 = bytes.map((b, i) => sta(i + 1, -60, { rx: { bytes: b }, tx: { bytes: b == null ? b : b * 3 } }));
+	const stat = 'cpu  ' + (100 + 10 * t) + ' 0 0 ' + (900 + 30 * t) + ' 0 0 0 0 0 0\n';
+	return wifiPoll(t, { w0 }, { ifaces, devs, stat, hints, ...patch });
+}
+
+const lastActivity = v => v.st.activity.at(-1)[1];
+test('inspect a spike keeps the busiest three measured client links, the original times and a change of primary WAN', () => dashboard(({ v, read, writes }) => {
+	read(traffic(0, [ 0, 0, 0, 0 ]));
+	read(traffic(5, [ 500, 300, 400, 200 ], 'wan2'));
+	assert.equal(v.m.uplink.iface, 'wan2');
+	const earlier = lastActivity(v);
+	assert.equal(earlier.primary, 'wan2');
+	assert.equal(earlier.was, 'wan');
+	assert.equal(earlier.measured, 4);
+	assert.deepEqual(earlier.links, [
+		{ name: 'device-1', down: 2400, up: 800, at: T + 5000 },
+		{ name: 'device-3', down: 1920, up: 640, at: T + 5000 },
+		{ name: 'device-2', down: 1440, up: 480, at: T + 5000 }
+	]);
+	read(traffic(10, [ 500, 311, 400, 4200 ], 'wan2'));
+	assert.equal(lastActivity(v).links[0].name, 'device-4');
+	assert.equal(lastActivity(v).was, null);
+	assert.equal(earlier.links[0].name, 'device-1');
+	assert.equal(v.st.activity[1][1], earlier);
+	assert.ok(writes.every(([ k, value ]) => !/device-1|activity|measured/.test(k + value)), 'no historical ranking persisted');
+}));
+
+test('the history respects a real zero and omits reset, missing, held and discontinuous rates', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 500, 500, 500 ]));
+	read(traffic(5, [ 0, null, 500 ]));
+	assert.equal(lastActivity(v).measured, 1, 'only the idle station has a valid delta');
+	assert.deepEqual(lastActivity(v).links, []);
+	read(traffic(10, [ 10, 5000000, 500 ]));
+	assert.deepEqual(lastActivity(v).links.map(x => x.name), [ 'device-1' ], 'missing bytes never become a zero baseline');
+	read(traffic(45, [ 10000000 ], 'wan2'));
+	assert.equal(lastActivity(v).was, null);
+	assert.deepEqual(lastActivity(v).links, []);
+	read(traffic(50, [ 10000100 ], 'wan', { info: { uptime: 1 } }));
+	assert.equal(lastActivity(v).was, null);
+	assert.deepEqual(lastActivity(v).links, []);
+	v.interruptReadings();
+	read(traffic(55, [ 20000100 ], 'wan2'));
+	assert.equal(lastActivity(v).was, null);
+	assert.deepEqual(lastActivity(v).links, []);
+	read(traffic(60, [ 20000200 ], 'wan2'));
+	assert.equal(lastActivity(v).links[0].up, 160);
+	const n = v.st.activity.length;
+	read(traffic(60, [ 100000000 ], 'wan'));
+	assert.equal(v.st.activity.length, n, 'a repeated clock reading is not another observation');
+}));
+
+test('a paired report only contributes on arrival and keeps its time, even if the same answer is polled repeatedly', () => dashboard(({ v, read }) => {
+	const group = [ sta(1, -80, { rx: 10000, tx: 2000 }) ];
+	read(paired(0, group));
+	read(paired(5, group, { age: 5 }));
+	assert.equal(lastActivity(v).links.length, 0);
+	read(paired(10, group, { age: 1 }));
+	assert.equal(lastActivity(v).links[0].at, T + 9000);
+	read(paired(15, group, { age: 6 }));
+	assert.equal(lastActivity(v).links.length, 0);
+	read(paired(20, group, { error: 'unreachable' }));
+	assert.equal(lastActivity(v).links.length, 0);
+}));
+
+test('shared, newly reassigned and upstream ports never stand in for per-device traffic', () => dashboard(({ v, read }) => {
+	function wired(t, ids) {
+		const raw = traffic(t);
+		const ports = [ 'lan1', 'lan1', 'lan2', 'eth0' ];
+		raw.devs['br-lan'] = { devtype: 'bridge', 'bridge-members': [ 'lan1', 'lan2' ] };
+		for (const n of [ 'lan1', 'lan2' ]) raw.devs[n] = { devtype: 'dsa', up: true, carrier: true, statistics: { rx_bytes: 1000 * t, tx_bytes: 100 * t } };
+		raw.fdb = ids.map(i => ({ mac: mac(i), port: ports[i - 1], bridge: 'br-lan', seen: 1 }));
+		for (const i of ids) raw.hints[mac(i)] = { name: 'host-' + i };
+		return raw;
+	}
+	read(wired(0, [ 1, 2, 3, 4 ]));
+	read(wired(5, [ 1, 2, 3, 4 ]));
+	assert.equal(v.m.wiredHosts.find(c => c.mac === mac(1)).shared, true);
+	assert.deepEqual(lastActivity(v).links.map(x => x.name), [ 'host-3' ]);
+	read(wired(10, [ 1, 3, 4 ]));
+	assert.deepEqual(lastActivity(v).links.map(x => x.name), [ 'host-3' ], 'first poll after losing a shared neighbour');
+	read(wired(15, [ 1, 3, 4 ]));
+	assert.deepEqual(lastActivity(v).links.map(x => x.name).sort(), [ 'host-1', 'host-3' ]);
+}));
+
+test('spike history stays within the chart window and does not grow on live name changes', () => dashboard(({ v, read }) => {
+	for (let t = 0; t <= 420; t += 5) read(traffic(t, [ t ]));
+	assert.ok(v.st.activity.length >= 60 && v.st.activity.length <= 61);
+	assert.ok(v.st.activity[0][0] >= T + 120000);
+	const held = structuredClone(v.st.activity);
+	v.paint = () => {};
+	v.rerender();
+	assert.deepEqual(v.st.activity, held);
+}));
+
+function makeChart(v) {
+	const tile = v.buildChart();
+	v.paintChart();
+	v.el.chartOver.getBoundingClientRect = () => ({ left: 20, width: 300, top: 0, bottom: 200 });
+	const plot = v.el.plot;
+	const key = key => plot.on.keydown({ key, preventDefault() {}, stopPropagation() {} });
+	const pick = x => plot.on.click({ clientX: x, clientY: 100, detail: 1 });
+	return { tile, plot, key, pick, panel: tile.querySelector('.vt-inspection') };
+}
+
+test('click or tap pins the selected measurements across redraws until Back to live, including unit changes', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0, 0 ]));
+	read(traffic(5, [ 10000, 0 ], 'wan2'));
+	read(traffic(10, [ 10000, 30000 ], 'wan2'));
+	const { panel, tile, pick, plot } = makeChart(v);
+	assert.ok(panel.hidden);
+	pick(315);
+	assert.equal(panel.hidden, false);
+	assert.ok(v.el.chartTip.hidden);
+	assert.match(panel.textContent, /25%/);
+	assert.match(panel.textContent, /wan → wan2/);
+	assert.match(panel.textContent, /device-1/);
+	assert.doesNotMatch(panel.textContent, /device-2/);
+	assert.ok(panel.find('vt-sens').some(n => n.textContent === 'device-1'));
+	assert.doesNotMatch(v.el.chartLive.textContent, /device-1/);
+	const snapshot = panel.textContent;
+	plot.on.pointermove({ clientX: 320 });
+	plot.on.pointerleave();
+	plot.on.blur();
+	read(traffic(15, [ 10000, 70000 ]));
+	v.paintChart();
+	assert.equal(panel.textContent, snapshot, 'no late restamping or substitution');
+	assert.equal(v.el.chartCursor.style.left, '96.67%');
+	assert.ok(!v.el.chartCursor.hidden);
+	document.documentElement.getAttribute = k => k === 'data-vt-units' ? 'bytes' : null;
+	v.applyUnits();
+	v.paintChart();
+	assert.match(panel.textContent, /kB\/s/);
+	assert.match(panel.textContent, /device-1/);
+	click(tile, 'Back to live');
+	assert.ok(panel.hidden && v.el.chartCursor.hidden);
+	assert.equal(document.activeElement, plot);
+	assert.doesNotMatch(panel.textContent, /device-1/, 'sensitive text released');
+}));
+
+test('keyboard walks the chart, Escape closes and a gap never borrows CPU or clients', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0 ]));
+	read(traffic(5, [ 50 ]));
+	read(traffic(10, [ 300 ]));
+	read(traffic(65, [ 900 ]));
+	const { panel, plot, key, pick } = makeChart(v);
+	plot.focus();
+	key('Home');
+	assert.equal(v.ui.inspect.t, T + 5000);
+	assert.match(panel.textContent, /device-1/);
+	key('ArrowRight');
+	assert.equal(v.ui.inspect.t, T + 10000);
+	key('End');
+	assert.equal(v.ui.inspect.t, T + 65000);
+	key('Escape');
+	assert.ok(panel.hidden);
+	key('Enter');
+	assert.equal(v.ui.inspect.t, T + 65000);
+	key('ArrowLeft');
+	assert.equal(v.ui.inspect.t, T + 10000);
+	pick(290);
+	assert.match(panel.textContent, /No samples/);
+	assert.doesNotMatch(panel.textContent, /device-1|25%/);
+	key('Escape');
+	assert.equal(v.ui.inspect, null);
+	key(' ');
+	assert.ok(!panel.hidden);
+	read(traffic(400, [ 50000 ]));
+	v.paintChart();
+	assert.ok(panel.hidden && v.el.chartCursor.hidden, 'expired point returns to live instead of jumping to the next sample');
+}));
+
+test('the inspector never reconstructs past clients from current rankings or invents a measurement on a missing direction', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0 ]));
+	read(traffic(5, [ 500 ]));
+	const prev = T - 5000;
+	v.st.hist.net['up:wan'].unshift([ prev, null, 123000 ]);
+	v.st.hist.cpu.unshift([ prev, 0 ]);
+	const { panel, key } = makeChart(v);
+	key('Home');
+	assert.equal(v.ui.inspect.t, prev);
+	assert.match(panel.textContent, /0%/);
+	assert.match(panel.textContent, /123 kbit\/s/);
+	assert.match(panel.textContent, /—/);
+	assert.doesNotMatch(panel.textContent, /device-1/);
+	assert.match(panel.textContent, /No individual link readings/);
+}));
+
+test('a partial wired list cannot establish that the current interval belongs to one host', () => dashboard(({ v, read }) => {
+	function wired(t, partial) {
+		const raw = traffic(t);
+		raw.wiredPartial = partial;
+		raw.devs['br-lan'] = { devtype: 'bridge', 'bridge-members': [ 'lan1' ] };
+		raw.devs.lan1 = { devtype: 'dsa', up: true, carrier: true, statistics: { rx_bytes: 1000 * t, tx_bytes: 100 * t } };
+		raw.fdb = [ { mac: mac(1), port: 'lan1', bridge: 'br-lan', seen: 1 } ];
+		return raw;
+	}
+	read(wired(0, false));
+	read(wired(5, true));
+	assert.equal(lastActivity(v).measured, 0);
+	read(wired(10, false));
+	assert.equal(lastActivity(v).measured, 0, 'both ends of a delta need a complete list');
+	read(wired(15, false));
+	assert.equal(lastActivity(v).measured, 1);
+}));
+
+test('two radios in the same band are distinguishable in the chart and its inspection', () => dashboard(({ v, read }) => {
+	const make = t => {
+		const raw = traffic(t, [ 0 ]);
+		const b = wifiPoll(t, { b0: [ sta(8, -81) ] });
+		raw.wifi.radio1 = b.wifi.radio1;
+		raw.wifi.radio1.config.channel = '149';
+		raw.assoc.b0 = b.assoc.b0;
+		raw.devs.b0 = { devtype: 'wlan', up: true, statistics: { rx_bytes: 100 * t, tx_bytes: 500 * t } };
+		return raw;
+	};
+	read(make(0));
+	read(make(5));
+	const { panel, tile, key } = makeChart(v);
+	key('End');
+	const labels = tile.find('vt-mult-name').map(n => n.textContent).filter(t => t.includes('5 GHz'));
+	assert.equal(new Set(labels).size, 2);
+	assert.ok(labels.every(t => panel.textContent.includes(t)));
+}));
+
+test('a keyboard step from a gap visits its immediate neighbour in either direction', () => dashboard(({ v, read }) => {
+	for (const t of [ 0, 5, 10, 70, 75 ]) read(traffic(t, [ 500 * t ]));
+	const { pick, key } = makeChart(v);
+	pick(263);
+	key('ArrowLeft');
+	assert.equal(v.ui.inspect.t, T + 10000);
+	pick(301);
+	key('ArrowRight');
+	assert.equal(v.ui.inspect.t, T + 70000);
+}));
+
+test('the inspector names the primary at the time of a sample even when it later becomes the backup', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0 ]));
+	read(traffic(5, [ 100 ]));
+	read(traffic(10, [ 200 ], 'wan2'));
+	const { panel, key } = makeChart(v);
+	key('Home');
+	assert.equal(v.m.uplink.iface, 'wan2');
+	assert.equal(panel.querySelector('.vt-inspect-switch').querySelector('.vt-sens').textContent, 'wan');
+	key('End');
+	assert.match(panel.querySelector('.vt-inspect-switch').textContent, /wan → wan2/);
+}));
+
+test('a new connection shorter than the poll interval starts fresh even if the duration increased', () => dashboard(({ v, read }) => {
+	const sample = (t, connected, signal) => {
+		const raw = traffic(t, [ 1000 * t, 0, 0 ]);
+		Object.assign(raw.assoc.w0[0], { connected_time: connected, signal });
+		return raw;
+	};
+	read(sample(0, 1, -84));
+	read(sample(5, 2, -46));
+	assert.equal(compare(v).mine, -46);
+	assert.equal(compare(v).span, 0);
+	assert.equal(lastActivity(v).links.length, 0, 'a new association cannot inherit the last counter baseline');
+	read(sample(10, 7, -50));
+	assert.equal(compare(v).mine, -48);
+	assert.equal(lastActivity(v).links.length, 1);
+}));
+
+test('hover and click agree on a gap just beyond the nearest observation', () => dashboard(({ v, read }) => {
+	for (const t of [ 0, 5, 10, 70 ]) read(traffic(t, [ t * 100 ]));
+	const { pick, panel } = makeChart(v);
+	v.chartShow({ clientX: 265 });
+	assert.ok(v.el.chartTip.hidden, 'do not preview a sample where a click would find none');
+	pick(265);
+	assert.match(panel.textContent, /No samples/);
+}));
+
+test('a fast sample before failover cannot borrow a later WAN change, CPU or client ranking', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0, 0 ]));
+	read(traffic(5, [ 500, 0 ]));
+	read(traffic(10, [ 500, 900 ], 'wan2'));
+	v.st.hist.net['up:wan'].splice(1, 0, [ T + 8000, 13000, 7000 ]);
+	v.st.hist.cpu = [ [ T + 5000, 8 ], [ T + 10000, 45 ] ];
+	const { key, panel } = makeChart(v);
+	key('Home');
+	key('ArrowRight');
+	assert.equal(v.ui.inspect.t, T + 8000);
+	assert.equal(panel.querySelector('.vt-inspect-switch').querySelector('.vt-sens').textContent, 'wan');
+	assert.doesNotMatch(panel.textContent, /wan2|device-2|45%/);
+	assert.match(panel.textContent, /8%/);
+	assert.match(panel.textContent, /device-1/);
+	key('End');
+	assert.match(panel.textContent, /wan → wan2/);
+	assert.match(panel.textContent, /device-2/);
+}));
+
+test('markers on another link stay above their own samples during hover and inspection', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0 ]));
+	read(traffic(5, [ 100 ]));
+	const { key } = makeChart(v);
+	const radio = v.chartMeta.rows.find(r => r.s.key === 'radio0');
+	radio.d = [ [ T + 3000, 1000, 2000 ] ];
+	v.chartShow({ t: T + 5000 });
+	assert.equal(radio.dotD.style.left, '99.33%');
+	key('End');
+	assert.equal(radio.dotD.style.left, '99.33%');
+	assert.equal(v.el.chartCursor.style.left, '100.00%');
+}));
+
+test('the radios are read at every stop of a faster uplink, and idle Low-power readings have no dead ground between them', () => dashboard(({ v, read }) => {
+	for (let t = 0; t <= 20; t += 5) read(traffic(t, [ t * 100 ]));
+	const { pick, panel } = makeChart(v);
+	v.st.hist.net['up:wan'] = Array.from({ length: 11 }, (_, i) => [ T + i * 2000, 1000, 2000 ]);
+	v.paintChart();
+	const radio = v.chartMeta.rows.findIndex(r => r.s.key === 'radio0');
+	for (const p of v.chartRef().filter(p => p[0] >= T + 5000)) {
+		v.chartShow({ t: p[0] });
+		assert.notEqual(v.el.chartValues.rows[radio].dn.textContent, '—', 'at ' + (p[0] - T) + ' ms');
+	}
+	/* idle on a Low-power router: a reading every 30 s, one unbroken line */
+	document.documentElement.getAttribute = k => k === 'data-vt-power' ? 'low' : null;
+	for (const t of [ 50, 80, 110 ]) read(traffic(t, [ t * 100 ]));
+	v.paintChart();
+	for (let x = 210; x <= 320; x += 5) {      /* a second each: 0 to 110 s */
+		v.chartHide();
+		v.chartShow({ clientX: x });
+		assert.equal(v.el.chartTip.hidden, false, 'at ' + x);
+	}
+	pick(245);
+	assert.doesNotMatch(panel.textContent, /No samples/);
+}));
+
+test('the inspection that ends by itself hands the focus to the chart, and takes none from elsewhere', () => dashboard(({ v, read }) => {
+	read(traffic(0, [ 0 ]));
+	read(traffic(5, [ 500 ]));
+	const { key, panel, plot } = makeChart(v);
+	key('End');
+	button(panel, 'Back to live').focus();
+	read(traffic(400, [ 900 ]));
+	v.paintChart();
+	assert.equal(panel.hidden, true, 'past the five minutes');
+	assert.equal(document.activeElement, plot);
+}));
+
+test('the inspector says that devices sharing a port are not listed', () => dashboard(({ v, read }) => {
+	const poll = (t, port) => {
+		const raw = traffic(t);
+		raw.devs['br-lan'] = { devtype: 'bridge', 'bridge-members': [ 'lan1', 'lan2' ] };
+		for (const n of [ 'lan1', 'lan2' ]) raw.devs[n] = { devtype: 'dsa', up: true, carrier: true, statistics: { rx_bytes: 1000 * t, tx_bytes: 100 * t } };
+		raw.fdb = [ 1, 2 ].map(i => ({ mac: mac(i), port: i === 1 ? 'lan1' : port, bridge: 'br-lan', seen: 1 }));
+		return raw;
+	};
+	read(poll(0, 'lan1')); read(poll(5, 'lan1'));
+	const { key, panel } = makeChart(v);
+	key('End');
+	assert.match(panel.textContent, /No individual link readings/);
+	assert.match(panel.textContent, /Devices that share a port are not listed/);
+	read(poll(10, 'lan2')); read(poll(15, 'lan2'));
+	v.paintChart();
+	key('End');
+	assert.doesNotMatch(panel.textContent, /share a port/);
+}));
