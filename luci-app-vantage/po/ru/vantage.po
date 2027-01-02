@@ -49,6 +49,22 @@ msgstr[0] "%d SSID · простаивает: %d"
 msgstr[1] "%d SSID · простаивает: %d"
 msgstr[2] "%d SSID · простаивает: %d"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block"
+msgid_plural "%d blocks"
+msgstr[0] "%d блокировка"
+msgstr[1] "%d блокировки"
+msgstr[2] "%d блокировок"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d block rule"
+msgid_plural "%d block rules"
+msgstr[0] "%d блокирующее правило"
+msgstr[1] "%d блокирующих правила"
+msgstr[2] "%d блокирующих правил"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d change of access point"
 msgid_plural "%d changes of access point"
@@ -92,6 +108,14 @@ msgstr[2] "%d дней назад"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "%d devices"
 msgstr "Устройств: %d"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d forward"
+msgid_plural "%d forwards"
+msgstr[0] "%d проброс"
+msgstr[1] "%d проброса"
+msgstr[2] "%d пробросов"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
 msgid "%d gap"
@@ -174,6 +198,14 @@ msgstr[2] "%d или более переадресаций IPv4"
 msgid "%d peers"
 msgstr "Узлов: %d"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d port forward has no resolved destination zone and is omitted from the grid."
+msgid_plural "%d port forwards have no resolved destination zone and are omitted from the grid."
+msgstr[0] "Для %d проброса порта не определена зона назначения; в таблице он не показан."
+msgstr[1] "Для %d пробросов портов не определена зона назначения; в таблице они не показаны."
+msgstr[2] "Для %d пробросов портов не определена зона назначения; в таблице они не показаны."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%d radio down"
 msgid_plural "%d radios down"
@@ -206,6 +238,14 @@ msgstr[0] "%d замер"
 msgstr[1] "%d замера"
 msgstr[2] "%d замеров"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d rule"
+msgid_plural "%d rules"
+msgstr[0] "%d правило"
+msgstr[1] "%d правила"
+msgstr[2] "%d правил"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/kit.js
 msgctxt "vantage"
 msgid "%d s"
@@ -216,6 +256,14 @@ msgstr "%d с"
 msgctxt "vantage"
 msgid "%d s ago"
 msgstr "%d с назад"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "%d standard rule"
+msgid_plural "%d standard rules"
+msgstr[0] "%d стандартное правило"
+msgstr[1] "%d стандартных правила"
+msgstr[2] "%d стандартных правил"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
@@ -546,6 +594,70 @@ msgstr "Отправлено: %s · Повторы: %s · Ошибки: %s"
 msgid "%s shown"
 msgstr "показано %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise dropped)"
+msgstr "Из %s в %s: %s (остальное отбрасывается)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: %s (otherwise rejected)"
+msgstr "Из %s в %s: %s (остальное отклоняется)"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family dropped by default"
+msgstr "Из %s в %s: IPv%d разрешён перенаправлением зон, другое семейство адресов по умолчанию отбрасывается"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: IPv%d accepted by zone forwarding, other family rejected by default"
+msgstr "Из %s в %s: IPv%d разрешён перенаправлением зон, другое семейство адресов по умолчанию отклоняется"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by default Forward policy"
+msgstr "Из %s в %s: разрешено политикой перенаправления по умолчанию"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone Input policy"
+msgstr "Из %s в %s: разрешено политикой входящих соединений зоны"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted by zone forwarding"
+msgstr "Из %s в %s: разрешено перенаправлением зон"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: accepted within the same zone"
+msgstr "Из %s в %s: разрешено внутри одной зоны"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: cannot tell, as zones share a device"
+msgstr "Из %s в %s: определить нельзя, так как зоны используют одно устройство"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: different address families"
+msgstr "Из %s в %s: разные семейства адресов"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by default Forward policy"
+msgstr "Из %s в %s: отбрасывается политикой перенаправления по умолчанию"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped by zone Input policy"
+msgstr "Из %s в %s: отбрасывается политикой входящих соединений зоны"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: dropped within the same zone"
+msgstr "Из %s в %s: отбрасывается внутри одной зоны"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by default Forward policy"
+msgstr "Из %s в %s: отклоняется политикой перенаправления по умолчанию"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected by zone Input policy"
+msgstr "Из %s в %s: отклоняется политикой входящих соединений зоны"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "%s to %s: rejected within the same zone"
+msgstr "Из %s в %s: отклоняется внутри одной зоны"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
 msgid "%s up"
 msgstr "%s работает"
@@ -690,6 +802,11 @@ msgstr "Для станции указана длительность подкл
 msgid "A walk test with %s is not finished."
 msgstr "Тест покрытия с устройством %s ещё не завершён."
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Accept"
+msgstr "Принять"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Access point"
@@ -824,6 +941,11 @@ msgstr "Спальня"
 msgid "Behind %s, its port %s"
 msgstr "За %s, её порт %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Blocked"
+msgstr "Заблокировано"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Brief link changes between polls may be missed. A dash means unavailable."
 msgstr "Кратковременные изменения связи между опросами могут остаться незамеченными. Прочерк означает отсутствие данных."
@@ -903,6 +1025,10 @@ msgstr "Пройдите по дому с этим устройством, ос�
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Cause"
 msgstr "Причина"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Cells with “?” depend on the order of zones that share a device: %s."
+msgstr "Ячейки с «?» зависят от порядка зон, использующих одно устройство: %s."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Centre frequency"
@@ -1239,6 +1365,11 @@ msgstr "Перетащите плитку за ручку или использ�
 msgid "Drag to move"
 msgstr "Перетащите, чтобы переместить"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Drop"
+msgstr "Отбросить"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
 msgid "Dropped"
@@ -1370,6 +1501,10 @@ msgstr "Кадры к устройству"
 msgctxt "vantage"
 msgid "Free"
 msgstr "Свободно"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "From / To"
+msgstr "Откуда / Куда"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "From another package: %s"
@@ -1536,6 +1671,10 @@ msgstr "Увлажнитель воздуха"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "IP addresses"
 msgstr "IP-адреса"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "IPv%d only"
+msgstr "только IPv%d"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
@@ -1984,6 +2123,10 @@ msgstr "Назвать этот порт"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js
 msgid "Named ports not reported right now:"
 msgstr "Названные порты, о которых сейчас нет данных:"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Needs attention"
+msgstr "Требует внимания"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
@@ -2600,6 +2743,11 @@ msgstr "Холодильник"
 msgid "Refused this device's key"
 msgstr "Отклонила ключ этого устройства"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgctxt "vantage"
+msgid "Reject"
+msgstr "Отклонить"
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Reload page"
 msgstr "Обновить страницу"
@@ -2820,6 +2968,10 @@ msgstr "Показать узлы %s"
 msgid "Show the wired devices of %s"
 msgstr "Показать проводные устройства %s"
 
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Shown from the configured zones and rules; actual traffic depends on the setup notes above."
+msgstr "По настроенным зонам и правилам; фактический трафик зависит от примечаний выше."
+
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/clients.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -2865,6 +3017,10 @@ msgstr "Сортировка клиентов"
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgid "Source"
 msgstr "Источник"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Specific rules"
+msgstr "Отдельные правила"
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 msgctxt "vantage"
@@ -3136,6 +3292,7 @@ msgid "This radio is not reported any more."
 msgstr "Данные об этом радиомодуле больше не поступают."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/walk.js
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgctxt "vantage"
 msgid "This router"
 msgstr "Этот маршрутизатор"
@@ -3300,6 +3457,10 @@ msgstr "Безымянный проброс порта"
 msgctxt "vantage"
 msgid "Unnamed rule"
 msgstr "Безымянное правило"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Unzoned traffic (%s) is not a row here and uses the default policies."
+msgstr "Трафик вне зон (%s) не имеет здесь строки; для него действуют политики по умолчанию."
 
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
 #: luci-app-vantage/htdocs/luci-static/resources/vantage/insight.js
@@ -3637,6 +3798,18 @@ msgstr "Ваше имя для этого устройства"
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zone %s"
 msgstr "Зона %s"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix"
+msgstr "Матрица зон"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone matrix legend"
+msgstr "Легенда матрицы зон"
+
+#: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
+msgid "Zone-to-zone traffic policy matrix"
+msgstr "Матрица политик трафика между зонами"
 
 #: luci-app-vantage/htdocs/luci-static/resources/view/vantage/firewall.js
 msgid "Zones"
